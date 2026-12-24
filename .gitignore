@@ -1,8 +1,15 @@
+/wumode.exe
 /witchup.exe
 /dist/
 *.dpapi
+*.pem
+*.key
+.env
+.env.*
 *.log
 .DS_Store
 Thumbs.db
 **/__pycache__/
 *.pyc
+/WuMode/
+/Witchup/

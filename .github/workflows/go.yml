@@ -13,6 +13,21 @@ permissions:
   contents: read
 
 jobs:
+  secret-scan:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reject committed secrets and local profiles
+        run: |
+          if git grep -I -n -E 'BEGIN (RSA |OPENSSH |EC )?PRIVATE KEY|ghp_[A-Za-z0-9]{20,}|github_pat_|AKIA[0-9A-Z]{16}|rp4-|tail9c3f7|\.ts\.net' -- . ':!.github/workflows/go.yml'; then
+            echo "committed secret or personal host"
+            exit 1
+          fi
+          if git ls-files | grep -E '\.(dpapi|pem|key)$|(^|/)\.env'; then
+            echo "committed credential file"
+            exit 1
+          fi
+
   build-and-test:
     name: Go Client (${{ matrix.runner }})
     runs-on: ${{ matrix.runner }}
@@ -30,12 +45,12 @@ jobs:
       - name: Build
         if: runner.os != 'Windows'
         run: go build ./...
-      - name: Build Windows CLI with embedded Witchup Skill
+      - name: Build Windows CLI with embedded WuMode Skill
         if: runner.os == 'Windows'
-        run: go build -trimpath -o dist/ ./cmd/witchup
+        run: go build -trimpath -o dist/ ./cmd/wumode
       - uses: actions/upload-artifact@v4
         if: runner.os == 'Windows'
         with:
-          name: witchup-windows-amd64
-          path: dist/witchup.exe
+          name: wumode-windows-amd64
+          path: dist/wumode.exe
           if-no-files-found: error

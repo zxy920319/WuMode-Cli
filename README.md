@@ -1,16 +1,16 @@
-# WuMode-Cli
+# WuMode client
 
-WuMode-Cli is the independent Witchup command-line client. It ships the `witchup` executable, official Skills, session identity, local device credentials, and the protocol types the CLI needs to talk to Hub.
+WuMode client is the command-line client for WuMode. It ships the `wumode` executable, official Skills, session identity, local device credentials, and the protocol types the CLI needs to talk to Hub.
 
-Witchup-Hub remains the authority for the HTTPS protocol, permissions, and server-side checks. This repository copies the client-facing contract from Hub so the CLI can build and test without Hub source.
+Hub remains the authority for the HTTPS protocol, permissions, and server-side checks. This repository copies the client-facing contract so the CLI can build and test without Hub source.
 
 ## Compatibility
 
-- Source baseline: Witchup-Hub `9c8e3e49552c03516951942dc24854ec65a93a10`.
-- Binary name stays `witchup`.
-- Existing Windows device credentials, including `codex-device.dpapi`, remain valid.
-- Session identity stays `--session`, then `WITCHUP_SESSION_ID`, then `CODEX_THREAD_ID`, then `ANTIGRAVITY_CONVERSATION_ID`. DSH stays on `witchup dsh`.
-- Hub still contains `cmd/witchup` until a later Hub change removes the duplicate client.
+- Source baseline: Hub `9c8e3e49552c03516951942dc24854ec65a93a10`.
+- Binary name is `wumode`.
+- Existing Windows device credentials remain valid. The client reads the current `WuMode` profile directory and the previous profile directory.
+- Session identity is `--session`, then `WUMODE_SESSION_ID`, then `WITCHUP_SESSION_ID`, then `CODEX_THREAD_ID`, then `ANTIGRAVITY_CONVERSATION_ID`. DSH stays on `wumode dsh`.
+- Hub still speaks the existing `/remote/v1/` contract, including the `Witchup-Version` header.
 
 Copied protocol packages:
 
@@ -26,11 +26,15 @@ When Hub changes the remote or Desktop wire format, update these copies from Hub
 
 ```bash
 go test ./...
-go build -trimpath -o witchup.exe ./cmd/witchup
+go build -trimpath -o wumode.exe ./cmd/wumode
 ```
 
-`go test ./cmd/witchup` skips the Docker Hub fixture unless `WITCHUP_TEST_REMOTE=1` and a Hub `cmd/core` tree is present. That integration journey still lives with Hub.
+`go test ./cmd/wumode` skips the Docker Hub fixture unless `WITCHUP_TEST_REMOTE=1` and a Hub `cmd/core` tree is present. That integration journey still lives with Hub.
+
+## Secrets
+
+Do not commit device credentials, grants, tokens, personal hostnames, or local profile directories. `.dpapi` files stay in the user config directory.
 
 ## Install
 
-Do not replace an existing PATH `witchup.exe` unless you intend to switch the installed client. Build into a separate directory first, then run `witchup.exe doctor`.
+Do not replace an existing PATH client unless you intend to switch the installed binary. Build into a separate directory first, then run `wumode.exe doctor`.
