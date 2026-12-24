@@ -144,6 +144,8 @@ func sessionlessCommand(args []string) bool {
 		return true
 	case "idea-draft", "doctor":
 		return len(args) == 1
+	case "execution":
+		return len(args) == 1 || len(args) == 2
 	case "skill":
 		return len(args) == 2 || len(args) == 3
 	default:

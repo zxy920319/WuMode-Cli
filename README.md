@@ -11,6 +11,8 @@ Hub remains the authority for the HTTPS protocol, permissions, and server-side c
 - Existing Windows device credentials remain valid. The client reads the current `WuMode` profile directory and the previous profile directory.
 - Session identity is `--session`, then `WUMODE_SESSION_ID`, then `WITCHUP_SESSION_ID`, then `CODEX_THREAD_ID`, then `ANTIGRAVITY_CONVERSATION_ID`. DSH stays on `wumode dsh`.
 - Hub still speaks the existing `/remote/v1/` contract, including the `Witchup-Version` header.
+- From a checkout, `wumode project` resolves `.wumode/project.yaml` or `.witchup/project.yaml` to a Hub project. A slug is accepted only after Hub access and repository checks. Commands without `--project` use that binding and prefer the matching unified device. An existing local execution keeps its original device. A denial does not switch identity.
+- `wumode execution` lists local execution state keyed by `execution_id`.
 
 Copied protocol packages:
 

@@ -284,6 +284,16 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 	if len(args) > 0 && args[0] == "desktop" {
 		return desktopCommand(args[1:], dir, stdin, stdout)
 	}
+	if len(args) == 1 && args[0] == "project" {
+		return projectCommand(dir, native, stdout)
+	}
+	if len(args) > 0 && args[0] == "execution" {
+		return executionCommand(dir, args[1:], stdout)
+	}
+	args, _, err := applyCheckout(args, dir, native)
+	if err != nil {
+		return err
+	}
 	if len(args) == 1 && args[0] == "idea-draft" {
 		return ideaDraft(stdin, stdout)
 	}
@@ -524,8 +534,10 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 		}
 	}
 	if args[0] == "status" || args[0] == "login" {
+		rememberExecution(dir, native, p, out)
 		return writeStatus(stdout, currentIdentity(native), out, "authorized")
 	}
+	rememberExecution(dir, native, p, out)
 	return json.NewEncoder(stdout).Encode(out)
 }
 
