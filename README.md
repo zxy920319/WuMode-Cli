@@ -13,6 +13,7 @@ Hub remains the authority for the HTTPS protocol, permissions, and server-side c
 - Hub still speaks the existing `/remote/v1/` contract, including the `Witchup-Version` header.
 - From a checkout, `wumode project` resolves `.wumode/project.yaml` or `.witchup/project.yaml` to a Hub project. A slug is accepted only after Hub access and repository checks. Commands without `--project` use that binding and prefer the matching unified device. An existing local execution keeps its original device. A denial does not switch identity.
 - `wumode execution` lists local execution state keyed by `execution_id`.
+- `wumode start WI-123` matches that ticket key exactly, claims and starts it, and resumes the same session's execution on repeat. `start --new "title"` creates a ticket only when asked. `take` continues another session's run after `--from` and `--confirm`. `note` records progress. `done --check` lists missing acceptance, goal, and merge proof. `done` completes only with supplied evidence.
 
 Copied protocol packages:
 

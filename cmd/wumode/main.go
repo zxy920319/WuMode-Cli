@@ -357,6 +357,16 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 		}
 		dir = slot
 	}
+	if len(args) > 0 && (args[0] == "start" || args[0] == "take" || args[0] == "note" || args[0] == "done") {
+		if dir == "" || native == "" {
+			return missingSession()
+		}
+		p, err := threadProfile(dir, native)
+		if err != nil || p.Native != native {
+			return invalid
+		}
+		return lifecycleCommand(p, dir, native, args, stdout)
+	}
 	if len(args) > 0 && (args[0] == "resume-ticket" || args[0] == "resume-link" || args[0] == "open-uri" || args[0] == "register-uri") {
 		return resumeCommand(args, dir, native, stdout)
 	}

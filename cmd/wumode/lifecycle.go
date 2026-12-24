@@ -1,0 +1,538 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"regexp"
+	"strconv"
+	"strings"
+
+	"github.com/google/uuid"
+	"github.com/zxy920319/WuMode-Cli/internal/remote"
+)
+
+var ticketKeyPattern = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]{1,15}-[0-9]+$`)
+var pullPattern = regexp.MustCompile(`(?i)(?:/pull/|pull/)(\d+)$|^(\d+)$`)
+
+type ticketView struct {
+	remote.Response
+	Requirements ticketRequirements
+}
+
+type ticketRequirements struct {
+	Leaf   *bool `json:"leaf"`
+	Ticket struct {
+		Title      string `json:"title"`
+		Type       string `json:"type"`
+		Prepared   bool   `json:"prepared"`
+		WorkBranch string `json:"work_branch"`
+		Target     string `json:"target_branch"`
+		Gate       string `json:"completion_gate"`
+		Definition struct {
+			Goal       string `json:"goal"`
+			GoalSource string `json:"goal_source"`
+			Acceptance []struct {
+				ID       string `json:"id"`
+				Required bool   `json:"required"`
+				Text     string `json:"text"`
+			} `json:"acceptance"`
+		} `json:"definition"`
+	} `json:"ticket"`
+	Repository struct {
+		CanonicalURL string `json:"canonical_url"`
+		Branch       string `json:"integration_branch"`
+	} `json:"repository"`
+}
+
+type lifecycleFlags struct {
+	Key      string
+	Title    string
+	From     uuid.UUID
+	Confirm  bool
+	Check    bool
+	Summary  string
+	Evidence map[string]string
+	PR       int64
+	Head     string
+	Result   string
+	Note     string
+}
+
+func lifecycleCommand(p profile, dir, native string, args []string, stdout io.Writer) error {
+	flags, err := parseLifecycle(args)
+	if err != nil {
+		return err
+	}
+	switch args[0] {
+	case "start":
+		return startTicket(p, dir, native, flags, stdout)
+	case "take":
+		return takeTicket(p, dir, native, flags, stdout)
+	case "note":
+		return noteTicket(p, dir, native, flags, stdout)
+	case "done":
+		return doneTicket(p, dir, native, flags, stdout)
+	default:
+		return invalid
+	}
+}
+
+func parseLifecycle(args []string) (lifecycleFlags, error) {
+	var flags lifecycleFlags
+	flags.Evidence = map[string]string{}
+	if len(args) < 2 {
+		return flags, invalid
+	}
+	rest := args[1:]
+	if args[0] == "start" && rest[0] == "--new" {
+		if len(rest) != 2 || strings.TrimSpace(rest[1]) == "" {
+			return flags, invalid
+		}
+		flags.Title = strings.TrimSpace(rest[1])
+		return flags, nil
+	}
+	if !ticketKeyPattern.MatchString(rest[0]) {
+		return flags, fmt.Errorf("ticket key must match exactly, for example WI-123")
+	}
+	flags.Key = strings.ToUpper(rest[0])
+	rest = rest[1:]
+	if args[0] == "note" {
+		if len(rest) == 0 {
+			return flags, invalid
+		}
+		flags.Note = strings.TrimSpace(strings.Join(rest, " "))
+		if flags.Note == "" {
+			return flags, invalid
+		}
+		return flags, nil
+	}
+	for i := 0; i < len(rest); i++ {
+		switch rest[i] {
+		case "--confirm":
+			flags.Confirm = true
+		case "--check":
+			if args[0] != "done" {
+				return flags, invalid
+			}
+			flags.Check = true
+		case "--from", "--summary", "--pr", "--head", "--result", "--evidence":
+			if i+1 >= len(rest) {
+				return flags, invalid
+			}
+			value := rest[i+1]
+			i++
+			switch rest[i-1] {
+			case "--from":
+				id, err := uuid.Parse(value)
+				if err != nil || id == uuid.Nil || id.String() != value {
+					return flags, invalid
+				}
+				flags.From = id
+			case "--summary":
+				flags.Summary = value
+			case "--pr":
+				n, err := parsePull(value)
+				if err != nil {
+					return flags, err
+				}
+				flags.PR = n
+			case "--head":
+				flags.Head = value
+			case "--result":
+				flags.Result = value
+			case "--evidence":
+				key, val, ok := strings.Cut(value, "=")
+				if !ok || strings.TrimSpace(key) == "" {
+					return flags, invalid
+				}
+				flags.Evidence[strings.TrimSpace(key)] = val
+			}
+		default:
+			return flags, invalid
+		}
+	}
+	if args[0] == "take" && flags.From != uuid.Nil && !flags.Confirm {
+		return flags, fmt.Errorf("take requires --confirm with --from")
+	}
+	return flags, nil
+}
+
+func parsePull(raw string) (int64, error) {
+	raw = strings.TrimSpace(raw)
+	m := pullPattern.FindStringSubmatch(raw)
+	if m == nil {
+		return 0, fmt.Errorf("pull request must be a number or GitHub pull URL")
+	}
+	n := m[1]
+	if n == "" {
+		n = m[2]
+	}
+	v, err := strconv.ParseInt(n, 10, 64)
+	if err != nil || v <= 0 {
+		return 0, invalid
+	}
+	return v, nil
+}
+
+func readTicket(p profile, key string) (ticketView, error) {
+	out, err := p.call("context", remote.Request{TicketKey: key})
+	if err != nil {
+		return ticketView{}, err
+	}
+	view := ticketView{Response: out}
+	if json.Unmarshal(out.Context, &view.Requirements) != nil {
+		return ticketView{}, invalid
+	}
+	return view, nil
+}
+
+func startTicket(p profile, dir, native string, flags lifecycleFlags, stdout io.Writer) error {
+	if flags.Title != "" {
+		created, err := createTicket(p, flags.Title)
+		if err != nil {
+			return err
+		}
+		flags.Key = created
+	}
+	view, err := readTicket(p, flags.Key)
+	if err != nil {
+		return err
+	}
+	if view.State == "done" {
+		return fmt.Errorf("%s is already done", flags.Key)
+	}
+	if view.Assigned && view.Execution != nil {
+		rememberExecution(dir, native, p, view.Response)
+		return json.NewEncoder(stdout).Encode(lifecycleResult("resumed", view, nil))
+	}
+	if view.Continuable != nil {
+		return fmt.Errorf("%s is running in another session; use take %s --from %s --confirm", flags.Key, flags.Key, view.Continuable)
+	}
+	if view.State == "in_progress" && !view.Assigned {
+		return fmt.Errorf("%s is assigned elsewhere; identity was not changed", flags.Key)
+	}
+	if !view.Assigned {
+		view, err = writeTicket(p, dir, native, "claim", view, remote.Request{}, flags.Confirm)
+		if err != nil {
+			return err
+		}
+	}
+	workspace, err := workspaceReport(p, view)
+	if err != nil {
+		return err
+	}
+	view, err = writeTicket(p, dir, native, "start", view, remote.Request{Workspace: workspace}, flags.Confirm)
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(stdout).Encode(lifecycleResult("started", view, nil))
+}
+
+func takeTicket(p profile, dir, native string, flags lifecycleFlags, stdout io.Writer) error {
+	view, err := readTicket(p, flags.Key)
+	if err != nil {
+		return err
+	}
+	if view.Assigned && view.Execution != nil {
+		rememberExecution(dir, native, p, view.Response)
+		return json.NewEncoder(stdout).Encode(lifecycleResult("resumed", view, nil))
+	}
+	if view.Continuable == nil {
+		return fmt.Errorf("%s has no continuable execution", flags.Key)
+	}
+	preview := takePreview(dir, view)
+	if flags.From == uuid.Nil || !flags.Confirm {
+		_ = json.NewEncoder(stdout).Encode(preview)
+		return fmt.Errorf("take %s requires --from %s --confirm", flags.Key, view.Continuable)
+	}
+	if flags.From != *view.Continuable {
+		return fmt.Errorf("take --from does not match continuable_execution_id")
+	}
+	kind := "continue_active"
+	if view.State == "blocked" {
+		kind = "continue_blocked"
+	}
+	summary := flags.Summary
+	if summary == "" {
+		summary = "continue " + flags.Key + " from " + flags.From.String()
+	}
+	workspace, err := workspaceReport(p, view)
+	if err != nil {
+		return err
+	}
+	view, err = writeTicket(p, dir, native, "start", view, remote.Request{
+		Kind: kind, Execution: flags.From, Summary: summary, Workspace: workspace,
+	}, true)
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(stdout).Encode(lifecycleResult("taken", view, preview))
+}
+
+func noteTicket(p profile, dir, native string, flags lifecycleFlags, stdout io.Writer) error {
+	view, err := readTicket(p, flags.Key)
+	if err != nil {
+		return err
+	}
+	if !view.Assigned || view.Execution == nil {
+		return fmt.Errorf("%s has no execution in this session", flags.Key)
+	}
+	view, err = writeTicket(p, dir, native, "report", view, remote.Request{Execution: *view.Execution, Summary: flags.Note}, flags.Confirm)
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(stdout).Encode(lifecycleResult("noted", view, nil))
+}
+
+func doneTicket(p profile, dir, native string, flags lifecycleFlags, stdout io.Writer) error {
+	view, err := readTicket(p, flags.Key)
+	if err != nil {
+		return err
+	}
+	missing := missingCompletion(view, flags)
+	if flags.Check {
+		return json.NewEncoder(stdout).Encode(map[string]any{
+			"ticket_key": flags.Key,
+			"state":      view.State,
+			"check":      true,
+			"missing":    missing,
+			"records":    []string{"pr_created", "tests_passed", "pr_merged", "ticket_accepted"},
+		})
+	}
+	if view.State == "done" {
+		return json.NewEncoder(stdout).Encode(lifecycleResult("done", view, nil))
+	}
+	if !view.Assigned || view.Execution == nil {
+		return fmt.Errorf("%s has no execution in this session", flags.Key)
+	}
+	if len(missing) > 0 {
+		_ = json.NewEncoder(stdout).Encode(map[string]any{"ticket_key": flags.Key, "missing": missing})
+		return fmt.Errorf("done %s is missing required evidence", flags.Key)
+	}
+	in := remote.Request{Execution: *view.Execution, Summary: flags.Summary, Evidence: flags.Evidence}
+	if in.Summary == "" {
+		in.Summary = "complete " + flags.Key
+	}
+	if flags.PR > 0 {
+		in.Merges = []remote.Merge{{PR: flags.PR, Head: flags.Head, Result: flags.Result, Contribution: in.Summary}}
+	}
+	view, err = writeTicket(p, dir, native, "complete", view, in, flags.Confirm)
+	if err != nil {
+		return err
+	}
+	return json.NewEncoder(stdout).Encode(lifecycleResult("done", view, map[string]any{
+		"records": []string{"pr_created", "tests_passed", "pr_merged", "ticket_accepted"},
+	}))
+}
+
+func createTicket(p profile, title string) (string, error) {
+	id := uuid.New()
+	task, _ := json.Marshal(map[string]any{"Title": title, "Tags": []string{}})
+	out, err := p.call("manage", remote.Request{Kind: "task", Object: id, Key: uuid.New(), Task: task})
+	if err != nil {
+		return "", err
+	}
+	if out.TicketKey == "" {
+		return "", fmt.Errorf("created ticket %s has no key yet", id)
+	}
+	return out.TicketKey, nil
+}
+
+func writeTicket(p profile, dir, native, action string, view ticketView, in remote.Request, confirm bool) (ticketView, error) {
+	fresh, err := refreshForWrite(p, view, confirm)
+	if err != nil {
+		return ticketView{}, err
+	}
+	if fresh.Ticket == nil || fresh.Snapshot == nil {
+		return ticketView{}, invalid
+	}
+	in.Ticket = *fresh.Ticket
+	in.Version = fresh.Version
+	in.Snapshot = *fresh.Snapshot
+	in.Key = uuid.New()
+	out, err := p.call(action, in)
+	if err != nil {
+		if err.Error() == "Core returned HTTP 409" || action == "complete" && err.Error() == "Core returned HTTP 400" {
+			reread, readErr := readTicket(p, fresh.TicketKey)
+			if readErr != nil {
+				return ticketView{}, fmt.Errorf("%w: context refresh failed (%v); no retry submitted", err, readErr)
+			}
+			return ticketView{}, fmt.Errorf("%w: refreshed %s version %d; compare current requirements and assignment before retrying", err, reread.State, reread.Version)
+		}
+		return ticketView{}, err
+	}
+	if out.TicketKey == "" {
+		out.TicketKey = fresh.TicketKey
+	}
+	if out.Ticket == nil {
+		out.Ticket = fresh.Ticket
+	}
+	rememberExecution(dir, native, p, out)
+	next, readErr := readTicket(p, out.TicketKey)
+	if readErr != nil {
+		return ticketView{Response: out}, nil
+	}
+	return next, nil
+}
+
+func refreshForWrite(p profile, view ticketView, confirm bool) (ticketView, error) {
+	fresh, err := readTicket(p, view.TicketKey)
+	if err != nil {
+		return ticketView{}, err
+	}
+	if view.Assigned && !fresh.Assigned && fresh.Continuable == nil && fresh.State != "todo" && fresh.State != "backlog" {
+		return ticketView{}, fmt.Errorf("execution ownership changed; writes stopped")
+	}
+	if view.Snapshot != nil && fresh.Snapshot != nil && *view.Snapshot != *fresh.Snapshot && !confirm {
+		return ticketView{}, fmt.Errorf("snapshot changed from %s to %s; review requirements and retry with --confirm", view.Snapshot, fresh.Snapshot)
+	}
+	if requirementStamp(view) != requirementStamp(fresh) && !confirm {
+		return ticketView{}, fmt.Errorf("requirements or acceptance changed; review the ticket and retry with --confirm")
+	}
+	return fresh, nil
+}
+
+func requirementStamp(view ticketView) string {
+	raw, _ := json.Marshal(view.Requirements.Ticket.Definition)
+	return string(raw)
+}
+
+func workspaceReport(p profile, view ticketView) (json.RawMessage, error) {
+	root, _ := os.Getwd()
+	if checkout, err := findCheckout(""); err == nil {
+		root = checkout.Root
+	}
+	report := map[string]any{"checkout": root, "mode": "logical"}
+	if view.Requirements.Ticket.Type != "code" {
+		return json.Marshal(report)
+	}
+	overview, err := p.call("overview", remote.Request{})
+	if err != nil {
+		return nil, err
+	}
+	var ctx struct {
+		Repository struct {
+			ID     int64  `json:"id"`
+			Branch string `json:"branch"`
+		} `json:"Repository"`
+	}
+	if json.Unmarshal(overview.Context, &ctx) != nil || ctx.Repository.ID <= 0 {
+		return nil, fmt.Errorf("code ticket needs a Hub repository binding")
+	}
+	branch, err := gitOutput(root, "rev-parse", "--abbrev-ref", "HEAD")
+	if err != nil {
+		return nil, fmt.Errorf("code ticket needs a git checkout")
+	}
+	base, err := gitOutput(root, "rev-parse", "HEAD")
+	if err != nil {
+		return nil, err
+	}
+	dirtyOut, _ := gitOutput(root, "status", "--porcelain")
+	dirty := strings.TrimSpace(dirtyOut) != ""
+	target := view.Requirements.Ticket.Target
+	if target == "" {
+		target = ctx.Repository.Branch
+	}
+	if target == "" {
+		target = view.Requirements.Repository.Branch
+	}
+	want := view.Requirements.Ticket.WorkBranch
+	if want != "" && branch != want {
+		return nil, fmt.Errorf("checkout branch %s does not match ticket branch %s", branch, want)
+	}
+	if dirty {
+		return nil, fmt.Errorf("code ticket start requires a clean checkout")
+	}
+	return json.Marshal(map[string]any{
+		"checkout":      root,
+		"github_id":     ctx.Repository.ID,
+		"branch":        branch,
+		"target_branch": target,
+		"base_commit":   base,
+		"dirty":         false,
+	})
+}
+
+func gitOutput(root string, args ...string) (string, error) {
+	cmd := exec.Command("git", append([]string{"-C", root}, args...)...)
+	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0")
+	out, err := cmd.Output()
+	return strings.TrimSpace(string(out)), err
+}
+
+func missingCompletion(view ticketView, flags lifecycleFlags) []string {
+	var missing []string
+	def := view.Requirements.Ticket.Definition
+	for _, ac := range def.Acceptance {
+		if ac.Required && strings.TrimSpace(flags.Evidence[ac.ID]) == "" {
+			missing = append(missing, ac.ID)
+		}
+	}
+	if def.Goal != "" || def.GoalSource != "" {
+		for _, key := range []string{"goal.status", "goal.result", "goal.evidence", "goal.gaps"} {
+			if strings.TrimSpace(flags.Evidence[key]) == "" {
+				missing = append(missing, key)
+			}
+		}
+		if flags.Evidence["goal.status"] != "" && flags.Evidence["goal.status"] != "achieved" {
+			missing = append(missing, "goal.status=achieved")
+		}
+	}
+	if view.Requirements.Ticket.Type == "code" && view.Requirements.Ticket.Gate == "merged" {
+		if flags.PR <= 0 {
+			missing = append(missing, "merge.pr")
+		}
+		if flags.Head == "" {
+			missing = append(missing, "merge.head")
+		}
+		if flags.Result == "" {
+			missing = append(missing, "merge.result")
+		}
+	}
+	return missing
+}
+
+func takePreview(dir string, view ticketView) map[string]any {
+	preview := map[string]any{
+		"ticket_key":               view.TicketKey,
+		"state":                    view.State,
+		"continuable_execution_id": view.Continuable,
+		"row_version":              view.Version,
+		"snapshot_id":              view.Snapshot,
+		"confirm_required":         true,
+	}
+	if view.Continuable != nil {
+		for _, state := range loadExecutions(dir) {
+			if state.Execution == *view.Continuable {
+				preview["previous_execution"] = state
+				break
+			}
+		}
+	}
+	if checkout, err := findCheckout(""); err == nil {
+		preview["workspace"] = checkout.Root
+	} else if wd, err := os.Getwd(); err == nil {
+		preview["workspace"] = wd
+	}
+	return preview
+}
+
+func lifecycleResult(action string, view ticketView, extra any) map[string]any {
+	out := map[string]any{
+		"action":       action,
+		"ticket_key":   view.TicketKey,
+		"ticket_id":    view.Ticket,
+		"state":        view.State,
+		"row_version":  view.Version,
+		"snapshot_id":  view.Snapshot,
+		"execution_id": view.Execution,
+		"assigned":     view.Assigned,
+	}
+	if extra != nil {
+		out["detail"] = extra
+	}
+	return out
+}
