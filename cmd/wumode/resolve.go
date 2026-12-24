@@ -254,6 +254,16 @@ func applyCheckout(args []string, dir, native string) ([]string, uuid.UUID, erro
 		return args, uuid.Nil, nil
 	}
 	if err != nil {
+		if args[0] == "note" || args[0] == "done" || args[0] == "sync" {
+			if state, ok := checkoutExecution(dir, native); ok && state.Project != uuid.Nil {
+				prefix := []string{}
+				if state.Device != uuid.Nil {
+					prefix = append(prefix, "--device", state.Device.String())
+				}
+				prefix = append(prefix, "--project", state.Project.String())
+				return append(prefix, args...), state.Device, nil
+			}
+		}
 		return nil, uuid.Nil, err
 	}
 	prefix := []string{}

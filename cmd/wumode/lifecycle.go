@@ -193,12 +193,18 @@ func startTicket(p profile, dir, native string, flags lifecycleFlags, stdout io.
 	if flags.Title != "" {
 		created, err := createTicket(p, flags.Title)
 		if err != nil {
+			if connectionFailed(err) {
+				return fmt.Errorf("start must be online")
+			}
 			return err
 		}
 		flags.Key = created
 	}
 	view, err := readTicket(p, flags.Key)
 	if err != nil {
+		if connectionFailed(err) {
+			return fmt.Errorf("start must be online")
+		}
 		return err
 	}
 	if view.State == "done" {
@@ -234,6 +240,9 @@ func startTicket(p profile, dir, native string, flags lifecycleFlags, stdout io.
 func takeTicket(p profile, dir, native string, flags lifecycleFlags, stdout io.Writer) error {
 	view, err := readTicket(p, flags.Key)
 	if err != nil {
+		if connectionFailed(err) {
+			return fmt.Errorf("take must be online")
+		}
 		return err
 	}
 	if view.Assigned && view.Execution != nil {
@@ -275,7 +284,14 @@ func takeTicket(p profile, dir, native string, flags lifecycleFlags, stdout io.W
 func noteTicket(p profile, dir, native string, flags lifecycleFlags, stdout io.Writer) error {
 	view, err := readTicket(p, flags.Key)
 	if err != nil {
-		return err
+		if !connectionFailed(err) {
+			return err
+		}
+		state, ok := localTicket(dir, native, flags.Key)
+		if !ok {
+			return fmt.Errorf("hub unreachable and %s has no local execution", flags.Key)
+		}
+		view = offlineView(state)
 	}
 	if !view.Assigned || view.Execution == nil {
 		return fmt.Errorf("%s has no execution in this session", flags.Key)
@@ -284,13 +300,23 @@ func noteTicket(p profile, dir, native string, flags lifecycleFlags, stdout io.W
 	if err != nil {
 		return err
 	}
+	if view.State == queuePending || view.State == queueUnknown {
+		return json.NewEncoder(stdout).Encode(map[string]any{"action": "queued", "ticket_key": flags.Key, "status": view.State, "execution_id": view.Execution})
+	}
 	return json.NewEncoder(stdout).Encode(lifecycleResult("noted", view, nil))
 }
 
 func doneTicket(p profile, dir, native string, flags lifecycleFlags, stdout io.Writer) error {
 	view, err := readTicket(p, flags.Key)
 	if err != nil {
-		return err
+		if flags.Check || !connectionFailed(err) {
+			return err
+		}
+		state, ok := localTicket(dir, native, flags.Key)
+		if !ok {
+			return fmt.Errorf("hub unreachable and %s has no local execution", flags.Key)
+		}
+		view = offlineView(state)
 	}
 	missing := missingCompletion(view, flags)
 	if flags.Check {
@@ -323,6 +349,9 @@ func doneTicket(p profile, dir, native string, flags lifecycleFlags, stdout io.W
 	if err != nil {
 		return err
 	}
+	if view.State == queuePending || view.State == queueUnknown {
+		return json.NewEncoder(stdout).Encode(map[string]any{"action": "queued", "ticket_key": flags.Key, "status": view.State, "execution_id": view.Execution, "confirm_required": true})
+	}
 	return json.NewEncoder(stdout).Encode(lifecycleResult("done", view, map[string]any{
 		"records": []string{"pr_created", "tests_passed", "pr_merged", "ticket_accepted"},
 	}))
@@ -344,6 +373,17 @@ func createTicket(p profile, title string) (string, error) {
 func writeTicket(p profile, dir, native, action string, view ticketView, in remote.Request, confirm bool) (ticketView, error) {
 	fresh, err := refreshForWrite(p, view, confirm)
 	if err != nil {
+		if connectionFailed(err) && (action == "report" || action == "complete") {
+			item, qerr := enqueueWrite(dir, native, p, action, view, in)
+			if qerr != nil {
+				return ticketView{}, qerr
+			}
+			view.State = item.Status
+			return view, nil
+		}
+		if connectionFailed(err) {
+			return ticketView{}, fmt.Errorf("%s must be online", action)
+		}
 		return ticketView{}, err
 	}
 	if fresh.Ticket == nil || fresh.Snapshot == nil {
@@ -355,6 +395,17 @@ func writeTicket(p profile, dir, native, action string, view ticketView, in remo
 	in.Key = uuid.New()
 	out, err := p.call(action, in)
 	if err != nil {
+		if connectionFailed(err) && (action == "report" || action == "complete") {
+			item, qerr := enqueueWrite(dir, native, p, action, fresh, in)
+			if qerr != nil {
+				return ticketView{}, qerr
+			}
+			fresh.State = item.Status
+			return fresh, nil
+		}
+		if connectionFailed(err) {
+			return ticketView{}, fmt.Errorf("%s must be online", action)
+		}
 		if err.Error() == "Core returned HTTP 409" || action == "complete" && err.Error() == "Core returned HTTP 400" {
 			reread, readErr := readTicket(p, fresh.TicketKey)
 			if readErr != nil {

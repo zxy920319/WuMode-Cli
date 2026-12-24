@@ -357,6 +357,16 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 		}
 		dir = slot
 	}
+	if len(args) > 0 && args[0] == "sync" {
+		if dir == "" || native == "" {
+			return missingSession()
+		}
+		p, err := threadProfile(dir, native)
+		if err != nil || p.Native != native {
+			return invalid
+		}
+		return syncCommand(p, dir, native, args[1:], stdout)
+	}
 	if len(args) > 0 && (args[0] == "start" || args[0] == "take" || args[0] == "note" || args[0] == "done") {
 		if dir == "" || native == "" {
 			return missingSession()
