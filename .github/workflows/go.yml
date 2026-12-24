@@ -3,7 +3,6 @@ name: Go Client
 on:
   pull_request:
   push:
-    branches: [main]
 
 concurrency:
   group: go-client-${{ github.event.pull_request.number || github.run_id }}
