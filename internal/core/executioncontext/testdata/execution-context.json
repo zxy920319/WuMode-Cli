@@ -1,0 +1,108 @@
+{
+  "content": {
+    "schema_version": 2,
+    "ticket": {
+      "id": "ticket",
+      "key": "CORE-11",
+      "task_version": 1,
+      "assignment_epoch": 2,
+      "type": "code",
+      "definition": {
+        "description": "Scope & <source>",
+        "scope": [
+          "second",
+          "first"
+        ],
+        "out_of_scope": [],
+        "acceptance": [
+          {
+            "id": "AC-1",
+            "text": "Read \"rules\"",
+            "required": true
+          }
+        ],
+        "spec_ids": [
+          "spec"
+        ],
+        "depends_on_ids": [
+          "dependency"
+        ],
+        "resource_scopes": []
+      },
+      "parent_ticket_id": "parent",
+      "session_id": "session"
+    },
+    "instruction": {
+      "revision": 1,
+      "body": "Project rules\r\nUnicode: \u96f6\u2028\ud83e\uddea\n",
+      "sha256": "d3c956ea4139c260fae8afbf168a02d7f035a93639056f8751b7ad96b43570ea"
+    },
+    "default_instruction": {
+      "revision": 1,
+      "body": "Default instructions",
+      "sha256": "1284c9129541fcf4c3c1ca40c060663ffcbd380bdd27e71edb581d8f5cdd40b3"
+    },
+    "specs": [
+      {
+        "id": "spec",
+        "revision": 1,
+        "body": "Spec details \t & \u2029",
+        "sha256": "6463c4e1231b41087ae9c1631dd419d38dbb787abdd8f591c134a820d9444efd"
+      }
+    ],
+    "dependencies": [
+      {
+        "ticket_id": "dependency",
+        "completion_id": "completion",
+        "closure_id": null,
+        "result_commit": "1111111111111111111111111111111111111111",
+        "summary": "Accepted"
+      }
+    ],
+    "repository": {
+      "id": "repo",
+      "canonical_url": "https://example.test/work.git",
+      "integration_branch": "main",
+      "configuration_revision": 2,
+      "aliases": [
+        "https://example.test/\ud83e\uddea",
+        "https://example.test/\ue000"
+      ]
+    },
+    "ancestors": [
+      {
+        "ticket_id": "parent",
+        "task_version": 1,
+        "definition": {
+          "description": "Scope & <source>",
+          "scope": [
+            "second",
+            "first"
+          ],
+          "out_of_scope": [],
+          "acceptance": [
+            {
+              "id": "AC-1",
+              "text": "Read \"rules\"",
+              "required": true
+            }
+          ],
+          "spec_ids": [
+            "spec"
+          ],
+          "depends_on_ids": [],
+          "resource_scopes": []
+        }
+      }
+    ],
+    "tool_manifest": {
+      "revision": 0,
+      "sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+    },
+    "reference_ids": [
+      "ref-a",
+      "ref-b"
+    ]
+  },
+  "sha256": "68c532d564eb96d23d39ad3ddb56377ab57a96aa61f1783dbd71bff173ea2fcc"
+}

@@ -1,0 +1,41 @@
+name: Go Client
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: go-client-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Go Client (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [windows-2022, ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Test
+        run: go test ./...
+      - name: Build
+        if: runner.os != 'Windows'
+        run: go build ./...
+      - name: Build Windows CLI with embedded Witchup Skill
+        if: runner.os == 'Windows'
+        run: go build -trimpath -o dist/ ./cmd/witchup
+      - uses: actions/upload-artifact@v4
+        if: runner.os == 'Windows'
+        with:
+          name: witchup-windows-amd64
+          path: dist/witchup.exe
+          if-no-files-found: error
