@@ -7,11 +7,15 @@ description: Choose a WuMode project, check access, find the relevant skill or r
 Choose the project from the user's intended outcome and checkout. Keep credentials private.
 ## Device and project
 
-Run `wumode initiate` at session start to get a short read-only pointer for the
-current checkout (`ready`, `unbound`, `ambiguous`, `denied`, `offline`, or
-`no_session`). Follow the pointer to read `overview` and published instructions
-before project work; do not inject full instructions or the charter at session
-start.
+Run `wumode init` once for a new checkout or Agent. It resolves an authorized
+Hub project, checks the scopes needed to start and finish tickets, and writes the
+local `.wumode/config.json` identity without storing credentials. Follow the
+JSON `next` on success, usually `wumode next`, to see current work; read
+`overview` and published instructions before project work. On a non-zero exit,
+follow the `Next step:` on stderr. List authorized candidates with
+`wumode init --list`, then use `wumode init --project-id <uuid>` to pick one and
+`--relink` only to deliberately replace an existing binding. Init never creates
+a project, pairs a device, or grants access.
 
 Run `wumode projects --access` first. Match origin and project_id.
 Prefer unified_device for new work within scope. When use_device_flag is

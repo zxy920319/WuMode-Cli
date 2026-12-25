@@ -302,8 +302,8 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 	if len(args) == 1 && args[0] == "project" {
 		return projectCommand(dir, native, stdout)
 	}
-	if len(args) == 1 && args[0] == "initiate" {
-		return initiateCommand(dir, native, "", uuid.Nil, uuid.Nil, stdout)
+	if len(args) > 0 && args[0] == "init" {
+		return initCommand(dir, native, "", uuid.Nil, uuid.Nil, args[1:], stdout)
 	}
 	if len(args) > 0 && args[0] == "execution" {
 		return executionCommand(dir, args[1:], stdout)
@@ -337,8 +337,8 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 			return invalid
 		}
 		args = args[2:]
-		if len(args) == 1 && args[0] == "initiate" {
-			return initiateCommand(dir, native, "", device, id, stdout)
+		if len(args) > 0 && args[0] == "init" {
+			return initCommand(dir, native, "", device, id, args[1:], stdout)
 		}
 		if args[0] == "config" && (len(args) < 3 || args[2] != id.String()) {
 			return invalid
@@ -377,6 +377,16 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 			return hub.memory(product, device, args[1], stdin, stdout)
 		}
 		dir = slot
+	}
+	if len(args) == 1 && args[0] == "next" {
+		if dir == "" || native == "" {
+			return missingSession()
+		}
+		p, err := threadProfile(dir, native)
+		if err != nil || p.Native != native {
+			return invalid
+		}
+		return nextCommand(p, stdout)
 	}
 	if len(args) > 0 && args[0] == "sync" {
 		if dir == "" || native == "" {

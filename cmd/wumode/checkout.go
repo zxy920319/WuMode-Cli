@@ -19,6 +19,7 @@ type checkoutFile struct {
 	Path    string
 	ID      uuid.UUID
 	Slug    string
+	HubURL  string
 	Remote  string
 	WorkDir string
 }
@@ -36,6 +37,28 @@ func findCheckout(start string) (checkoutFile, error) {
 		return checkoutFile{}, err
 	}
 	for {
+		configPath := filepath.Join(dir, ".wumode", "config.json")
+		if info, err := os.Lstat(configPath); err == nil {
+			if !info.Mode().IsRegular() {
+				return checkoutFile{}, invalid
+			}
+			config, err := readProjectConfig(configPath)
+			if err != nil {
+				return checkoutFile{}, err
+			}
+			id, _ := config.projectID()
+			return checkoutFile{
+				Root:    dir,
+				Path:    configPath,
+				ID:      id,
+				Slug:    config.Slug,
+				HubURL:  config.HubURL,
+				Remote:  checkoutRemote(dir),
+				WorkDir: start,
+			}, nil
+		} else if !os.IsNotExist(err) {
+			return checkoutFile{}, err
+		}
 		for _, rel := range []string{filepath.Join(".wumode", "project.yaml"), filepath.Join(".witchup", "project.yaml")} {
 			path := filepath.Join(dir, rel)
 			if info, err := os.Lstat(path); err == nil && info.Mode().IsRegular() {

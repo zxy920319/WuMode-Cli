@@ -1,0 +1,426 @@
+package main
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/google/uuid"
+	"github.com/zxy920319/WuMode-Cli/internal/remote"
+)
+
+type initCandidate struct {
+	ProjectID  string `json:"project_id"`
+	Origin     string `json:"origin,omitempty"`
+	Repository string `json:"repository,omitempty"`
+}
+
+type initResult struct {
+	Status        string          `json:"status"`
+	ProjectID     string          `json:"project_id,omitempty"`
+	Slug          string          `json:"slug,omitempty"`
+	HubURL        string          `json:"hub_url,omitempty"`
+	ConfigPath    string          `json:"config_path,omitempty"`
+	Next          string          `json:"next"`
+	Candidates    []initCandidate `json:"candidates,omitempty"`
+	MissingScopes []string        `json:"missing_scopes,omitempty"`
+}
+
+func writeInitResult(out io.Writer, result initResult) error {
+	return json.NewEncoder(out).Encode(result)
+}
+
+func failInit(out io.Writer, result initResult) error {
+	if err := writeInitResult(out, result); err != nil {
+		return err
+	}
+	return fmt.Errorf("wumode init: %s\nNext step: %s", result.Status, result.Next)
+}
+
+func classifyNoAccess(failures map[string]int) string {
+	hasDenied := failures["revoked_or_invalid"] > 0 || failures["access_denied"] > 0
+	hasOffline := failures["timeout"] > 0 || failures["probe_failed"] > 0
+	if hasOffline && !hasDenied {
+		return "offline"
+	}
+	return "denied"
+}
+
+func collectInitCandidates(dir, native string, rows []projectAccess) []initCandidate {
+	seen := map[string]bool{}
+	out := make([]initCandidate, 0, len(rows))
+	for _, row := range rows {
+		key := row.Origin + "\x00" + row.Project.String()
+		if seen[key] {
+			continue
+		}
+		seen[key] = true
+		candidate := initCandidate{ProjectID: row.Project.String(), Origin: row.Origin}
+		if p, _, err := profileFor(dir, native, row); err == nil {
+			if name, err := overviewRepository(p); err == nil {
+				candidate.Repository = name
+			}
+		}
+		out = append(out, candidate)
+	}
+	return out
+}
+
+type initOptions struct {
+	Project        uuid.UUID
+	Relink         bool
+	NonInteractive bool
+	List           bool
+}
+
+func parseInitArgs(args []string) (initOptions, error) {
+	var options initOptions
+	for i := 0; i < len(args); i++ {
+		switch args[i] {
+		case "--relink":
+			options.Relink = true
+		case "--non-interactive":
+			options.NonInteractive = true
+		case "--list":
+			options.List = true
+		case "--project-id":
+			if i+1 >= len(args) {
+				return initOptions{}, invalid
+			}
+			id, err := uuid.Parse(args[i+1])
+			if err != nil || id == uuid.Nil || id.String() != args[i+1] {
+				return initOptions{}, invalid
+			}
+			if options.Project != uuid.Nil && options.Project != id {
+				return initOptions{}, invalid
+			}
+			options.Project = id
+			i++
+		default:
+			return initOptions{}, invalid
+		}
+	}
+	if options.Relink && options.Project == uuid.Nil || options.List && (options.Project != uuid.Nil || options.Relink) {
+		return initOptions{}, invalid
+	}
+	return options, nil
+}
+
+func rowsAtOrigin(rows []projectAccess, origin string) []projectAccess {
+	if origin == "" {
+		return rows
+	}
+	out := make([]projectAccess, 0, len(rows))
+	for _, row := range rows {
+		if row.Origin == origin {
+			out = append(out, row)
+		}
+	}
+	return out
+}
+
+func initRoute(rows []projectAccess, project, pinned uuid.UUID) (projectAccess, error) {
+	matches := make([]projectAccess, 0, len(rows))
+	origins := map[string]bool{}
+	for _, row := range rows {
+		if row.Project != project || pinned != uuid.Nil && row.Device != pinned && row.Manager != pinned {
+			continue
+		}
+		matches = append(matches, row)
+		origins[row.Origin] = true
+	}
+	if len(matches) == 0 {
+		return projectAccess{}, errDenied
+	}
+	if len(origins) != 1 {
+		return projectAccess{}, errAmbiguous
+	}
+	return pickRoute(matches, project, pinned)
+}
+
+func rememberedProjectSlug(dir, origin string, project uuid.UUID) string {
+	for _, row := range loadSlugMap(dir) {
+		if row.Project == project && row.Origin == origin && validSlug(row.Slug) {
+			return row.Slug
+		}
+	}
+	return ""
+}
+
+func initProfileStatus(p profile) (bool, []string, error) {
+	response, err := p.call("status", remote.Request{})
+	if err != nil {
+		return false, nil, err
+	}
+	var status struct {
+		ProjectID     uuid.UUID       `json:"project_id"`
+		Pending       bool            `json:"access_pending"`
+		ProjectScopes map[string]bool `json:"project_scopes"`
+	}
+	if json.Unmarshal(response.Context, &status) != nil || status.ProjectID != p.Project {
+		return false, nil, invalid
+	}
+	required := []string{"read", "plan:write", "claim", "execution:start", "execution:report", "execution:complete"}
+	missing := []string{}
+	for _, scope := range required {
+		if !status.ProjectScopes[scope] {
+			missing = append(missing, scope)
+		}
+	}
+	return status.Pending, missing, nil
+}
+
+func sameCheckout(a, b string) bool {
+	if a == "" || b == "" {
+		return false
+	}
+	a, aErr := filepath.Abs(a)
+	b, bErr := filepath.Abs(b)
+	if aErr != nil || bErr != nil {
+		return false
+	}
+	return strings.EqualFold(filepath.Clean(a), filepath.Clean(b))
+}
+
+// activeCheckoutTicket fails closed when old work cannot be reconciled from
+// Hub. A local completed record is not proof that relinking is safe.
+func activeCheckoutTicket(dir, native, root string, oldProject uuid.UUID, rows []projectAccess, pinned uuid.UUID) (string, error) {
+	states := []executionState{}
+	for _, state := range loadExecutions(dir) {
+		if state.Project == oldProject && sameCheckout(state.Checkout, root) && state.TicketKey != "" {
+			states = append(states, state)
+		}
+	}
+	if len(states) == 0 {
+		return "", nil
+	}
+	route, err := initRoute(rows, oldProject, pinned)
+	if err != nil {
+		return "", err
+	}
+	p, _, err := profileFor(dir, native, route)
+	if err != nil {
+		return "", err
+	}
+	seen := map[string]bool{}
+	for _, state := range states {
+		if seen[state.TicketKey] {
+			continue
+		}
+		seen[state.TicketKey] = true
+		response, err := p.call("context", remote.Request{TicketKey: state.TicketKey})
+		if err != nil {
+			return "", fmt.Errorf("cannot verify %s before relinking: %w", state.TicketKey, err)
+		}
+		if response.State == "in_progress" || response.State == "blocked" {
+			return state.TicketKey, nil
+		}
+	}
+	return "", nil
+}
+
+func initCommand(dir, native, cwd string, explicitDevice, explicitProject uuid.UUID, args []string, out io.Writer) error {
+	options, err := parseInitArgs(args)
+	if err != nil {
+		return err
+	}
+	if options.Project != uuid.Nil {
+		if explicitProject != uuid.Nil && explicitProject != options.Project {
+			return invalid
+		}
+		explicitProject = options.Project
+	}
+	if native == "" {
+		return failInit(out, initResult{
+			Status: "no_session",
+			Next:   "set WUMODE_SESSION_ID for this agent and rerun wumode init",
+		})
+	}
+	if options.List {
+		rows, failures, err := probeAccess(dir, native, explicitDevice)
+		if err != nil {
+			return failInit(out, initResult{Status: "denied", Next: "check the local device profile and rerun wumode init --list"})
+		}
+		if len(rows) == 0 {
+			status := classifyNoAccess(failures)
+			if status == "offline" {
+				return failInit(out, initResult{Status: "offline", Next: "check Hub connectivity and rerun wumode init --list"})
+			}
+			return failInit(out, initResult{Status: "denied", Next: "wumode connect <https-origin> <branch>"})
+		}
+		return writeInitResult(out, initResult{
+			Status:     "candidates",
+			Candidates: collectInitCandidates(dir, native, rows),
+			Next:       "wumode init --project-id <uuid>",
+		})
+	}
+	if cwd == "" {
+		cwd, err = os.Getwd()
+		if err != nil {
+			return err
+		}
+	}
+	checkout, findErr := findCheckout(cwd)
+	if findErr != nil && !errors.Is(findErr, errNoCheckout) {
+		return failInit(out, initResult{
+			Status: "invalid_config",
+			Next:   "fix or remove .wumode/config.json and rerun wumode init",
+		})
+	}
+	if findErr != nil {
+		if explicitProject == uuid.Nil {
+			return failInit(out, initResult{
+				Status: "unbound",
+				Next:   "work inside a Git checkout with origin, or run wumode init --project-id <uuid>",
+			})
+		}
+		root, ok := findGitRoot(cwd)
+		if !ok {
+			root, err = filepath.Abs(cwd)
+			if err != nil {
+				return err
+			}
+		}
+		info, statErr := os.Stat(root)
+		if statErr != nil || !info.IsDir() {
+			return invalid
+		}
+		checkout = checkoutFile{Root: root, WorkDir: cwd, Remote: checkoutRemote(root)}
+	}
+
+	configPath := projectConfigPath(checkout.Root)
+	var existing *projectConfig
+	var existingID uuid.UUID
+	if info, statErr := os.Lstat(configPath); statErr == nil {
+		if !info.Mode().IsRegular() {
+			return failInit(out, initResult{Status: "invalid_config", Next: "replace .wumode/config.json with a regular file and rerun wumode init"})
+		}
+		config, readErr := readProjectConfig(configPath)
+		if readErr != nil {
+			return failInit(out, initResult{Status: "invalid_config", Next: "fix or remove .wumode/config.json and rerun wumode init"})
+		}
+		existing = &config
+		existingID, _ = config.projectID()
+	} else if !os.IsNotExist(statErr) {
+		return statErr
+	}
+	if existing != nil && explicitProject != uuid.Nil && explicitProject != existingID && !options.Relink {
+		return failInit(out, initResult{
+			Status:    "binding_exists",
+			ProjectID: existingID.String(),
+			HubURL:    existing.HubURL,
+			Next:      "wumode init --project-id " + explicitProject.String() + " --relink",
+		})
+	}
+
+	rows, failures, err := probeAccess(dir, native, explicitDevice)
+	if err != nil {
+		return failInit(out, initResult{Status: "denied", Next: "check the local device profile and rerun wumode init"})
+	}
+	if len(rows) == 0 {
+		status := classifyNoAccess(failures)
+		if status == "offline" {
+			return failInit(out, initResult{Status: "offline", Next: "check Hub connectivity and rerun wumode init"})
+		}
+		return failInit(out, initResult{Status: "denied", Next: "wumode connect <https-origin> <branch>"})
+	}
+	if existing != nil {
+		rows = rowsAtOrigin(rows, existing.HubURL)
+		if len(rows) == 0 {
+			return failInit(out, initResult{Status: "denied", Next: "verify access to the Hub in .wumode/config.json or remove that file"})
+		}
+	}
+
+	var route projectAccess
+	slug := ""
+	if explicitProject == uuid.Nil {
+		resolved, resolveErr := resolveCheckoutFromRows(dir, native, checkout, rows, resolveOptions{Pinned: explicitDevice, ReadOnly: true})
+		if resolveErr != nil {
+			candidates := collectInitCandidates(dir, native, rows)
+			switch {
+			case errors.Is(resolveErr, errOffline):
+				return failInit(out, initResult{Status: "offline", Next: "check Hub connectivity and rerun wumode init"})
+			case errors.Is(resolveErr, errAmbiguous):
+				return failInit(out, initResult{Status: "ambiguous", Candidates: candidates, Next: "wumode init --project-id <uuid>"})
+			case errors.Is(resolveErr, errDenied):
+				return failInit(out, initResult{Status: "denied", Next: "verify owner authorization in Hub"})
+			case errors.Is(resolveErr, errUnresolved):
+				return failInit(out, initResult{Status: "unbound", Candidates: candidates, Next: "wumode init --project-id <uuid>"})
+			default:
+				return failInit(out, initResult{Status: "invalid_config", Next: "check the project binding and Git origin, then rerun wumode init"})
+			}
+		}
+		route, slug = resolved.Access, resolved.Checkout.Slug
+		checkout = resolved.Checkout
+	} else {
+		route, err = initRoute(rows, explicitProject, explicitDevice)
+		if err != nil {
+			candidates := collectInitCandidates(dir, native, rows)
+			if errors.Is(err, errAmbiguous) {
+				return failInit(out, initResult{Status: "ambiguous", Candidates: candidates, Next: "choose one project_id and rerun wumode init --project-id <uuid>"})
+			}
+			return failInit(out, initResult{Status: "denied", Next: "verify owner authorization for this project and device"})
+		}
+		if existing != nil && existingID == explicitProject {
+			slug = existing.Slug
+		} else {
+			slug = rememberedProjectSlug(dir, route.Origin, explicitProject)
+		}
+	}
+	target := route.Project
+
+	p, _, err := profileFor(dir, native, route)
+	if err != nil {
+		return failInit(out, initResult{Status: "denied", Next: "check the local device profile and rerun wumode init"})
+	}
+	pending, missing, err := initProfileStatus(p)
+	if err != nil {
+		if connectionFailed(err) {
+			return failInit(out, initResult{Status: "offline", ProjectID: target.String(), HubURL: route.Origin, Next: "check Hub connectivity and rerun wumode init"})
+		}
+		status := "unavailable"
+		if strings.Contains(err.Error(), "HTTP 401") || strings.Contains(err.Error(), "HTTP 403") || strings.Contains(err.Error(), "HTTP 404") {
+			status = "denied"
+		}
+		return failInit(out, initResult{Status: status, ProjectID: target.String(), HubURL: route.Origin, Next: "check this device's project authorization and rerun wumode init"})
+	}
+	if pending {
+		return failInit(out, initResult{Status: "access_pending", ProjectID: target.String(), HubURL: route.Origin, Next: "ask the Hub owner to approve this device/project, then rerun wumode init"})
+	}
+	if len(missing) != 0 {
+		return failInit(out, initResult{Status: "missing_scopes", ProjectID: target.String(), HubURL: route.Origin, MissingScopes: missing, Next: "ask the Hub owner to grant the missing project scopes, then rerun wumode init"})
+	}
+
+	if existing != nil && existingID != target {
+		blocked, checkErr := activeCheckoutTicket(dir, native, checkout.Root, existingID, rows, explicitDevice)
+		if checkErr != nil {
+			return failInit(out, initResult{Status: "active_execution_unknown", ProjectID: existingID.String(), HubURL: existing.HubURL, Next: "check the old project's active execution, then rerun wumode init --relink"})
+		}
+		if blocked != "" {
+			return failInit(out, initResult{Status: "active_execution", ProjectID: existingID.String(), HubURL: existing.HubURL, Next: "finish, cancel, or hand off " + blocked + " before relinking this checkout"})
+		}
+	}
+
+	config := projectConfig{SchemaVersion: projectConfigSchemaVersion, HubURL: route.Origin, ProjectID: target.String(), Slug: slug}
+	replace := existing != nil
+	changed, err := writeProjectConfig(checkout.Root, config, replace)
+	if errors.Is(err, errProjectConfigExists) {
+		return failInit(out, initResult{Status: "binding_exists", ProjectID: target.String(), HubURL: route.Origin, Next: "rerun wumode init with --relink after reviewing the existing binding"})
+	}
+	if err != nil {
+		return failInit(out, initResult{Status: "write_failed", ProjectID: target.String(), HubURL: route.Origin, Next: "check .wumode permissions, then rerun wumode init"})
+	}
+	_ = changed
+	return writeInitResult(out, initResult{
+		Status:     "ready",
+		ProjectID:  target.String(),
+		Slug:       slug,
+		HubURL:     route.Origin,
+		ConfigPath: configPath,
+		Next:       "wumode next",
+	})
+}
