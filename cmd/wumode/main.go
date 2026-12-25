@@ -238,6 +238,27 @@ func run(args []string, dir, native string, stdin io.Reader, stdout io.Writer) e
 		return err
 	}
 	args = rest
+	// Observation hooks are opt-in per device/project. Codex may provide
+	// session_id only on stdin. Never infer identity from the working directory.
+	if len(args) >= 2 && args[len(args)-2] == "activity" && args[len(args)-1] == "codex" {
+		if len(args) != 6 || args[0] != "--device" || args[2] != "--project" {
+			return invalid
+		}
+		var payload codexActivity
+		raw, e := io.ReadAll(io.LimitReader(stdin, 2<<20+1))
+		if e != nil || len(raw) > 2<<20 || json.Unmarshal(raw, &payload) != nil {
+			return invalid
+		}
+		id, ok := canonicalUUID(payload.Session)
+		if !ok || id != payload.Session || flag != "" && flag != id || native != "" && native != id {
+			return invalid
+		}
+		if env := os.Getenv("CODEX_THREAD_ID"); env != "" && env != id {
+			return invalid
+		}
+		sanitized, _ := json.Marshal(payload)
+		return boundCommand(args, dir, id, bytes.NewReader(sanitized), stdout)
+	}
 	if len(args) > 0 && args[0] == "hook" {
 		return hookCommand(args[1:], dir, stdin, stdout)
 	}
@@ -428,6 +449,13 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 			return invalid
 		}
 		return nextCommand(p, stdout)
+	}
+	if len(args) > 0 && args[0] == "activity" {
+		p, err := threadProfile(dir, native)
+		if err != nil || dir == "" || native == "" || p.Token == "" || !validOrigin(p.Origin) {
+			return invalid
+		}
+		return activityCommand(p, dir, args[1:], stdin, stdout)
 	}
 	if len(args) > 0 && args[0] == "sync" {
 		if dir == "" || native == "" {
