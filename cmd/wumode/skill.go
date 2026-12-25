@@ -108,6 +108,8 @@ func previousSkill(data []byte) bool {
 		return true
 	}
 	switch fmt.Sprintf("%x", sha256.Sum256(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n")))) {
+	case "eb13cc573e3dce1ba355d5504d15cd89ae262e58aa079d3216a4616cb3fa9e42": // before wumode init onboarding
+		return true
 	case "e14bbb2a2dc7b7fe3d06adcd279014e7f396a0d1e4d5d4596c70ee5944219050", // unified entry before split
 		"b7bc6f83d6713840bcd0d5254c11ea72631f1e20715169fe6d142a88c56e2b48", // installed pre-continuation entry
 		"31a9212100e5d6f363db2ecb663d9800c041bf458b05cdf2556389736ca25735", // before integrated Ideas editing guidance
