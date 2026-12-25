@@ -8,9 +8,11 @@ Hub remains the authority for the HTTPS protocol, permissions, and server-side c
 
 - Source baseline: Hub `9c8e3e49552c03516951942dc24854ec65a93a10`.
 - Binary name is `wumode`.
-- Existing Windows device credentials remain valid. The client reads the current `WuMode` profile directory and the previous profile directory.
+- Existing Windows device credentials remain valid. The client reads the current `WuMode` profile directory and, if that is absent, the previous profile directory. New credentials are written to `WuMode`.
 - Session identity is `--session`, then `WUMODE_SESSION_ID`, then `WITCHUP_SESSION_ID`, then `CODEX_THREAD_ID`, then `ANTIGRAVITY_CONVERSATION_ID`. DSH stays on `wumode dsh`.
-- Hub still speaks the existing `/remote/v1/` contract, including the `Witchup-Version` header.
+- The CLI sends `WuMode-Version` and still sends `Witchup-Version` so current Hub installs keep working. Responses may carry either header.
+- `memory charter` prefers `reference:wumode-collaboration` in Space `wumode`, and still reads `reference:witchup-collaboration` in Space `witchup`.
+- `doctor` writes `wumode_grant`. Readers still accept `grant` and `witchup_grant`.
 - From a checkout, `wumode project` resolves `.wumode/project.yaml` or `.witchup/project.yaml` to a Hub project. If neither YAML file exists, `wumode` falls back to matching the Git `origin` remote against authorized Hub repositories. A slug is accepted only after Hub access and repository checks. Commands without `--project` use that binding and prefer the matching unified device. An existing local execution keeps its original device. A denial does not switch identity.
 - `wumode initiate` is a read-only session startup check that outputs one JSON object (`ready`, `unbound`, `ambiguous`, `denied`, `offline`, or `no_session`) with a short `pointer` (at most 800 Unicode code points). It never writes YAML, `project-map.json`, or Hub state, and never invents a random session id. See [docs/session-start-hook.md](docs/session-start-hook.md) for the opt-in Cursor `sessionStart` command hook sample.
 - `wumode execution` lists local execution state keyed by `execution_id`.
@@ -34,7 +36,7 @@ go test ./...
 go build -trimpath -o wumode.exe ./cmd/wumode
 ```
 
-`go test ./cmd/wumode` skips the Docker Hub fixture unless `WITCHUP_TEST_REMOTE=1` and `WITCHUP_TEST_HUB_ROOT` points at a Hub checkout that contains `cmd/core`. Pass `WITCHUP_TEST_CLIENT_EXE` to run a specific client binary. `TestDPAPICompatWindows` also needs `WITCHUP_TEST_CLIENT_EXE_OLD` for the previous client executable.
+`go test ./cmd/wumode` skips the Docker Hub fixture unless `WUMODE_TEST_REMOTE=1` and `WUMODE_TEST_HUB_ROOT` points at a Hub checkout that contains `cmd/core`. The previous `WITCHUP_TEST_*` names are still accepted. Pass `WUMODE_TEST_CLIENT_EXE` to run a specific client binary. `TestDPAPICompatWindows` also needs `WUMODE_TEST_CLIENT_EXE_OLD` for the previous client executable.
 
 ## Secrets
 

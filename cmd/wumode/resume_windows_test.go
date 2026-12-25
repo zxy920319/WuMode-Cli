@@ -20,7 +20,7 @@ import (
 // Test the actual CLI entry in a dedicated subprocess. The process-local
 // HKCU mapping is installed before invoking the command. No URL is opened.
 func TestURIRegistrationIsolated(t *testing.T) {
-	const marker = "WITCHUP_TEST_URI_CHILD"
+	const marker = "WUMODE_TEST_URI_CHILD"
 	if os.Getenv(marker) != "isolated" {
 		exe, err := os.Executable()
 		if err != nil {
@@ -34,7 +34,7 @@ func TestURIRegistrationIsolated(t *testing.T) {
 		return
 	}
 	const handler = "Software\\Classes\\wumode-core"
-	base := "Software\\Witchup-URITest-" + uuid.NewString()
+	base := "Software\\WuMode-URITest-" + uuid.NewString()
 	key, exists, err := registry.CreateKey(registry.CURRENT_USER, base, registry.ALL_ACCESS)
 	if err != nil || exists {
 		t.Fatal("temporary registry key unavailable")

@@ -43,7 +43,7 @@ func installBundle(dir, origin string, b bundle) error {
 			return invalid
 		}
 		slot := filepath.Join(root, "projects", id.String())
-		files[devicePath(slot)] = profile{Origin: origin, Project: id, Token: token}
+		files[writeDevicePath(slot)] = profile{Origin: origin, Project: id, Token: token}
 		if secret := b.Memory[id]; secret != "" {
 			files[filepath.Join(root, "products", "memory", id.String()+".dpapi")] = profile{Origin: origin, Project: id, Token: secret, Native: b.Device.String()}
 		}
@@ -69,11 +69,15 @@ func deviceDir(dir string, id uuid.UUID) string {
 	return existingJoin(dir, "devices", id.String())
 }
 
+func writeDeviceDir(dir string, id uuid.UUID) string {
+	return writeJoin(dir, "devices", id.String())
+}
+
 func installConnected(dir, origin string, b bundle) (bool, error) {
 	for p := range b.Hub {
 		slot := existingJoin(dir, "projects", p.String())
 		if _, err := os.Stat(slot); !os.IsNotExist(err) {
-			return true, installBundle(deviceDir(dir, b.Device), origin, b)
+			return true, installBundle(writeDeviceDir(dir, b.Device), origin, b)
 		}
 	}
 	return false, installBundle(dir, origin, b)
@@ -106,7 +110,7 @@ func connect(dir, native, origin, branch string, out io.Writer) error {
 		}
 		req.Header.Set("Authorization", "Bearer "+hex.EncodeToString(raw[:]))
 		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("Witchup-Version", remote.Version)
+		setVersionHeader(req.Header, remote.Version)
 		req.Header.Set("Origin", origin)
 		res, e := client.Do(req)
 		if e != nil {

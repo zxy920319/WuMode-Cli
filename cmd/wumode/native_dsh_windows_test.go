@@ -45,7 +45,7 @@ export function apply(ctx) {
       try {
         const response = JSON.parse(execFileSync(process.env.TEST_CLIENT,["dsh",process.env.TEST_PROJECT,"status"],{
           windowsHide:true, shell:false, timeout:5000, maxBuffer:65536, stdio:["ignore","pipe","pipe"],
-          env:{SystemRoot:process.env.SystemRoot,APPDATA:process.env.TEST_APPDATA,WITCHUP_DSH_SESSION:id}
+          env:{SystemRoot:process.env.SystemRoot,APPDATA:process.env.TEST_APPDATA,WUMODE_DSH_SESSION:id}
         }))
         result = response.session_id
       } catch (e) { if(e.status!==1) result="failed" }
@@ -63,7 +63,7 @@ func testNativeDSH(t *testing.T, ctx context.Context, dir, exe, origin, cert str
 			t.Fatal(err)
 		}
 	}
-	guard := os.Getenv("WITCHUP_TEST_PIN_GUARD")
+	guard := compatEnv("TEST_PIN_GUARD")
 	if !filepath.IsAbs(guard) || filepath.Base(guard) != "dsh_pin.exe" {
 		t.Fatal("DSH pin guard required")
 	}
@@ -150,7 +150,7 @@ func testNativeDSH(t *testing.T, ctx context.Context, dir, exe, origin, cert str
 		t.Fatal("wrong session")
 	}
 	login := exec.CommandContext(ctx, exe, "dsh", project.String(), "login", origin, cert)
-	login.Env = []string{"SystemRoot=" + sys, "APPDATA=" + app, "WITCHUP_DSH_SESSION=" + label}
+	login.Env = []string{"SystemRoot=" + sys, "APPDATA=" + app, "WUMODE_DSH_SESSION=" + label}
 	login.Stdin = strings.NewReader(grant.Key)
 	b, e := login.Output()
 	must(e)

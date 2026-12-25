@@ -38,13 +38,13 @@ func (p profile) syncAccess(dir string, device uuid.UUID, out io.Writer) error {
 	req.Header.Set("Authorization", "Bearer "+p.Token)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", p.Origin)
-	req.Header.Set("Witchup-Version", remote.Version)
+	setVersionHeader(req.Header, remote.Version)
 	res, err := client.Do(req)
 	if err != nil {
 		return errors.New("sync interrupted; check Hub access history before retrying")
 	}
 	defer res.Body.Close()
-	if res.Header.Get("Witchup-Version") != remote.Version {
+	if protocolVersion(res.Header) != remote.Version {
 		return invalid
 	}
 	if res.StatusCode != 200 {
@@ -59,7 +59,7 @@ func (p profile) syncAccess(dir string, device uuid.UUID, out io.Writer) error {
 		if id == uuid.Nil || secret == "" || id == p.Project {
 			return invalid
 		}
-		path := devicePath(filepath.Join(root, "projects", id.String()))
+		path := writeDevicePath(filepath.Join(root, "projects", id.String()))
 		if _, err := os.Stat(path); !os.IsNotExist(err) {
 			old, err := load(path)
 			if err != nil || old.Origin != p.Origin || old.Project != id {

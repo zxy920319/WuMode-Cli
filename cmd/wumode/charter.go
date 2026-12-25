@@ -8,7 +8,14 @@ import (
 	"strings"
 )
 
-const charterID = "reference:witchup-collaboration"
+const charterID = "reference:wumode-collaboration"
+const legacyCharterID = "reference:witchup-collaboration"
+const charterSpace = "wumode"
+const legacyCharterSpace = "witchup"
+
+func acceptedCharterSpace(space string) bool {
+	return space == charterSpace || space == legacyCharterSpace
+}
 
 // The caller obtains the expected commit from the authoritative branch,
 // independently of the search index. Never fall back to a cached document.
@@ -21,31 +28,69 @@ func (p profile) readCharter(in io.Reader, out io.Writer, fetch func(string, []b
 	if _, err := hex.DecodeString(request.Commit); err != nil {
 		return invalid
 	}
-	path, body, err := p.memoryRequest("search", strings.NewReader(`{"query":"`+charterID+`","limit":5}`))
+	search, err := p.searchCharter(request.Commit, charterID, fetch)
 	if err != nil {
+		if search.Commit != "" && search.Commit != request.Commit {
+			return err
+		}
+		search, err = p.searchCharter(request.Commit, legacyCharterID, fetch)
+		if err != nil {
+			return err
+		}
+	}
+	raw, foundNew, err := p.fetchCharterDocument(search, charterID, fetch)
+	if err == nil && validCharterDocument(raw, charterID, search) {
+		_, err = out.Write(append(raw, '\n'))
 		return err
 	}
-	raw, err = fetch(path, body)
-	if err != nil {
-		return err
-	}
-	var search struct{ Commit, Snapshot string }
-	if json.Unmarshal(raw, &search) != nil || search.Snapshot == "" {
+	if foundNew {
 		return invalid
 	}
-	if search.Commit != request.Commit {
-		return errors.New("Memory index differs from expected commit; verify the branch and retry after sync")
+	raw, _, err = p.fetchCharterDocument(search, legacyCharterID, fetch)
+	if err != nil || !validCharterDocument(raw, legacyCharterID, search) {
+		return invalid
 	}
-	// Resolve the stable ID directly. Never select a document by title or ranking.
-	query, _ := json.Marshal(map[string]string{"snapshot": search.Snapshot, "document_id": charterID})
-	path, body, err = p.memoryRequest("document", strings.NewReader(string(query)))
+	_, err = out.Write(append(raw, '\n'))
+	return err
+}
+
+func (p profile) searchCharter(commit, id string, fetch func(string, []byte) ([]byte, error)) (struct{ Commit, Snapshot string }, error) {
+	var search struct{ Commit, Snapshot string }
+	path, body, err := p.memoryRequest("search", strings.NewReader(`{"query":"`+id+`","limit":5}`))
 	if err != nil {
-		return err
+		return search, err
 	}
-	raw, err = fetch(path, body)
+	raw, err := fetch(path, body)
 	if err != nil {
-		return err
+		return search, err
 	}
+	if json.Unmarshal(raw, &search) != nil || search.Snapshot == "" {
+		return search, invalid
+	}
+	if search.Commit != commit {
+		return search, errors.New("Memory index differs from expected commit; verify the branch and retry after sync")
+	}
+	return search, nil
+}
+
+func (p profile) fetchCharterDocument(search struct{ Commit, Snapshot string }, id string, fetch func(string, []byte) ([]byte, error)) ([]byte, bool, error) {
+	query, _ := json.Marshal(map[string]string{"snapshot": search.Snapshot, "document_id": id})
+	path, body, err := p.memoryRequest("document", strings.NewReader(string(query)))
+	if err != nil {
+		return nil, false, err
+	}
+	raw, err := fetch(path, body)
+	if err != nil {
+		return nil, false, err
+	}
+	var doc struct {
+		ID string `json:"document_id"`
+	}
+	found := json.Unmarshal(raw, &doc) == nil && doc.ID == id
+	return raw, found, nil
+}
+
+func validCharterDocument(raw []byte, id string, search struct{ Commit, Snapshot string }) bool {
 	var doc struct {
 		ID                         string `json:"document_id"`
 		Commit, Snapshot, Markdown string
@@ -54,9 +99,5 @@ func (p profile) readCharter(in io.Reader, out io.Writer, fetch func(string, []b
 			Space string `json:"space_id"`
 		}
 	}
-	if json.Unmarshal(raw, &doc) != nil || doc.Origin.Scope != "space" || doc.Origin.Space != "witchup" || doc.ID != charterID || doc.Commit != search.Commit || doc.Snapshot != search.Snapshot || strings.TrimSpace(doc.Markdown) == "" {
-		return invalid
-	}
-	_, err = out.Write(append(raw, '\n'))
-	return err
+	return json.Unmarshal(raw, &doc) == nil && doc.Origin.Scope == "space" && acceptedCharterSpace(doc.Origin.Space) && doc.ID == id && doc.Commit == search.Commit && doc.Snapshot == search.Snapshot && strings.TrimSpace(doc.Markdown) != ""
 }

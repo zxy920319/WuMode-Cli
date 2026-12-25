@@ -25,6 +25,8 @@ func dshCommand(args []string, dir, session string, in io.Reader, out io.Writer)
 	native := "dsh:" + session
 	root := existingJoin(dir, "dsh", project.String())
 	path := profilePath(root, native)
+	writeRoot := writeJoin(dir, "dsh", project.String())
+	writePath := writeProfilePath(writeRoot, native)
 	if args[1] == "login" {
 		if len(args) != 3 && len(args) != 4 || !validOrigin(args[2]) {
 			return invalid
@@ -62,7 +64,7 @@ func dshCommand(args []string, dir, session string, in io.Reader, out io.Writer)
 		if response.CodexDevice || response.Session == uuid.Nil {
 			return invalid
 		}
-		if e = saveExclusive(path, p); e != nil {
+		if e = saveExclusive(writePath, p); e != nil {
 			return e
 		}
 		return json.NewEncoder(out).Encode(response)

@@ -32,3 +32,20 @@ func TestExistingJoinPrefersWuModeThenLegacy(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestWriteJoinAlwaysWuMode(t *testing.T) {
+	dir := t.TempDir()
+	legacy := filepath.Join(dir, "Witchup", "codex-device.dpapi")
+	if err := os.MkdirAll(filepath.Dir(legacy), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(legacy, []byte("legacy"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if got := existingJoin(dir, "codex-device.dpapi"); got != legacy {
+		t.Fatal(got)
+	}
+	if got := writeJoin(dir, "codex-device.dpapi"); got != filepath.Join(dir, "WuMode", "codex-device.dpapi") {
+		t.Fatal(got)
+	}
+}

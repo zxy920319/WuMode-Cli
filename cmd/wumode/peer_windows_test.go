@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"os"
 	"os/exec"
 	"strings"
 	"testing"
@@ -24,10 +23,10 @@ var peerSource []byte
 type peerCall func(string, remote.Request) (remote.Response, error)
 
 // Optional hardware run. Restrict forwarding to a single disposable HTTPS
-// listener on loopback. The second device needs Python, no local Witchup service.
+// listener on loopback. The second device needs Python, no local WuMode service.
 func secondClient(t *testing.T, ctx context.Context, p profile) peerCall {
 	t.Helper()
-	host := os.Getenv("WITCHUP_TEST_SSH_PEER")
+	host := compatEnv("TEST_SSH_PEER")
 	if host == "" {
 		return p.call
 	}

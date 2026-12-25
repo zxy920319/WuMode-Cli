@@ -18,7 +18,7 @@ func TestResolveCheckoutUsesProjectIDAndUnifiedDevice(t *testing.T) {
 	dir, native := t.TempDir(), uuid.NewString()
 	project, device := uuid.New(), uuid.New()
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Witchup-Version", remote.Version)
+		w.Header().Set("WuMode-Version", remote.Version)
 		var in remote.Request
 		_ = json.NewDecoder(r.Body).Decode(&in)
 		ctx, _ := json.Marshal(map[string]any{
@@ -52,7 +52,7 @@ func TestResolveCheckoutMatchesHubRepositoryForSlug(t *testing.T) {
 	dir, native := t.TempDir(), uuid.NewString()
 	project, device := uuid.New(), uuid.New()
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Witchup-Version", remote.Version)
+		w.Header().Set("WuMode-Version", remote.Version)
 		var in remote.Request
 		_ = json.NewDecoder(r.Body).Decode(&in)
 		ctx, _ := json.Marshal(map[string]any{
@@ -98,7 +98,7 @@ func TestResolveCheckoutDoesNotRetryAfterDenial(t *testing.T) {
 	var hits int
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hits++
-		w.Header().Set("Witchup-Version", remote.Version)
+		w.Header().Set("WuMode-Version", remote.Version)
 		w.WriteHeader(http.StatusForbidden)
 	}))
 	defer server.Close()

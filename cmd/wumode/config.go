@@ -38,6 +38,12 @@ func existingJoin(base string, elem ...string) string {
 	return current
 }
 
+// writeJoin always returns the WuMode location. New credentials are stored
+// there even when a previous Witchup file is still readable.
+func writeJoin(base string, elem ...string) string {
+	return productJoin(base, elem...)
+}
+
 func productRoots(base string) []string {
 	return []string{productRoot(base), legacyRoot(base)}
 }

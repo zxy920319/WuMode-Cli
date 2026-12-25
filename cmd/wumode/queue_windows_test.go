@@ -36,7 +36,7 @@ func TestOfflineNoteQueuesAndSyncKeepsRequestID(t *testing.T) {
 			}
 			return
 		}
-		w.Header().Set("Witchup-Version", remote.Version)
+		w.Header().Set("WuMode-Version", remote.Version)
 		var in remote.Request
 		_ = json.NewDecoder(r.Body).Decode(&in)
 		hub.mu.Lock()
@@ -115,7 +115,7 @@ func TestSyncConflictKeepsLocalRecord(t *testing.T) {
 	project := uuid.New()
 	hub := &fakeTicket{id: uuid.New(), key: "WI-7", state: "in_progress", version: 3, snapshot: uuid.New(), session: uuid.New(), assigned: true, execution: uuid.New()}
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Witchup-Version", remote.Version)
+		w.Header().Set("WuMode-Version", remote.Version)
 		var in remote.Request
 		_ = json.NewDecoder(r.Body).Decode(&in)
 		hub.mu.Lock()

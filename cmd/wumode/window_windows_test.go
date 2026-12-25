@@ -25,7 +25,7 @@ import (
 func testWindow(t *testing.T, ctx context.Context, link, exe, origin, cert, mode, dir, native string, binding uuid.UUID, target d.Target, control io.Writer, server *bufio.Reader) {
 	t.Helper()
 	wants := map[string]string{"success": "exit_ok", "unconfirmed": "uncertain", "decline": "declined", "local": "stopped", "remote": "stopped", "offline": "stopped"}
-	if wants[mode] == "" || (mode == "unconfirmed" && os.Getenv("WITCHUP_TEST_NATIVE_CHECK") != "dsh") {
+	if wants[mode] == "" || (mode == "unconfirmed" && compatEnv("TEST_NATIVE_CHECK") != "dsh") {
 		t.Fatal("invalid window test")
 	}
 	must := func(err error) {
@@ -37,8 +37,8 @@ func testWindow(t *testing.T, ctx context.Context, link, exe, origin, cert, mode
 	frame := func(v any) []byte { b, e := json.Marshal(v); must(e); return b }
 	digest := func(s string) (h d.Hash) { b, e := hex.DecodeString(s); must(e); copy(h[:], b); return }
 	plan := d.Plan{Target: target, Capability: "dsh_proposal", Request: uuid.New(), Approval: uuid.New(), Worktree: sha256.Sum256(binding[:]), Baseline: digest("ee16916a5eec518989eb04df5bc9c19cd824bf15e58e13d4212d642b73860910"), Input: digest("0e52d8b7f7fa2fd62ed76a4d2347329131098a875808b93041d6d9b7b7289ff1")}
-	if tool := os.Getenv("WITCHUP_TEST_NATIVE_CHECK"); tool != "" {
-		if (tool != "codex" && tool != "dsh" && tool != "agy" && tool != "dsh_api") || os.Getenv("WITCHUP_TEST_CODEX_BASELINE") != "" {
+	if tool := compatEnv("TEST_NATIVE_CHECK"); tool != "" {
+		if (tool != "codex" && tool != "dsh" && tool != "agy" && tool != "dsh_api") || compatEnv("TEST_CODEX_BASELINE") != "" {
 			t.Fatal("unexpected native profile")
 		}
 		plan.Capability = tool + "_native_check"
@@ -48,21 +48,21 @@ func testWindow(t *testing.T, ctx context.Context, link, exe, origin, cert, mode
 			}
 			plan.Capability = "dsh_api_check"
 		}
-		if os.Getenv("WITCHUP_TEST_TEXT") == "1" {
+		if compatEnv("TEST_TEXT") == "1" {
 			plan.Capability = tool + "_text"
 			if !plan.TextTask() {
 				t.Fatal("unsupported text task")
 			}
 		}
-		h, i := os.Getenv("WITCHUP_TEST_NATIVE_IMAGE"), os.Getenv("WITCHUP_TEST_NATIVE_INPUT")
+		h, i := compatEnv("TEST_NATIVE_IMAGE"), compatEnv("TEST_NATIVE_INPUT")
 		if len(h) != 64 || len(i) != 64 {
 			t.Fatal("missing native commitments")
 		}
 		plan.Baseline = digest(h)
 		plan.Input = digest(i)
 	}
-	if baseline := os.Getenv("WITCHUP_TEST_CODEX_BASELINE"); baseline != "" {
-		input := os.Getenv("WITCHUP_TEST_CODEX_INPUT")
+	if baseline := compatEnv("TEST_CODEX_BASELINE"); baseline != "" {
+		input := compatEnv("TEST_CODEX_INPUT")
 		if len(baseline) != 64 || len(input) != 64 {
 			t.Fatal("invalid Codex commitments")
 		}

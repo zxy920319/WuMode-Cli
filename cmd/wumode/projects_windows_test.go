@@ -23,7 +23,7 @@ func TestIsolatedProjects(t *testing.T) {
 		if json.NewDecoder(r.Body).Decode(&in) != nil || in.Native != native || r.Header.Get("Authorization") != "Bearer "+in.Project.String() {
 			t.Error("wrong project credential")
 		}
-		w.Header().Set("Witchup-Version", remote.Version)
+		w.Header().Set("WuMode-Version", remote.Version)
 		c, _ := json.Marshal(map[string]any{"project_id": in.Project, "unified_device": true, "workspace_scopes": map[string]bool{"project:create": true}})
 		json.NewEncoder(w).Encode(remote.Response{Session: in.Project, Device: device, Context: c})
 	}))
@@ -88,7 +88,7 @@ func TestProjectDiagnostics(t *testing.T) {
 	good, revoked, device := uuid.New(), uuid.New(), uuid.New()
 	var live, peak atomic.Int32
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Witchup-Version", remote.Version)
+		w.Header().Set("WuMode-Version", remote.Version)
 		var in remote.Request
 		if json.NewDecoder(r.Body).Decode(&in) != nil {
 			t.Error("decode")
@@ -142,7 +142,7 @@ func TestApprovedAccessPickup(t *testing.T) {
 	d, a, b := uuid.New(), uuid.New(), uuid.New()
 	var picked atomic.Bool
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Witchup-Version", remote.Version)
+		w.Header().Set("WuMode-Version", remote.Version)
 		if r.URL.Path == remote.Prefix+"sync-access" {
 			if r.Header.Get("Authorization") != "Bearer fixture-primary" || picked.Swap(true) {
 				t.Error("wrong pickup")

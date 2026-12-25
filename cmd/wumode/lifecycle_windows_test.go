@@ -65,7 +65,7 @@ func TestLifecycleStartNoteDoneAndExactMatch(t *testing.T) {
 	project, device := uuid.New(), uuid.New()
 	hub := &fakeTicket{id: uuid.New(), key: "WI-7", state: "todo", version: 1, snapshot: uuid.New(), session: uuid.New()}
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Witchup-Version", remote.Version)
+		w.Header().Set("WuMode-Version", remote.Version)
 		var in remote.Request
 		_ = json.NewDecoder(r.Body).Decode(&in)
 		hub.mu.Lock()
@@ -163,7 +163,7 @@ func TestLifecycleTakeShowsPreviewUntilConfirm(t *testing.T) {
 	hub := &fakeTicket{id: uuid.New(), key: "WI-3", state: "in_progress", version: 4, snapshot: uuid.New(), session: uuid.New(), continuing: prev}
 	var starts int
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Witchup-Version", remote.Version)
+		w.Header().Set("WuMode-Version", remote.Version)
 		var in remote.Request
 		_ = json.NewDecoder(r.Body).Decode(&in)
 		hub.mu.Lock()
@@ -207,7 +207,7 @@ func TestLifecycleStartNewCreatesOnlyWhenAsked(t *testing.T) {
 	project := uuid.New()
 	hub := &fakeTicket{id: uuid.New(), key: "WI-8", state: "todo", version: 1, snapshot: uuid.New(), session: uuid.New()}
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Witchup-Version", remote.Version)
+		w.Header().Set("WuMode-Version", remote.Version)
 		var in remote.Request
 		_ = json.NewDecoder(r.Body).Decode(&in)
 		hub.mu.Lock()
@@ -248,7 +248,7 @@ func TestBareLifecycleCommandsUseLifecyclePath(t *testing.T) {
 	hub := &fakeTicket{id: uuid.New(), key: "WI-7", state: "todo", version: 1, snapshot: uuid.New(), session: uuid.New()}
 	var starts int
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Witchup-Version", remote.Version)
+		w.Header().Set("WuMode-Version", remote.Version)
 		action := r.URL.Path[len("/remote/v1/"):]
 		switch action {
 		case "status":

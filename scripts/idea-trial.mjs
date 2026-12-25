@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { strict as assert } from "node:assert";
 const [, , exe, dir] = process.argv;
-if (!process.env.WITCHUP_IDEA_TRIAL || !(exe.endsWith("wumode.exe") || exe.endsWith("witchup.exe")))
+if (!(process.env.WUMODE_IDEA_TRIAL || process.env.WITCHUP_IDEA_TRIAL) || !(exe.endsWith("wumode.exe") || exe.endsWith("witchup.exe")))
   throw Error("requires disposable test");
 function cli(kind, fields) {
   const r = JSON.parse(
@@ -89,7 +89,7 @@ const ask = await chat([
     type: "function",
     function: {
       name: "find_idea",
-      description: "根据名称从 Witchup 查询想法并读取最新简版。续谈时先调用。",
+      description: "根据名称从 WuMode 查询想法并读取最新简版。续谈时先调用。",
       parameters: {
         type: "object",
         properties: { query: { type: "string" } },
@@ -132,7 +132,7 @@ function coverage(text) {
 }
 coverage(online);
 assert.equal(
-  process.env.WITCHUP_IDEA_SAVE_SUGGESTION,
+  process.env.WUMODE_IDEA_SAVE_SUGGESTION || process.env.WITCHUP_IDEA_SAVE_SUGGESTION,
   "1",
   "test write-back requires explicit opt-in",
 );

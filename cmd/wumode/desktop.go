@@ -31,6 +31,7 @@ func desktopCommand(args []string, dir string, in io.Reader, out io.Writer) erro
 		return invalid
 	}
 	slot := existingJoin(dir, "desktop", project.String(), execution.String()+".dpapi")
+	writeSlot := writeJoin(dir, "desktop", project.String(), execution.String()+".dpapi")
 	if op == "init" {
 		if len(args) != 4 && len(args) != 5 || !validOrigin(args[3]) {
 			return invalid
@@ -49,7 +50,10 @@ func desktopCommand(args []string, dir string, in io.Reader, out io.Writer) erro
 			return invalid
 		}
 		// Never replace an existing binding, even on parallel setup.
-		if err := saveExclusive(slot, p); err != nil {
+		if _, err := os.Lstat(slot); err == nil {
+			return invalid
+		}
+		if err := saveExclusive(writeSlot, p); err != nil {
 			return err
 		}
 		return json.NewEncoder(out).Encode(sha256.Sum256([]byte(p.Token)))
@@ -107,9 +111,9 @@ func (p profile) desktopExchange(op string, execution uuid.UUID, in io.Reader, o
 	req.Header.Set("Authorization", "Bearer "+p.Token)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", p.Origin)
-	req.Header.Set("Witchup-Version", remote.Version)
+	setVersionHeader(req.Header, remote.Version)
 	if execution == uuid.Nil {
-		req.Header.Set("Witchup-Native", p.Native)
+		setNativeHeader(req.Header, p.Native)
 	}
 	res, err := client.Do(req)
 	if err != nil {
@@ -119,7 +123,7 @@ func (p profile) desktopExchange(op string, execution uuid.UUID, in io.Reader, o
 	if res.StatusCode != 200 {
 		return coreHTTPError(res.StatusCode)
 	}
-	if res.Header.Get("Witchup-Version") != remote.Version {
+	if protocolVersion(res.Header) != remote.Version {
 		return invalid
 	}
 	reply, err := io.ReadAll(io.LimitReader(res.Body, d.Limit+1))

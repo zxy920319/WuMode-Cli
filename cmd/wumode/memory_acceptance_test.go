@@ -59,10 +59,10 @@ func TestMemoryFixtureCLI(t *testing.T) {
 		}
 	}
 	for _, action := range []string{"search", "context"} {
-		body := `{"query":"Witchup"}`
+		body := `{"query":"WuMode"}`
 		key := "hits"
 		if action == "context" {
-			body = `{"task":"Witchup","token_budget":8000}`
+			body = `{"task":"WuMode","token_budget":8000}`
 			key = "evidence"
 		}
 		var samples []time.Duration
