@@ -1,0 +1,4 @@
+interface:
+  display_name: "Ticket Rubric"
+  short_description: "评估任务定义与开发就绪度，查证已有依据并提出最小补充建议"
+  default_prompt: "请用 $ticket-rubric 评审这张任务票，给出评分、就绪判断和有依据的最小改进建议。"

@@ -149,6 +149,33 @@ func resolveSession(args []string, getenv func(string) string) (sessionIdentity,
 	return sessionIdentity{}, rest, nil
 }
 
+// resolveDSHEnv allows ordinary agent commands to use the identity already
+// present in a DSH-launched process. The dedicated `wumode dsh` route remains
+// available for explicit per-project profiles.
+func resolveDSHEnv(getenv func(string) string) (sessionIdentity, bool, error) {
+	source, raw := firstEnv(getenv, "DSH_SESSION_ID")
+	if raw == "" {
+		return sessionIdentity{}, false, nil
+	}
+	id, err := identityFrom("dsh", source, raw)
+	if err != nil {
+		return sessionIdentity{}, true, err
+	}
+	// A shared device grant accepts canonical UUID sessions only. Keep the
+	// explicit `dsh:` native for the dedicated `wumode dsh` route, but map
+	// agent-command sessions through the same deterministic namespace as other
+	// non-Codex identities.
+	id.Native = mappedNative("dsh", id.Raw)
+	return id, true, nil
+}
+
+func sharedIdentity(id sessionIdentity) sessionIdentity {
+	if strings.HasPrefix(id.Native, "dsh:") {
+		id.Native = mappedNative("dsh", id.Raw)
+	}
+	return id
+}
+
 func sessionlessCommand(args []string) bool {
 	if len(args) == 0 {
 		return false

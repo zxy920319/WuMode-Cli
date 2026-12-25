@@ -269,3 +269,45 @@ func TestInitRelinkReplacesConfigWhenNoWorkIsActive(t *testing.T) {
 		t.Fatalf("relinked config: %+v %v", config, err)
 	}
 }
+
+func TestInitUsesDSHSessionFromEnvironment(t *testing.T) {
+	dir := t.TempDir()
+	label := "session-" + uuid.NewString()
+	native := mappedNative("dsh", label)
+	project, device := uuid.New(), uuid.New()
+	scopes := map[string]bool{
+		"read": true, "plan:write": true, "claim": true,
+		"execution:start": true, "execution:report": true, "execution:complete": true,
+	}
+	server := initTestHub(t, native, device, scopes, "")
+	defer server.Close()
+	if err := save(devicePath(deviceDir(dir, device)), profile{
+		Origin: server.URL, Project: project, Token: project.String(), Roots: initTestCert(t, server),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	root := initTestGit(t)
+	t.Chdir(root)
+	t.Setenv("DSH_SESSION_ID", label)
+	t.Setenv("WUMODE_SESSION_ID", "")
+	t.Setenv("WITCHUP_SESSION_ID", "")
+	t.Setenv("CODEX_THREAD_ID", "")
+	t.Setenv("ANTIGRAVITY_CONVERSATION_ID", "")
+	t.Setenv("CODEBUDDY_SESSION_ID", "")
+	var out bytes.Buffer
+	if err := run([]string{"init"}, dir, "", nil, &out); err != nil {
+		t.Fatalf("DSH init: %v\n%s", err, out.String())
+	}
+	var result initResult
+	if json.Unmarshal(out.Bytes(), &result) != nil || result.Status != "ready" || result.ProjectID != project.String() {
+		t.Fatalf("unexpected DSH init result: %s", out.String())
+	}
+	out.Reset()
+	if err := run([]string{"next"}, dir, "", nil, &out); err != nil {
+		t.Fatalf("DSH next: %v\n%s", err, out.String())
+	}
+	var next nextResult
+	if json.Unmarshal(out.Bytes(), &next) != nil || next.Tickets[0].Key != "WI-7" {
+		t.Fatalf("unexpected DSH next result: %s", out.String())
+	}
+}

@@ -17,6 +17,12 @@ follow the `Next step:` on stderr. List authorized candidates with
 `--relink` only to deliberately replace an existing binding. Init never creates
 a project, pairs a device, or grants access.
 
+When opening a new ticket, `wumode start --new "<title>"` creates a draft and
+returns its key. Read the bundled `ticket-rubric` skill, then send the
+reviewed description, scope, and criteria to `wumode prepare <key>` as JSON on
+stdin. Run `wumode start <key>` only after prepare reports `ready: true`. Ask
+the owner about real product choices instead of inventing requirements.
+
 Run `wumode projects --access` first. Match origin and project_id.
 Prefer unified_device for new work within scope. When use_device_flag is
 true, keep `wumode --device <device_id> --project <project_id>` on every

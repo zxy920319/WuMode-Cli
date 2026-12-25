@@ -60,9 +60,9 @@ func TestResolveSessionPriority(t *testing.T) {
 		t.Fatalf("agy: %+v %v", id, err)
 	}
 	getenv = envMap(map[string]string{
-		"CODEBUDDY_SESSION_ID":        codebuddy,
-		"WITCHUP_DSH_SESSION":         dsh,
-		"DSH_SESSION_ID":              "session-" + uuid.NewString(),
+		"CODEBUDDY_SESSION_ID": codebuddy,
+		"WITCHUP_DSH_SESSION":  dsh,
+		"DSH_SESSION_ID":       "session-" + uuid.NewString(),
 	})
 	id, _, err = resolveSession([]string{"status"}, getenv)
 	if err != nil || id.Agent != "codebuddy" || id.Raw != codebuddy || id.Source != "CODEBUDDY_SESSION_ID" || id.Native != mappedNative("codebuddy", codebuddy) {
@@ -196,7 +196,7 @@ func TestStatusReportsSessionIdentity(t *testing.T) {
 }
 
 func TestMissingSessionMessage(t *testing.T) {
-	t.Setenv("DSH_SESSION_ID", "session-"+uuid.NewString())
+	t.Setenv("DSH_SESSION_ID", "")
 	t.Setenv("WUMODE_DSH_SESSION", "")
 	t.Setenv("WUMODE_SESSION_ID", "")
 	t.Setenv("WITCHUP_DSH_SESSION", "")
@@ -207,6 +207,24 @@ func TestMissingSessionMessage(t *testing.T) {
 	err := run([]string{"status"}, t.TempDir(), "", nil, &bytes.Buffer{})
 	if err == nil || !strings.Contains(err.Error(), "session identity") || strings.Contains(err.Error(), "CODEX_THREAD_ID") {
 		t.Fatalf("message: %v", err)
+	}
+}
+
+func TestGenericCommandsCanUseDSHEnvIdentity(t *testing.T) {
+	label := "session-" + uuid.NewString()
+	t.Setenv("DSH_SESSION_ID", label)
+	t.Setenv("WUMODE_SESSION_ID", "")
+	t.Setenv("WITCHUP_SESSION_ID", "")
+	t.Setenv("CODEX_THREAD_ID", "")
+	t.Setenv("ANTIGRAVITY_CONVERSATION_ID", "")
+	t.Setenv("CODEBUDDY_SESSION_ID", "")
+	activeSession = sessionIdentity{}
+	defer func() { activeSession = sessionIdentity{} }()
+	if got := optionalSessionNative("", "", false); got != "" {
+		t.Fatalf("non-init sessionless command consumed DSH identity: %q", got)
+	}
+	if got := optionalSessionNative("", "", true); got != mappedNative("dsh", label) {
+		t.Fatalf("init did not consume DSH identity: %q", got)
 	}
 }
 

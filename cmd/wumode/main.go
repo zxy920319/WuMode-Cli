@@ -228,7 +228,8 @@ func ticketLifecycle(args []string) bool {
 	if len(args) == 0 {
 		return false
 	}
-	return args[0] == "take" || args[0] == "note" || args[0] == "done" || (args[0] == "start" && len(args) > 1)
+	return args[0] == "take" || args[0] == "note" || args[0] == "done" ||
+		(args[0] == "start" && len(args) > 1) || (args[0] == "prepare" && len(args) > 1)
 }
 
 func run(args []string, dir, native string, stdin io.Reader, stdout io.Writer) error {
@@ -249,7 +250,7 @@ func run(args []string, dir, native string, stdin io.Reader, stdout io.Writer) e
 		return dshCommand(args[1:], dir, session, stdin, stdout)
 	}
 	if sessionlessCommand(args) {
-		native = optionalSessionNative(flag, native)
+		native = optionalSessionNative(flag, native, args[0] == "init")
 		return boundCommand(args, dir, native, stdin, stdout)
 	}
 	if flag != "" {
@@ -257,6 +258,7 @@ func run(args []string, dir, native string, stdin io.Reader, stdout io.Writer) e
 		if err != nil {
 			return err
 		}
+		id = sharedIdentity(id)
 		native = id.Native
 		activeSession = id
 	} else if native == "" {
@@ -264,35 +266,71 @@ func run(args []string, dir, native string, stdin io.Reader, stdout io.Writer) e
 		if err != nil {
 			return err
 		}
+		if id.Native == "" {
+			var found bool
+			id, found, err = resolveDSHEnv(os.Getenv)
+			if err != nil {
+				return err
+			}
+			if !found {
+				return missingSession()
+			}
+		} else {
+			id = sharedIdentity(id)
+		}
 		native = id.Native
 		activeSession = id
 	} else if activeSession.Native != native {
 		activeSession = currentIdentity(native)
 	}
-	if strings.HasPrefix(native, "dsh:") {
-		return invalid
-	}
 	return boundCommand(args, dir, native, stdin, stdout)
 }
 
-func optionalSessionNative(flag, native string) string {
+func optionalSessionNative(flag, native string, allowDSH bool) string {
 	if flag != "" {
 		id, err := identityFrom("generic", "--session", flag)
-		if err != nil || strings.HasPrefix(id.Native, "dsh:") {
+		if err != nil {
 			return ""
 		}
+		dsh := strings.HasPrefix(id.Native, "dsh:")
+		if dsh && !allowDSH {
+			return ""
+		}
+		id = sharedIdentity(id)
 		activeSession = id
 		return id.Native
 	}
-	if native != "" && !strings.HasPrefix(native, "dsh:") {
+	if native != "" {
+		if strings.HasPrefix(native, "dsh:") && !allowDSH {
+			return ""
+		}
+		if strings.HasPrefix(native, "dsh:") {
+			label, ok := dshLabel(native)
+			if !ok {
+				return ""
+			}
+			native = mappedNative("dsh", label)
+		}
 		return native
 	}
 	id, _, err := resolveSession(nil, os.Getenv)
-	if err != nil || id.Native == "" || strings.HasPrefix(id.Native, "dsh:") {
-		return ""
+	if err == nil && id.Native != "" {
+		dsh := strings.HasPrefix(id.Native, "dsh:")
+		if dsh && !allowDSH {
+			return ""
+		}
+		id = sharedIdentity(id)
+		activeSession = id
+		return id.Native
 	}
-	activeSession = id
-	return id.Native
+	if allowDSH {
+		id, found, err := resolveDSHEnv(os.Getenv)
+		if err == nil && found {
+			activeSession = id
+			return id.Native
+		}
+	}
+	return ""
 }
 
 func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.Writer) error {
@@ -407,7 +445,7 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 		if err != nil || p.Native != native {
 			return invalid
 		}
-		return lifecycleCommand(p, dir, native, args, stdout)
+		return lifecycleCommand(p, dir, native, args, stdin, stdout)
 	}
 	if len(args) > 0 && (args[0] == "resume-ticket" || args[0] == "resume-link" || args[0] == "open-uri" || args[0] == "register-uri") {
 		return resumeCommand(args, dir, native, stdout)

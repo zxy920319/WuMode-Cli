@@ -174,8 +174,13 @@ func TestSkillInventory(t *testing.T) {
 	if err := manageSkill(home, "list", &out); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Count(out.String(), " current\n") != 11 {
+	if strings.Count(out.String(), " current\n") != 17 {
 		t.Fatal(out.String())
+	}
+	for _, name := range []string{"ticket-rubric/SKILL.md", "ticket-rubric/references/readiness.md", "ticket-rubric/references/scoring.md", "ticket-rubric/references/examples.md", "ticket-rubric/scripts/score.py", "ticket-rubric/agents/openai.yaml"} {
+		if !strings.Contains(out.String(), name+" ") {
+			t.Fatalf("missing bundled ticket-rubric file %s", name)
+		}
 	}
 	for _, name := range []string{"tasks", "ideas", "review", "desktop", "memory"} {
 		if !strings.Contains(out.String(), "wumode-"+name+"/guide.md ") {

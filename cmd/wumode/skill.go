@@ -9,10 +9,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"sort"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -110,6 +113,8 @@ func previousSkill(data []byte) bool {
 	switch fmt.Sprintf("%x", sha256.Sum256(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n")))) {
 	case "eb13cc573e3dce1ba355d5504d15cd89ae262e58aa079d3216a4616cb3fa9e42": // before wumode init onboarding
 		return true
+	case "1e33f2e3ab5c36f95233a425f39fa774eb7b3e9e84552194ec68a82ffc2e8b8c": // before ticket preparation lifecycle
+		return true
 	case "e14bbb2a2dc7b7fe3d06adcd279014e7f396a0d1e4d5d4596c70ee5944219050", // unified entry before split
 		"b7bc6f83d6713840bcd0d5254c11ea72631f1e20715169fe6d142a88c56e2b48", // installed pre-continuation entry
 		"31a9212100e5d6f363db2ecb663d9800c041bf458b05cdf2556389736ca25735", // before integrated Ideas editing guidance
@@ -137,11 +142,41 @@ func previousSkill(data []byte) bool {
 	return false
 }
 
-//go:embed skills/*/*.md
+//go:embed skills
 var modules embed.FS
 
 func manageSkill(home, action string, w io.Writer) error {
 	return manageSelection(home, action, "", w)
+}
+
+func skillFiles(name string) ([]string, error) {
+	prefix := "skills/" + name
+	var files []string
+	err := fs.WalkDir(modules, prefix, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || entry.IsDir() {
+			return err
+		}
+		rel := strings.TrimPrefix(strings.TrimPrefix(path, prefix), "/")
+		if rel == "" || strings.Contains(rel, "..") {
+			return invalid
+		}
+		files = append(files, rel)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	sort.SliceStable(files, func(i, j int) bool {
+		entry := func(file string) bool { return file == "guide.md" || file == skillFile }
+		if entry(files[i]) != entry(files[j]) {
+			return !entry(files[i])
+		}
+		if entry(files[i]) {
+			return files[i] == "guide.md"
+		}
+		return files[i] < files[j]
+	})
+	return files, nil
 }
 
 func manageSelection(home, action, name string, w io.Writer) error {
@@ -163,7 +198,11 @@ func manageSelection(home, action, name string, w io.Writer) error {
 		}
 		found = true
 		// Write references before exposing the entry point to a host.
-		for _, file := range []string{"guide.md", skillFile} {
+		files, err := skillFiles(dir.Name())
+		if err != nil {
+			return err
+		}
+		for _, file := range files {
 			data, err := modules.ReadFile("skills/" + dir.Name() + "/" + file)
 			if err != nil {
 				return err
@@ -246,6 +285,19 @@ func retireSkill(home, name string) error {
 	return nil
 }
 
+func skillFileParts(file string) ([]string, error) {
+	if file == "" || strings.Contains(file, `\`) || strings.HasPrefix(file, "/") {
+		return nil, invalid
+	}
+	parts := strings.Split(file, "/")
+	for _, part := range parts {
+		if part == "" || part == "." || part == ".." {
+			return nil, invalid
+		}
+	}
+	return parts, nil
+}
+
 func writeSkillFile(home, action, name, file, content string, w io.Writer) error {
 	if action == "list" {
 		status, err := skillStatus(home, name, file, content)
@@ -258,12 +310,23 @@ func writeSkillFile(home, action, name, file, content string, w io.Writer) error
 	if !filepath.IsAbs(home) || (action != "install" && action != "update" && action != "sync") {
 		return invalid
 	}
+	parts, err := skillFileParts(file)
+	if err != nil {
+		return err
+	}
 	root, err := os.OpenRoot(home)
 	if err != nil {
 		return err
 	}
-	defer root.Close()
-	for _, component := range []string{".agents", "skills", name} {
+	roots := []*os.Root{root}
+	defer func() {
+		for _, item := range roots {
+			_ = item.Close()
+		}
+	}()
+	dirs := append([]string{".agents", "skills", name}, parts[:len(parts)-1]...)
+	leaf := parts[len(parts)-1]
+	for _, component := range dirs {
 		if action != "update" {
 			if err := root.Mkdir(component, 0700); err != nil && !errors.Is(err, os.ErrExist) {
 				return err
@@ -277,15 +340,15 @@ func writeSkillFile(home, action, name, file, content string, w io.Writer) error
 		if err != nil {
 			return err
 		}
-		defer child.Close()
+		roots = append(roots, child)
 		root = child
 	}
-	existing, err := root.Lstat(file)
+	existing, err := root.Lstat(leaf)
 	if err == nil {
 		if !existing.Mode().IsRegular() || existing.Size() > 1<<20 {
 			return modified
 		}
-		data, err := root.ReadFile(file)
+		data, err := root.ReadFile(leaf)
 		if err != nil {
 			return err
 		}
@@ -299,7 +362,7 @@ func writeSkillFile(home, action, name, file, content string, w io.Writer) error
 		// Move aside before exclusive creation. A concurrent editor's changes
 		// stay in the backup even if the second comparison fails.
 		backup := "previous-" + uuid.NewString() + ".bak"
-		if err = root.Rename(file, backup); err != nil {
+		if err = root.Rename(leaf, backup); err != nil {
 			return err
 		}
 		old, err := root.ReadFile(backup)
@@ -310,7 +373,7 @@ func writeSkillFile(home, action, name, file, content string, w io.Writer) error
 	} else if !errors.Is(err, os.ErrNotExist) || action == "update" {
 		return modified
 	}
-	f, err := root.OpenFile(file, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	f, err := root.OpenFile(leaf, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
 		return err
 	}
@@ -327,12 +390,22 @@ func writeSkillFile(home, action, name, file, content string, w io.Writer) error
 
 // Inventory never creates directories or follows links outside the skill tree.
 func skillStatus(home, name, file, content string) (string, error) {
+	parts, err := skillFileParts(file)
+	if err != nil {
+		return "", err
+	}
 	root, err := os.OpenRoot(home)
 	if err != nil {
 		return "", err
 	}
-	defer root.Close()
-	for _, part := range []string{".agents", "skills", name, file} {
+	roots := []*os.Root{root}
+	defer func() {
+		for _, item := range roots {
+			_ = item.Close()
+		}
+	}()
+	segments := append([]string{".agents", "skills", name}, parts...)
+	for i, part := range segments {
 		info, err := root.Lstat(part)
 		if errors.Is(err, os.ErrNotExist) {
 			return "missing", nil
@@ -343,11 +416,11 @@ func skillStatus(home, name, file, content string) (string, error) {
 		if info.Mode()&os.ModeSymlink != 0 {
 			return "protected", nil
 		}
-		if part == file {
+		if i == len(segments)-1 {
 			if !info.Mode().IsRegular() || info.Size() > 1<<20 {
 				return "protected", nil
 			}
-			data, err := root.ReadFile(file)
+			data, err := root.ReadFile(part)
 			if err != nil {
 				return "", err
 			}
@@ -363,7 +436,7 @@ func skillStatus(home, name, file, content string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		defer child.Close()
+		roots = append(roots, child)
 		root = child
 	}
 	return "", invalid

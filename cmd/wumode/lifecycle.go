@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -23,14 +24,16 @@ type ticketView struct {
 }
 
 type ticketRequirements struct {
+	Ready  bool  `json:"ready"`
 	Leaf   *bool `json:"leaf"`
 	Ticket struct {
-		Title      string `json:"title"`
-		Type       string `json:"type"`
-		Prepared   bool   `json:"prepared"`
-		WorkBranch string `json:"work_branch"`
-		Target     string `json:"target_branch"`
-		Gate       string `json:"completion_gate"`
+		Title      string   `json:"title"`
+		Type       string   `json:"type"`
+		Prepared   bool     `json:"prepared"`
+		Tags       []string `json:"tags"`
+		WorkBranch string   `json:"work_branch"`
+		Target     string   `json:"target_branch"`
+		Gate       string   `json:"completion_gate"`
 		Definition struct {
 			Goal       string `json:"goal"`
 			GoalSource string `json:"goal_source"`
@@ -61,7 +64,10 @@ type lifecycleFlags struct {
 	Note     string
 }
 
-func lifecycleCommand(p profile, dir, native string, args []string, stdout io.Writer) error {
+func lifecycleCommand(p profile, dir, native string, args []string, stdin io.Reader, stdout io.Writer) error {
+	if args[0] == "prepare" {
+		return prepareTicket(p, args, stdin, stdout)
+	}
 	flags, err := parseLifecycle(args)
 	if err != nil {
 		return err
@@ -198,7 +204,18 @@ func startTicket(p profile, dir, native string, flags lifecycleFlags, stdout io.
 			}
 			return err
 		}
-		flags.Key = created
+		view, err := readTicket(p, created)
+		if err != nil {
+			return fmt.Errorf("created %s but could not read it: %w", created, err)
+		}
+		if view.Requirements.Ticket.Prepared {
+			flags.Key = created
+		} else {
+			return json.NewEncoder(stdout).Encode(lifecycleResult("created", view, map[string]any{
+				"ready": false,
+				"next":  "load ticket-rubric and run wumode prepare " + created,
+			}))
+		}
 	}
 	view, err := readTicket(p, flags.Key)
 	if err != nil {
@@ -209,6 +226,13 @@ func startTicket(p profile, dir, native string, flags lifecycleFlags, stdout io.
 	}
 	if view.State == "done" {
 		return fmt.Errorf("%s is already done", flags.Key)
+	}
+	if !view.Requirements.Ticket.Prepared {
+		_ = json.NewEncoder(stdout).Encode(lifecycleResult("needs_refinement", view, map[string]any{
+			"ready": false,
+			"next":  "load ticket-rubric and run wumode prepare " + flags.Key,
+		}))
+		return fmt.Errorf("%s is not ready; Next step: load ticket-rubric and run wumode prepare %s", flags.Key, flags.Key)
 	}
 	if view.Assigned && view.Execution != nil {
 		rememberExecution(dir, native, p, view.Response)
@@ -368,6 +392,122 @@ func createTicket(p profile, title string) (string, error) {
 		return "", fmt.Errorf("created ticket %s has no key yet", id)
 	}
 	return out.TicketKey, nil
+}
+
+type ticketPlanInput struct {
+	Description string   `json:"description"`
+	Criteria    []string `json:"criteria"`
+	Scope       []string `json:"scope,omitempty"`
+	OutOfScope  []string `json:"out_of_scope,omitempty"`
+}
+
+func cleanPlanLines(values []string, limit int) ([]string, error) {
+	if len(values) > limit {
+		return nil, invalid
+	}
+	out := make([]string, 0, len(values))
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value == "" || strings.ContainsRune(value, 0) || len(value) > 2048 {
+			return nil, invalid
+		}
+		out = append(out, value)
+	}
+	return out, nil
+}
+
+// prepareTicket records a ticket-rubric-approved minimal plan before start.
+// It never invents criteria or changes assignment; the caller supplies the
+// reviewed text on stdin as JSON.
+func prepareTicket(p profile, args []string, stdin io.Reader, stdout io.Writer) error {
+	if len(args) != 2 || !ticketKeyPattern.MatchString(args[1]) {
+		return invalid
+	}
+	raw, err := io.ReadAll(io.LimitReader(stdin, 64<<10+1))
+	if err != nil || len(raw) > 64<<10 {
+		return invalid
+	}
+	var input ticketPlanInput
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF {
+		return invalid
+	}
+	input.Description = strings.TrimSpace(input.Description)
+	if input.Description == "" || len(input.Description) > 8192 {
+		return invalid
+	}
+	criteria, err := cleanPlanLines(input.Criteria, 100)
+	if err != nil || len(criteria) == 0 {
+		return invalid
+	}
+	scope, err := cleanPlanLines(input.Scope, 50)
+	if err != nil {
+		return invalid
+	}
+	outOfScope, err := cleanPlanLines(input.OutOfScope, 50)
+	if err != nil {
+		return invalid
+	}
+
+	key := strings.ToUpper(args[1])
+	view, err := readTicket(p, key)
+	if err != nil {
+		return err
+	}
+	if view.State != "todo" && view.State != "backlog" {
+		return fmt.Errorf("%s is %s; only an unstarted ticket can be prepared", key, view.State)
+	}
+	if view.Ticket == nil {
+		return invalid
+	}
+	if view.Requirements.Ticket.Type != "general" {
+		return fmt.Errorf("wumode prepare currently supports general tickets; use the project's code-ticket plan flow for %s", key)
+	}
+	if !view.Requirements.Ticket.Prepared {
+		tags := view.Requirements.Ticket.Tags
+		if tags == nil {
+			tags = []string{}
+		}
+		task, err := json.Marshal(map[string]any{
+			"Title":       view.Requirements.Ticket.Title,
+			"Description": input.Description,
+			"Tags":        tags,
+			"Plan": map[string]any{
+				"Type":       "general",
+				"Prepared":   true,
+				"Scope":      scope,
+				"OutOfScope": outOfScope,
+				"Criteria":   criteria,
+			},
+		})
+		if err != nil {
+			return err
+		}
+		if _, err = p.call("manage", remote.Request{
+			Kind: "task", Object: *view.Ticket, Key: uuid.New(), Version: view.Version, Task: task,
+		}); err != nil {
+			return err
+		}
+	}
+	fresh, err := readTicket(p, key)
+	if err != nil {
+		return err
+	}
+	next := "wumode start " + key
+	if err := json.NewEncoder(stdout).Encode(map[string]any{
+		"ticket_key":  key,
+		"state":       fresh.State,
+		"row_version": fresh.Version,
+		"ready":       fresh.Requirements.Ready,
+		"next":        next,
+	}); err != nil {
+		return err
+	}
+	if !fresh.Requirements.Ready {
+		return fmt.Errorf("%s was prepared but is not ready; rerun ticket-rubric and reconcile dependencies before start", key)
+	}
+	return nil
 }
 
 func writeTicket(p profile, dir, native, action string, view ticketView, in remote.Request, confirm bool) (ticketView, error) {
