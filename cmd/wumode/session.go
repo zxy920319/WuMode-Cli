@@ -68,6 +68,8 @@ func identityFrom(agent, source, raw string) (sessionIdentity, error) {
 		id.Native = native
 	case "agy":
 		id.Native = mappedNative("agy", raw)
+	case "codebuddy":
+		id.Native = mappedNative("codebuddy", raw)
 	default:
 		if strings.HasPrefix(raw, "dsh:") || strings.HasPrefix(raw, "session-") {
 			return identityFrom("dsh", source, raw)
@@ -137,6 +139,10 @@ func resolveSession(args []string, getenv func(string) string) (sessionIdentity,
 	}
 	if source, raw := firstEnv(getenv, "ANTIGRAVITY_CONVERSATION_ID"); raw != "" {
 		id, err := identityFrom("agy", source, raw)
+		return id, rest, err
+	}
+	if source, raw := firstEnv(getenv, "CODEBUDDY_SESSION_ID"); raw != "" {
+		id, err := identityFrom("codebuddy", source, raw)
 		return id, rest, err
 	}
 	// DSH stays on the dedicated `dsh` subcommand and resolveDSHSession.

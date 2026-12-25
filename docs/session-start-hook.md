@@ -26,7 +26,7 @@ Replace `C:/path/to/...` with your actual paths.
 
 ### Session identity note
 
-`wumode initiate` refuses to generate a random session ID. It resolves identity from `--session`, `WUMODE_SESSION_ID`, `WITCHUP_SESSION_ID`, `CODEX_THREAD_ID`, or `ANTIGRAVITY_CONVERSATION_ID`.
+`wumode initiate` refuses to generate a random session ID. It resolves identity from `--session`, `WUMODE_SESSION_ID`, `WITCHUP_SESSION_ID`, `CODEX_THREAD_ID`, `ANTIGRAVITY_CONVERSATION_ID`, or `CODEBUDDY_SESSION_ID`.
 
 The sample script also checks Cursor's hook stdin JSON for `conversation_id` or `session_id` if none of those environment variables are set. If your Cursor version does not pass a stable session ID, `wumode initiate` returns `status: "no_session"` cleanly—record that harness as lacking automatic session identity rather than minting a random ID.
 
