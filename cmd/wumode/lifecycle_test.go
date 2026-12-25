@@ -10,6 +10,19 @@ func TestBareStartIsNotLifecycle(t *testing.T) {
 	if _, err := parseLifecycle([]string{"start"}); err == nil {
 		t.Fatal("bare start was accepted as a ticket lifecycle command")
 	}
+	if ticketLifecycle([]string{"start"}) {
+		t.Fatal("bare start must stay a Hub JSON remote action")
+	}
+	for _, args := range [][]string{{"take"}, {"note"}, {"done"}, {"start", "WI-1"}, {"take", "WI-1"}, {"note", "WI-1", "progress"}, {"done", "WI-1"}} {
+		if !ticketLifecycle(args) {
+			t.Fatalf("%v should use ticket lifecycle", args)
+		}
+	}
+	for _, name := range []string{"take", "note", "done"} {
+		if _, err := parseLifecycle([]string{name}); err == nil {
+			t.Fatalf("bare %s was accepted as a ticket lifecycle command", name)
+		}
+	}
 }
 
 func TestParseLifecycleExactKeyAndRejectsTitle(t *testing.T) {

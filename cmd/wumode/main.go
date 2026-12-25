@@ -216,6 +216,15 @@ func threadProfile(dir, native string) (profile, error) {
 	return p, nil
 }
 
+// ticketLifecycle reports whether args belong to ticket start/take/note/done.
+// Bare start stays a Hub JSON remote action.
+func ticketLifecycle(args []string) bool {
+	if len(args) == 0 {
+		return false
+	}
+	return args[0] == "take" || args[0] == "note" || args[0] == "done" || (args[0] == "start" && len(args) > 1)
+}
+
 func run(args []string, dir, native string, stdin io.Reader, stdout io.Writer) error {
 	flag, rest, err := takeSessionFlag(args)
 	if err != nil {
@@ -368,7 +377,7 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 		return syncCommand(p, dir, native, args[1:], stdout)
 	}
 	// Bare start keeps the Hub JSON remote action. Ticket lifecycle needs a key or --new.
-	if len(args) > 1 && (args[0] == "start" || args[0] == "take" || args[0] == "note" || args[0] == "done") {
+	if ticketLifecycle(args) {
 		if dir == "" || native == "" {
 			return missingSession()
 		}
