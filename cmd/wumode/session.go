@@ -156,8 +156,10 @@ func sessionlessCommand(args []string) bool {
 	switch args[0] {
 	case "desktop":
 		return true
-	case "idea-draft", "doctor", "initiate":
+	case "idea-draft", "doctor":
 		return len(args) == 1
+	case "init":
+		return true
 	case "execution":
 		return len(args) == 1 || len(args) == 2
 	case "skill":

@@ -199,8 +199,23 @@ func resolveCheckoutWithOptions(dir, native, cwd string, opts resolveOptions) (r
 }
 
 func resolveCheckoutFromRows(dir, native string, checkout checkoutFile, rows []projectAccess, opts resolveOptions) (resolvedProject, error) {
+	if checkout.HubURL != "" {
+		pinned := make([]projectAccess, 0, len(rows))
+		for _, row := range rows {
+			if row.Origin == checkout.HubURL {
+				pinned = append(pinned, row)
+			}
+		}
+		if len(pinned) == 0 {
+			return resolvedProject{}, errDenied
+		}
+		rows = pinned
+	}
 	project := checkout.ID
 	source := "project_id"
+	if checkout.HubURL != "" {
+		source = "config"
+	}
 	if project == uuid.Nil && checkout.Slug != "" {
 		if bound, ok := lookupSlug(dir, rows[0].Origin, checkout.Slug); ok {
 			project = bound.Project
@@ -280,7 +295,7 @@ func skipCheckout(args []string) bool {
 		return true
 	}
 	switch args[0] {
-	case "--device", "--project", "projects", "connect", "project", "initiate", "execution", "doctor", "skill", "idea-draft", "desktop", "resume-ticket", "resume-link", "open-uri", "register-uri":
+	case "--device", "--project", "projects", "connect", "project", "init", "execution", "doctor", "skill", "idea-draft", "desktop", "resume-ticket", "resume-link", "open-uri", "register-uri":
 		return true
 	default:
 		return false

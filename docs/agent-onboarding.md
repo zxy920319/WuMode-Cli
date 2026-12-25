@@ -1,0 +1,59 @@
+# Agent onboarding
+
+`wumode init` is the first command a new coding Agent runs in a checkout. It is
+idempotent, makes no project or access changes in Hub, and keeps credentials out
+of the repository.
+
+## Flow
+
+1. The checkout is identified from `.wumode/config.json`, an existing
+   `.wumode/project.yaml`, `--project-id`, or the Git `origin` matched against
+   the projects already authorized for this Agent's device.
+2. `wumode init` verifies that the current session can use the project and has
+   the project scopes needed for the ticket loop: `read`, `plan:write`, `claim`,
+   `execution:start`, `execution:report`, and `execution:complete`.
+3. It atomically writes `.wumode/config.json`:
+
+   ```json
+   {
+     "schema_version": 1,
+     "hub_url": "https://hub.example",
+     "project_id": "00000000-0000-0000-0000-000000000000",
+     "slug": "demo"
+   }
+   ```
+
+   `slug` is an optional local alias, not a Hub project field. `project_id` is
+   authoritative. Tokens remain in the user config directory under the existing
+   DPAPI profiles.
+4. On success stdout contains one short JSON object, for example
+   `{"status":"ready","project_id":"...","next":"wumode next"}`. Follow it with
+   `wumode next`. That returns active tickets in a compact list and the next
+   `wumode start <key>` or `wumode start --new "<title>"` command.
+
+Business errors exit 1. stdout contains a structured result and stderr includes
+an explicit `Next step:` line. In particular, `wumode init` never calls
+`wumode connect` automatically: pairing creates a device and needs owner
+consent in Hub.
+
+## Manual selection and relinking
+
+Use `wumode init --project-id <uuid>` to choose among already authorized
+projects. If `.wumode/config.json` points to another project, init refuses to
+overwrite it unless `--relink` is also supplied. Before relinking, the CLI
+checks local execution records against Hub and blocks when a ticket is still
+`in_progress` or `blocked`.
+
+`wumode init --list` is the read-only candidate query used by Deck. It returns
+only projects the current session can already access, together with their Hub
+origin and, when the CLI can read it, the repository name. Listing candidates
+grants no access and writes no config.
+
+`wumode init --non-interactive` is accepted by the Agent-facing command and does
+not prompt. A stable session identity is still required; unsupported harnesses
+must provide one through `--session` or `WUMODE_SESSION_ID`. Init does not
+manufacture an identity.
+
+The command does not change a Git remote, a Hub repository setting, or a Hub
+workspace binding's recorded local path. Those are separate, team/device-level
+records.
