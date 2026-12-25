@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
@@ -238,5 +239,49 @@ func TestLifecycleStartNewCreatesOnlyWhenAsked(t *testing.T) {
 	}
 	if hub.created != 1 || hub.state != "in_progress" {
 		t.Fatalf("created=%d state=%s", hub.created, hub.state)
+	}
+}
+
+func TestBareLifecycleCommandsUseLifecyclePath(t *testing.T) {
+	dir, native := t.TempDir(), uuid.NewString()
+	project, device := uuid.New(), uuid.New()
+	hub := &fakeTicket{id: uuid.New(), key: "WI-7", state: "todo", version: 1, snapshot: uuid.New(), session: uuid.New()}
+	var starts int
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Witchup-Version", remote.Version)
+		action := r.URL.Path[len("/remote/v1/"):]
+		switch action {
+		case "status":
+			ctx, _ := json.Marshal(map[string]any{"project_id": project, "unified_device": true})
+			_ = json.NewEncoder(w).Encode(remote.Response{Session: hub.session, Device: device, Context: ctx})
+		case "start":
+			starts++
+			w.WriteHeader(400)
+		default:
+			w.WriteHeader(400)
+		}
+	}))
+	defer server.Close()
+	if err := save(devicePath(dir), profile{Origin: server.URL, Project: project, Token: "fixture", Roots: pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})}); err != nil {
+		t.Fatal(err)
+	}
+	prefix := []string{"--project", project.String()}
+	for _, args := range [][]string{{"take", "nope"}, {"note", "nope", "progress"}, {"done", "nope"}, {"start", "nope"}} {
+		err := run(append(append([]string{}, prefix...), args...), dir, native, nil, &bytes.Buffer{})
+		if err == nil || !strings.Contains(err.Error(), "ticket key must match exactly") {
+			t.Fatalf("%v used the wrong path: %v", args, err)
+		}
+	}
+	startBody, _ := json.Marshal(map[string]any{"ticket_id": hub.id, "snapshot_id": hub.snapshot, "row_version": 1, "request_id": uuid.New(), "workspace_report": map[string]any{}})
+	if err := run(append(append([]string{}, prefix...), "start"), dir, native, bytes.NewReader(startBody), &bytes.Buffer{}); err == nil || strings.Contains(err.Error(), "ticket key") {
+		t.Fatalf("bare start used ticket lifecycle: %v", err)
+	}
+	if starts == 0 {
+		t.Fatal("bare start did not reach the Hub JSON remote action")
+	}
+	for _, name := range []string{"take", "note", "done"} {
+		if err := run(append(append([]string{}, prefix...), name), dir, native, nil, &bytes.Buffer{}); err != invalid {
+			t.Fatalf("bare %s: %v", name, err)
+		}
 	}
 }

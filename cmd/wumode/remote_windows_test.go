@@ -4,8 +4,11 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,12 +21,57 @@ import (
 	"github.com/zxy920319/WuMode-Cli/internal/remote"
 )
 
+func remoteHubRoot(t *testing.T) string {
+	t.Helper()
+	root := os.Getenv("WITCHUP_TEST_HUB_ROOT")
+	if root == "" {
+		t.Fatal("WITCHUP_TEST_HUB_ROOT is required")
+	}
+	if !filepath.IsAbs(root) {
+		t.Fatal("WITCHUP_TEST_HUB_ROOT must be an absolute path")
+	}
+	if _, err := os.Stat(filepath.Join(root, "cmd", "core")); err != nil {
+		t.Fatal(err)
+	}
+	return root
+}
+
+func copyClientExe(t *testing.T, src, dst string) {
+	t.Helper()
+	if !filepath.IsAbs(src) {
+		t.Fatal("WITCHUP_TEST_CLIENT_EXE must be an absolute path")
+	}
+	in, err := os.Open(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer in.Close()
+	out, err := os.Create(dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		t.Fatal(err)
+	}
+	if err := out.Close(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func logExeHash(t *testing.T, path string) {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(data)
+	t.Logf("wumode.exe sha256=%s", hex.EncodeToString(sum[:]))
+}
+
 func TestRemoteWindows(t *testing.T) {
 	if os.Getenv("WITCHUP_TEST_REMOTE") != "1" {
 		t.Skip("requires Docker Linux containers")
-	}
-	if _, err := os.Stat(filepath.Join("..", "core")); err != nil {
-		t.Skip("requires Witchup-Hub cmd/core fixture")
 	}
 	ctx, stop := context.WithTimeout(t.Context(), 6*time.Minute)
 	defer stop()
@@ -47,11 +95,18 @@ func TestRemoteWindows(t *testing.T) {
 	}
 	exe := filepath.Join(dir, "wumode.exe")
 	fixture := filepath.Join(dir, "fixture")
-	build := exec.CommandContext(ctx, "go", "test", "-c", "-o", fixture, "../core")
+	hubRoot := remoteHubRoot(t)
+	build := exec.CommandContext(ctx, "go", "test", "-c", "-o", fixture, "./cmd/core")
+	build.Dir = hubRoot
 	build.Env = append(os.Environ(), "GOOS=linux", "CGO_ENABLED=0", "GOARCH=amd64")
 	build.Stderr = os.Stderr
 	must(build.Run())
-	must(exec.CommandContext(ctx, "go", "build", "-o", exe, ".").Run())
+	if clientExe := os.Getenv("WITCHUP_TEST_CLIENT_EXE"); clientExe != "" {
+		copyClientExe(t, clientExe, exe)
+	} else {
+		must(exec.CommandContext(ctx, "go", "build", "-o", exe, ".").Run())
+	}
+	logExeHash(t, exe)
 	container := docker("run", "--rm", "--label", "witchup.product=hub", "--label", "witchup.purpose=remote-test", "--label", "witchup.temporary=true", "--label", "witchup.run="+uuid.NewString(), "-d", "-p", "127.0.0.1::8443", "-e", "POSTGRES_HOST_AUTH_METHOD=trust", "postgres:17-alpine", "-c", "listen_addresses=")
 	defer func() { must(exec.Command("docker", "stop", "-t", "2", container).Run()) }()
 	docker("cp", fixture, container+":/tmp/fixture")
@@ -107,9 +162,13 @@ func TestRemoteWindows(t *testing.T) {
 			return res
 		}
 		if args[0] == "doctor" {
-			var d diagnostics
-			must(json.Unmarshal(b, &d))
-			if d.Grant != "verified" {
+			var raw map[string]any
+			must(json.Unmarshal(b, &raw))
+			grant, _ := raw["grant"].(string)
+			if grant == "" {
+				grant, _ = raw["witchup_grant"].(string)
+			}
+			if grant != "verified" {
 				t.Fatal("remote credential not verified")
 			}
 			return res
@@ -236,6 +295,10 @@ func TestRemoteWindows(t *testing.T) {
 	}
 	files, err := filepath.Glob(filepath.Join(dir, "WuMode", "*.dpapi"))
 	must(err)
+	if len(files) == 0 {
+		files, err = filepath.Glob(filepath.Join(dir, "Witchup", "*.dpapi"))
+		must(err)
+	}
 	if len(files) != 1 {
 		t.Fatal("unexpected profile files")
 	}
@@ -599,7 +662,7 @@ func testLauncher(t *testing.T, ctx context.Context, dir, exe, native, issued st
 	link, err := launch("resume-link", native)
 	must(err)
 	uri := strings.TrimSpace(string(link))
-	if !strings.HasPrefix(uri, uriPrefix) || strings.Contains(uri, native) {
+	if !(strings.HasPrefix(uri, uriPrefix) || strings.HasPrefix(uri, legacyURIPrefix)) || strings.Contains(uri, native) {
 		t.Fatal("nonopaque URI")
 	}
 	recorded, err := launch("open-uri", uri)

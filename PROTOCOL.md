@@ -11,4 +11,4 @@ The CLI sends the same `/remote/v1/` HTTPS contract Hub already accepts:
 
 This repository vendors the client-facing types so `go test` and `go build` do not import Hub. A copied type is a compatibility snapshot, not a second protocol authority. If Hub and this snapshot disagree, Hub is correct and the client copy must be updated.
 
-The Hub Docker journey in `cmd/wumode/remote_windows_test.go` still compiles Hub `cmd/core`. Run it from Hub, or from this repository only when that Hub fixture is available.
+The Hub Docker journey in `cmd/wumode/remote_windows_test.go` compiles Hub `cmd/core` from `WITCHUP_TEST_HUB_ROOT`. Run it from this repository only when that Hub fixture is available.
