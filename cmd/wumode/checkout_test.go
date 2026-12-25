@@ -2,6 +2,7 @@ package main
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 
@@ -42,6 +43,7 @@ func TestRemoteMatchesGitHubForms(t *testing.T) {
 	for _, raw := range []string{
 		"https://github.com/zxy920319/WuMode-Deck.git",
 		"https://github.com/zxy920319/WuMode-Deck",
+		"https://github.com/zxy920319/WuMode-Deck/",
 		"git@github.com:zxy920319/WuMode-Deck.git",
 		"ssh://git@github.com/zxy920319/WuMode-Deck.git",
 	} {
@@ -51,6 +53,50 @@ func TestRemoteMatchesGitHubForms(t *testing.T) {
 	}
 	if remoteMatches("https://example.com/zxy920319/WuMode-Deck.git", name) || remoteMatches("https://github.com/other/WuMode-Deck.git", name) {
 		t.Fatal("accepted unbound remote")
+	}
+}
+
+func TestFindCheckoutFallsBackToGitRemoteWithoutYAML(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not available")
+	}
+	root := t.TempDir()
+	nested := filepath.Join(root, "cmd", "app")
+	if err := os.MkdirAll(nested, 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{
+		{"init"},
+		{"remote", "add", "origin", "https://github.com/zxy920319/WuMode-Deck.git"},
+	} {
+		cmd := exec.Command("git", append([]string{"-C", root}, args...)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", args, err, out)
+		}
+	}
+	got, err := findCheckout(nested)
+	if err != nil {
+		t.Fatalf("expected git fallback checkout, got %v", err)
+	}
+	if got.Root != root || got.Path != "" || got.ID != uuid.Nil || got.Slug != "" {
+		t.Fatalf("unexpected checkout: %+v", got)
+	}
+	if got.Remote != "https://github.com/zxy920319/WuMode-Deck.git" {
+		t.Fatalf("unexpected remote: %q", got.Remote)
+	}
+}
+
+func TestFindCheckoutReturnsNoCheckoutWithoutYAMLOrGitRemote(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not available")
+	}
+	root := t.TempDir()
+	cmd := exec.Command("git", "-C", root, "init")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v %s", err, out)
+	}
+	if _, err := findCheckout(root); err != errNoCheckout {
+		t.Fatalf("expected errNoCheckout, got %v", err)
 	}
 }
 

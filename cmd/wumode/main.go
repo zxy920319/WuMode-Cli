@@ -296,6 +296,9 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 	if len(args) == 1 && args[0] == "project" {
 		return projectCommand(dir, native, stdout)
 	}
+	if len(args) == 1 && args[0] == "initiate" {
+		return initiateCommand(dir, native, "", uuid.Nil, uuid.Nil, stdout)
+	}
 	if len(args) > 0 && args[0] == "execution" {
 		return executionCommand(dir, args[1:], stdout)
 	}
@@ -328,6 +331,9 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 			return invalid
 		}
 		args = args[2:]
+		if len(args) == 1 && args[0] == "initiate" {
+			return initiateCommand(dir, native, "", device, id, stdout)
+		}
 		if args[0] == "config" && (len(args) < 3 || args[2] != id.String()) {
 			return invalid
 		}
