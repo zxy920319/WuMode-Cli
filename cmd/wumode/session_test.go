@@ -247,6 +247,19 @@ func TestDSHSessionResolution(t *testing.T) {
 	}
 }
 
+func TestExplicitResumeWithoutAgent(t *testing.T) {
+	for _, name := range []string{"open-uri", "resume-ticket", "resume-link"} {
+		if !sessionlessCommand([]string{name, "target"}) || sessionlessCommand([]string{name}) {
+			t.Fatalf("unexpected identity requirement for %s", name)
+		}
+	}
+	for _, name := range []string{"open-uri", "resume-ticket"} {
+		if err := run([]string{name, "invalid"}, t.TempDir(), "", nil, &bytes.Buffer{}); err == nil || err.Error() == missingSession().Error() {
+			t.Fatalf("%s must validate the target: %v", name, err)
+		}
+	}
+}
+
 func TestSessionlessCommandsIgnoreDSHEnv(t *testing.T) {
 	label := "session-" + uuid.NewString()
 	t.Setenv("DSH_SESSION_ID", label)
