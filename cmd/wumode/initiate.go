@@ -111,7 +111,7 @@ func initiateCommand(dir, native, cwd string, explicitDevice, explicitProject uu
 	if native == "" {
 		return writeInitiateResult(out, initiateResult{
 			Status:  "no_session",
-			Next:    "set --session, WUMODE_SESSION_ID, WITCHUP_SESSION_ID, CODEX_THREAD_ID, or ANTIGRAVITY_CONVERSATION_ID and rerun wumode initiate",
+			Next:    "set --session, WUMODE_SESSION_ID, WITCHUP_SESSION_ID, CODEX_THREAD_ID, ANTIGRAVITY_CONVERSATION_ID, or CODEBUDDY_SESSION_ID and rerun wumode initiate",
 			Pointer: "WuMode no_session: no supported session identity was found. Do not generate a random session id; set a stable session variable and rerun `wumode initiate`.",
 		})
 	}

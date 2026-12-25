@@ -19,7 +19,7 @@ try {
 }
 
 $sessionArg = @()
-if ($rawInput -and -not $env:WUMODE_SESSION_ID -and -not $env:WITCHUP_SESSION_ID -and -not $env:CODEX_THREAD_ID -and -not $env:ANTIGRAVITY_CONVERSATION_ID) {
+if ($rawInput -and -not $env:WUMODE_SESSION_ID -and -not $env:WITCHUP_SESSION_ID -and -not $env:CODEX_THREAD_ID -and -not $env:ANTIGRAVITY_CONVERSATION_ID -and -not $env:CODEBUDDY_SESSION_ID) {
   try {
     $payload = $rawInput | ConvertFrom-Json
     if ($payload.conversation_id) {

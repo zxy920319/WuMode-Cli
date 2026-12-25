@@ -18,12 +18,14 @@ func envMap(values map[string]string) func(string) string {
 func TestResolveSessionPriority(t *testing.T) {
 	codex := uuid.NewString()
 	agy := uuid.NewString()
+	codebuddy := "codebuddy-session-1"
 	dsh := "session-" + uuid.NewString()
 	getenv := envMap(map[string]string{
 		"WUMODE_SESSION_ID":           "explicit-session",
 		"WITCHUP_SESSION_ID":          "legacy-session",
 		"CODEX_THREAD_ID":             codex,
 		"ANTIGRAVITY_CONVERSATION_ID": agy,
+		"CODEBUDDY_SESSION_ID":        codebuddy,
 		"WITCHUP_DSH_SESSION":         dsh,
 		"DSH_SESSION_ID":              "session-" + uuid.NewString(),
 	})
@@ -57,6 +59,15 @@ func TestResolveSessionPriority(t *testing.T) {
 	if err != nil || id.Agent != "agy" || id.Raw != agy || id.Native == agy || id.Native == codex {
 		t.Fatalf("agy: %+v %v", id, err)
 	}
+	getenv = envMap(map[string]string{
+		"CODEBUDDY_SESSION_ID":        codebuddy,
+		"WITCHUP_DSH_SESSION":         dsh,
+		"DSH_SESSION_ID":              "session-" + uuid.NewString(),
+	})
+	id, _, err = resolveSession([]string{"status"}, getenv)
+	if err != nil || id.Agent != "codebuddy" || id.Raw != codebuddy || id.Source != "CODEBUDDY_SESSION_ID" || id.Native != mappedNative("codebuddy", codebuddy) {
+		t.Fatalf("codebuddy: %+v %v", id, err)
+	}
 	getenv = envMap(map[string]string{"WITCHUP_DSH_SESSION": dsh, "DSH_SESSION_ID": "session-" + uuid.NewString()})
 	id, _, err = resolveSession([]string{"status"}, getenv)
 	if err != nil || id.Native != "" || id.Agent != "" {
@@ -74,6 +85,8 @@ func TestSessionNativeMapping(t *testing.T) {
 		{"cursor-session-1", "ANTIGRAVITY_CONVERSATION_ID", "6a9e23c4-a488-509c-b197-a55bbebf6382"},
 		{"12345678-1234-4234-8234-123456789abc", "CODEX_THREAD_ID", "12345678-1234-4234-8234-123456789abc"},
 		{"12345678-1234-4234-8234-123456789abc", "ANTIGRAVITY_CONVERSATION_ID", "7069a61a-f397-574d-9185-b4484dade5b7"},
+		{"cursor-session-1", "CODEBUDDY_SESSION_ID", mappedNative("codebuddy", "cursor-session-1")},
+		{"12345678-1234-4234-8234-123456789abc", "CODEBUDDY_SESSION_ID", mappedNative("codebuddy", "12345678-1234-4234-8234-123456789abc")},
 	}
 	for _, c := range cases {
 		var id sessionIdentity
@@ -89,6 +102,8 @@ func TestSessionNativeMapping(t *testing.T) {
 			id, _, err = resolveSession([]string{"status"}, envMap(map[string]string{"CODEX_THREAD_ID": c.raw}))
 		case "ANTIGRAVITY_CONVERSATION_ID":
 			id, _, err = resolveSession([]string{"status"}, envMap(map[string]string{"ANTIGRAVITY_CONVERSATION_ID": c.raw}))
+		case "CODEBUDDY_SESSION_ID":
+			id, _, err = resolveSession([]string{"status"}, envMap(map[string]string{"CODEBUDDY_SESSION_ID": c.raw}))
 		}
 		if err != nil || id.Native != c.native {
 			t.Fatalf("%s %s: %+v %v", c.source, c.raw, id, err)
@@ -109,6 +124,14 @@ func TestResolveSessionCompatibilityAndIsolation(t *testing.T) {
 	other, err := identityFrom("agy", "ANTIGRAVITY_CONVERSATION_ID", uuid.NewString())
 	if err != nil || other.Native == agy.Native {
 		t.Fatal("agy sessions collided")
+	}
+	codebuddy, err := identityFrom("codebuddy", "CODEBUDDY_SESSION_ID", codex)
+	if err != nil || codebuddy.Native == codex || codebuddy.Native == agy.Native || codebuddy.Native != mappedNative("codebuddy", codex) {
+		t.Fatalf("codebuddy isolation: %+v %v", codebuddy, err)
+	}
+	codebuddyAgain, err := identityFrom("codebuddy", "CODEBUDDY_SESSION_ID", codex)
+	if err != nil || codebuddyAgain.Native != codebuddy.Native {
+		t.Fatal("codebuddy session was not stable")
 	}
 	generic, err := identityFrom("generic", "WITCHUP_SESSION_ID", "cursor-session-1")
 	again, err2 := identityFrom("generic", "--session", "cursor-session-1")
@@ -148,21 +171,28 @@ func TestSessionFlagDoesNotBypassProfile(t *testing.T) {
 }
 
 func TestStatusReportsSessionIdentity(t *testing.T) {
-	id, err := identityFrom("agy", "ANTIGRAVITY_CONVERSATION_ID", uuid.NewString())
-	if err != nil {
-		t.Fatal(err)
+	for _, tc := range []struct {
+		agent, source, raw string
+	}{
+		{"agy", "ANTIGRAVITY_CONVERSATION_ID", uuid.NewString()},
+		{"codebuddy", "CODEBUDDY_SESSION_ID", "codebuddy-session-1"},
+	} {
+		id, err := identityFrom(tc.agent, tc.source, tc.raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		activeSession = id
+		hubSession := uuid.NewString()
+		var buf bytes.Buffer
+		if err := writeStatus(&buf, currentIdentity(id.Native), map[string]any{"session_id": hubSession, "device_id": uuid.NewString()}, "authorized"); err != nil {
+			t.Fatal(err)
+		}
+		var out map[string]any
+		if json.Unmarshal(buf.Bytes(), &out) != nil || out["agent"] != tc.agent || out["session_source"] != tc.source || out["authorization"] != "authorized" || out["native_id"] != id.Native || out["session_id"] != hubSession || out["agent_session_id"] != id.Raw {
+			t.Fatalf("status identity %s: %s", tc.agent, buf.Bytes())
+		}
 	}
-	activeSession = id
-	defer func() { activeSession = sessionIdentity{} }()
-	hubSession := uuid.NewString()
-	var buf bytes.Buffer
-	if err := writeStatus(&buf, currentIdentity(id.Native), map[string]any{"session_id": hubSession, "device_id": uuid.NewString()}, "authorized"); err != nil {
-		t.Fatal(err)
-	}
-	var out map[string]any
-	if json.Unmarshal(buf.Bytes(), &out) != nil || out["agent"] != "agy" || out["session_source"] != "ANTIGRAVITY_CONVERSATION_ID" || out["authorization"] != "authorized" || out["native_id"] != id.Native || out["session_id"] != hubSession || out["agent_session_id"] != id.Raw {
-		t.Fatalf("status identity: %s", buf.Bytes())
-	}
+	activeSession = sessionIdentity{}
 }
 
 func TestMissingSessionMessage(t *testing.T) {
@@ -173,6 +203,7 @@ func TestMissingSessionMessage(t *testing.T) {
 	t.Setenv("WITCHUP_SESSION_ID", "")
 	t.Setenv("CODEX_THREAD_ID", "")
 	t.Setenv("ANTIGRAVITY_CONVERSATION_ID", "")
+	t.Setenv("CODEBUDDY_SESSION_ID", "")
 	err := run([]string{"status"}, t.TempDir(), "", nil, &bytes.Buffer{})
 	if err == nil || !strings.Contains(err.Error(), "session identity") || strings.Contains(err.Error(), "CODEX_THREAD_ID") {
 		t.Fatalf("message: %v", err)
@@ -207,6 +238,7 @@ func TestSessionlessCommandsIgnoreDSHEnv(t *testing.T) {
 	t.Setenv("WITCHUP_SESSION_ID", "")
 	t.Setenv("CODEX_THREAD_ID", "")
 	t.Setenv("ANTIGRAVITY_CONVERSATION_ID", "")
+	t.Setenv("CODEBUDDY_SESSION_ID", "")
 	dir := t.TempDir()
 	var doctor bytes.Buffer
 	if err := run([]string{"doctor"}, dir, "", nil, &doctor); err != nil {

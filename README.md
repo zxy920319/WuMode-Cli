@@ -9,7 +9,7 @@ Hub remains the authority for the HTTPS protocol, permissions, and server-side c
 - Source baseline: Hub `9c8e3e49552c03516951942dc24854ec65a93a10`.
 - Binary name is `wumode`.
 - Existing Windows device credentials remain valid. The client reads the current `WuMode` profile directory and, if that is absent, the previous profile directory. New credentials are written to `WuMode`.
-- Session identity is `--session`, then `WUMODE_SESSION_ID`, then `WITCHUP_SESSION_ID`, then `CODEX_THREAD_ID`, then `ANTIGRAVITY_CONVERSATION_ID`. DSH stays on `wumode dsh`.
+- Session identity is `--session`, then `WUMODE_SESSION_ID`, then `WITCHUP_SESSION_ID`, then `CODEX_THREAD_ID`, then `ANTIGRAVITY_CONVERSATION_ID`, then `CODEBUDDY_SESSION_ID`. DSH stays on `wumode dsh`.
 - The CLI sends `WuMode-Version` and still sends `Witchup-Version` so current Hub installs keep working. Responses may carry either header.
 - `memory charter` prefers `reference:wumode-collaboration` in Space `wumode`, and still reads `reference:witchup-collaboration` in Space `witchup`.
 - `doctor` writes `wumode_grant`. Readers still accept `grant` and `witchup_grant`.
