@@ -38,18 +38,18 @@ func TestFindCheckoutReadsWuModeThenLegacyYAML(t *testing.T) {
 }
 
 func TestRemoteMatchesGitHubForms(t *testing.T) {
-	name := "zxy920319/Witchup"
+	name := "zxy920319/WuMode-Deck"
 	for _, raw := range []string{
-		"https://github.com/zxy920319/Witchup.git",
-		"https://github.com/zxy920319/Witchup",
-		"git@github.com:zxy920319/Witchup.git",
-		"ssh://git@github.com/zxy920319/Witchup.git",
+		"https://github.com/zxy920319/WuMode-Deck.git",
+		"https://github.com/zxy920319/WuMode-Deck",
+		"git@github.com:zxy920319/WuMode-Deck.git",
+		"ssh://git@github.com/zxy920319/WuMode-Deck.git",
 	} {
 		if !remoteMatches(raw, name) {
 			t.Fatalf("rejected %s", raw)
 		}
 	}
-	if remoteMatches("https://example.com/zxy920319/Witchup.git", name) || remoteMatches("https://github.com/other/Witchup.git", name) {
+	if remoteMatches("https://example.com/zxy920319/WuMode-Deck.git", name) || remoteMatches("https://github.com/other/WuMode-Deck.git", name) {
 		t.Fatal("accepted unbound remote")
 	}
 }
