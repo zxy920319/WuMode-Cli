@@ -162,9 +162,13 @@ func TestRemoteWindows(t *testing.T) {
 			return res
 		}
 		if args[0] == "doctor" {
-			var d diagnostics
-			must(json.Unmarshal(b, &d))
-			if d.Grant != "verified" {
+			var raw map[string]any
+			must(json.Unmarshal(b, &raw))
+			grant, _ := raw["grant"].(string)
+			if grant == "" {
+				grant, _ = raw["witchup_grant"].(string)
+			}
+			if grant != "verified" {
 				t.Fatal("remote credential not verified")
 			}
 			return res
@@ -291,6 +295,10 @@ func TestRemoteWindows(t *testing.T) {
 	}
 	files, err := filepath.Glob(filepath.Join(dir, "WuMode", "*.dpapi"))
 	must(err)
+	if len(files) == 0 {
+		files, err = filepath.Glob(filepath.Join(dir, "Witchup", "*.dpapi"))
+		must(err)
+	}
 	if len(files) != 1 {
 		t.Fatal("unexpected profile files")
 	}
