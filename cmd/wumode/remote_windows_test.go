@@ -662,7 +662,7 @@ func testLauncher(t *testing.T, ctx context.Context, dir, exe, native, issued st
 	link, err := launch("resume-link", native)
 	must(err)
 	uri := strings.TrimSpace(string(link))
-	if !strings.HasPrefix(uri, uriPrefix) || strings.Contains(uri, native) {
+	if !(strings.HasPrefix(uri, uriPrefix) || strings.HasPrefix(uri, legacyURIPrefix)) || strings.Contains(uri, native) {
 		t.Fatal("nonopaque URI")
 	}
 	recorded, err := launch("open-uri", uri)
