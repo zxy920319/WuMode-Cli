@@ -110,23 +110,19 @@ func TestDPAPICompatWindows(t *testing.T) {
 	}
 	run(oldExe, "", "config", origin, data.Project.String(), cert)
 	login := run(oldExe, data.Token, "login")
-	project, _ := login["project_id"].(string)
+	project := statusProjectID(login)
 	device, _ := login["device_id"].(string)
 	session, _ := login["session_id"].(string)
-	if project == "" {
-		project = data.Project.String()
-	}
-	if device == "" || session == "" {
+	if project == "" || device == "" || session == "" {
 		t.Fatalf("old login identity: %+v", login)
+	}
+	if project != data.Project.String() {
+		t.Fatalf("old login project_id=%s want %s", project, data.Project)
 	}
 	t.Logf("dpapi project_id=%s device_id=%s session_id=%s", project, device, session)
 	for _, exe := range []string{newExe, oldExe} {
 		got := run(exe, "", "status")
-		gotProject, _ := got["project_id"].(string)
-		if gotProject == "" {
-			gotProject = project
-		}
-		if gotProject != project || got["device_id"] != device || got["session_id"] != session {
+		if statusProjectID(got) != project || got["device_id"] != device || got["session_id"] != session {
 			t.Fatalf("status identity changed: login=%v/%v/%v got=%v", project, device, session, got)
 		}
 	}
@@ -137,6 +133,26 @@ func TestDPAPICompatWindows(t *testing.T) {
 			t.Fatal("old client wrote neither Witchup nor WuMode device credentials")
 		}
 	}
-	_, _ = stdin.Write([]byte("done\n"))
-	_ = server.Wait()
+	if _, err := stdin.Write([]byte("done\n")); err != nil {
+		t.Fatal(err)
+	}
+	must(server.Wait())
+}
+
+func statusProjectID(got map[string]any) string {
+	if project, _ := got["project_id"].(string); project != "" {
+		return project
+	}
+	switch ctx := got["context"].(type) {
+	case map[string]any:
+		project, _ := ctx["project_id"].(string)
+		return project
+	case string:
+		var payload map[string]any
+		if json.Unmarshal([]byte(ctx), &payload) == nil {
+			project, _ := payload["project_id"].(string)
+			return project
+		}
+	}
+	return ""
 }

@@ -33,7 +33,7 @@ go test ./...
 go build -trimpath -o wumode.exe ./cmd/wumode
 ```
 
-`go test ./cmd/wumode` skips the Docker Hub fixture unless `WITCHUP_TEST_REMOTE=1` and `WITCHUP_TEST_HUB_ROOT` points at a Hub checkout that contains `cmd/core`. Pass `WITCHUP_TEST_CLIENT_EXE` to run a specific client binary.
+`go test ./cmd/wumode` skips the Docker Hub fixture unless `WITCHUP_TEST_REMOTE=1` and `WITCHUP_TEST_HUB_ROOT` points at a Hub checkout that contains `cmd/core`. Pass `WITCHUP_TEST_CLIENT_EXE` to run a specific client binary. `TestDPAPICompatWindows` also needs `WITCHUP_TEST_CLIENT_EXE_OLD` for the previous client executable.
 
 ## Secrets
 
