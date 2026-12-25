@@ -36,7 +36,7 @@ func testDesktop(t *testing.T, ctx context.Context, link, dir, exe, origin, cert
 		return bytes.TrimSpace(b)
 	}
 	send := func(w io.Writer, s string) { t.Helper(); _, err := fmt.Fprintln(w, s); must(err) }
-	if os.Getenv("WITCHUP_TEST_WINDOW") == "offline" {
+	if compatEnv("TEST_WINDOW") == "offline" {
 		send(control, "desktop-offline")
 	} else {
 		send(control, "desktop")
@@ -58,7 +58,7 @@ func testDesktop(t *testing.T, ctx context.Context, link, dir, exe, origin, cert
 	if !filepath.IsAbs(link) {
 		t.Fatal("absolute test connector required")
 	}
-	if mode := os.Getenv("WITCHUP_TEST_WINDOW"); mode != "" {
+	if mode := compatEnv("TEST_WINDOW"); mode != "" {
 		testWindow(t, ctx, link, exe, origin, cert, mode, dir, native, ids[3], target, control, server)
 		return
 	}
@@ -154,7 +154,7 @@ func testDesktop(t *testing.T, ctx context.Context, link, dir, exe, origin, cert
 	if !bytes.Equal(first, grant) {
 		t.Fatal("missing authorization recheck")
 	}
-	if os.Getenv("WITCHUP_TEST_DESKTOP_CANCEL") == "1" {
+	if compatEnv("TEST_DESKTOP_CANCEL") == "1" {
 		state := caller("cancel", target, true)
 		if !state.CancelRequested || state.Sequence != 0 {
 			t.Fatal("premature stop confirmation")

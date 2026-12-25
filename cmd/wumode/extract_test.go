@@ -28,7 +28,7 @@ func TestMaterialMatrix(t *testing.T) {
 		if e != nil || len(parts) < 1 {
 			t.Fatal(typ, e)
 		}
-		if dir := os.Getenv("WITCHUP_RENDER_FIXTURE"); dir != "" && (typ == "mermaid" || typ == "chart") {
+		if dir := compatEnv("RENDER_FIXTURE"); dir != "" && (typ == "mermaid" || typ == "chart") {
 			for _, part := range parts {
 				if err := os.WriteFile(filepath.Join(dir, part.name), part.data, 0600); err != nil {
 					t.Fatal(err)

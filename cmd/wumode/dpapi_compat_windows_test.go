@@ -18,11 +18,11 @@ import (
 )
 
 func TestDPAPICompatWindows(t *testing.T) {
-	if os.Getenv("WITCHUP_TEST_REMOTE") != "1" {
+	if compatEnv("TEST_REMOTE") != "1" {
 		t.Skip("requires Docker Linux containers")
 	}
-	oldExe := os.Getenv("WITCHUP_TEST_CLIENT_EXE_OLD")
-	newExe := os.Getenv("WITCHUP_TEST_CLIENT_EXE")
+	oldExe := compatEnv("TEST_CLIENT_EXE_OLD")
+	newExe := compatEnv("TEST_CLIENT_EXE")
 	if oldExe == "" || newExe == "" {
 		t.Skip("requires old and new client executables")
 	}
@@ -68,7 +68,7 @@ func TestDPAPICompatWindows(t *testing.T) {
 		time.Sleep(250 * time.Millisecond)
 	}
 	native := uuid.NewString()
-	server := exec.CommandContext(ctx, "docker", "exec", "-i", "-u", "postgres", "-e", "WITCHUP_TEST_REMOTE_ORIGIN="+origin, "-e", "TEST_NATIVE="+native, "-e", "TEST_DIR="+dir, container, "/tmp/fixture", "-test.run=^TestRemoteFixture$", "-test.timeout=5m")
+	server := exec.CommandContext(ctx, "docker", "exec", "-i", "-u", "postgres", "-e", "WUMODE_TEST_REMOTE_ORIGIN="+origin, "-e", "WITCHUP_TEST_REMOTE_ORIGIN="+origin, "-e", "TEST_NATIVE="+native, "-e", "TEST_DIR="+dir, container, "/tmp/fixture", "-test.run=^TestRemoteFixture$", "-test.timeout=5m")
 	stdin, err := server.StdinPipe()
 	must(err)
 	defer stdin.Close()

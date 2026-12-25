@@ -55,16 +55,16 @@ func TestPrivateCreationLostResponse(t *testing.T) {
 		return "", errors.New("unavailable")
 	}
 	for i := 0; i < 2; i++ {
-		if status, _ := ensureRemote(".", state, "a/b", p, fake); status != "pending-verification" {
+		if status, _ := ensureRemote(".", state, "", "a/b", p, fake); status != "pending-verification" {
 			t.Fatal(status)
 		}
 	}
 	visible = true
-	status, id := ensureRemote(".", state, "a/b", p, fake)
+	status, id := ensureRemote(".", state, "", "a/b", p, fake)
 	if calls != 1 || status != "verified" || id != 9 {
 		t.Fatal(calls, status, id)
 	}
-	if status, _ := ensureRemote(".", state, "a/c", p, fake); status != "conflict" {
+	if status, _ := ensureRemote(".", state, "", "a/c", p, fake); status != "conflict" {
 		t.Fatal(status)
 	}
 }

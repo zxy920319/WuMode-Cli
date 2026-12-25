@@ -24,7 +24,7 @@ func TestDesktopChangeEcho(t *testing.T) {
 				if err != nil || !sameFrame(wireJSON(change), data) || r.URL.Path != d.Prefix+"apply-once" {
 					t.Error("wrong change request")
 				}
-				w.Header().Set("Witchup-Version", remote.Version)
+				w.Header().Set("WuMode-Version", remote.Version)
 				echo := change
 				switch mode {
 				case "old":

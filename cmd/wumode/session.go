@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"os"
 	"strings"
 
 	"github.com/google/uuid"
@@ -99,6 +100,13 @@ func takeSessionFlag(args []string) (string, []string, error) {
 		i++
 	}
 	return session, out, nil
+}
+
+func compatEnv(name string) string {
+	if value := strings.TrimSpace(os.Getenv("WUMODE_" + name)); value != "" {
+		return value
+	}
+	return strings.TrimSpace(os.Getenv("WITCHUP_" + name))
 }
 
 func firstEnv(getenv func(string) string, names ...string) (string, string) {

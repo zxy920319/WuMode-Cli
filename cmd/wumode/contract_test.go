@@ -20,7 +20,7 @@ func TestManagementLimits(t *testing.T) {
 		if json.NewDecoder(r.Body).Decode(&in) != nil || in.Summary != draft {
 			t.Error("draft changed")
 		}
-		w.Header().Set("Witchup-Version", remote.Version)
+		w.Header().Set("WuMode-Version", remote.Version)
 		json.NewEncoder(w).Encode(map[string]any{"device_id": uuid.New(), "session_id": uuid.New(), "context": large})
 	}))
 	defer s.Close()
@@ -50,14 +50,14 @@ func TestRemoteContract(t *testing.T) {
 		}
 	}
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "POST" || r.Header.Get("Witchup-Version") != "1" || r.Header.Get("Origin") != "https://"+r.Host || r.Header.Get("Authorization") != "Bearer fixture" {
+		if r.Method != "POST" || r.Header.Get("WuMode-Version") != "1" || r.Header.Get("Origin") != "https://"+r.Host || r.Header.Get("Authorization") != "Bearer fixture" {
 			t.Error("wrong wire contract")
 		}
 		switch r.URL.Path {
 		case "/remote/v1/status":
-			w.Header().Set("Witchup-Version", "2")
+			w.Header().Set("WuMode-Version", "2")
 		case "/remote/v1/context":
-			w.Header().Set("Witchup-Version", "1")
+			w.Header().Set("WuMode-Version", "1")
 			http.Redirect(w, r, "/redirected", 307)
 		default:
 			t.Error("followed redirect")

@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 const [, , exe, dir] = process.argv;
 assert.ok(
   dir &&
-    process.env.WITCHUP_ARTIFACT_TRIAL === dir &&
+    (process.env.WUMODE_ARTIFACT_TRIAL || process.env.WITCHUP_ARTIFACT_TRIAL) === dir &&
     (exe.endsWith("wumode.exe") || exe.endsWith("witchup.exe")),
 );
 function cli(cmd, input = {}, thread = process.env.CODEX_THREAD_ID) {

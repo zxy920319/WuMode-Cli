@@ -19,7 +19,7 @@ func TestMemorySession(t *testing.T) {
 	device := uuid.New()
 	project := uuid.New()
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Witchup-Version", remote.Version)
+		w.Header().Set("WuMode-Version", remote.Version)
 		if r.Header.Get("Origin") != "https://"+r.Host {
 			t.Error("origin")
 		}

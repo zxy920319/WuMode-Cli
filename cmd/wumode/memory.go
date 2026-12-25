@@ -116,7 +116,7 @@ func (p profile) memoryFetch(client *http.Client, path string, body []byte) ([]b
 	r.Header.Set("Authorization", "Bearer "+p.Token)
 	r.Header.Set("Origin", p.Origin)
 	r.Header.Set("Content-Type", "application/json")
-	r.Header.Set("Witchup-Version", remote.Version)
+	setVersionHeader(r.Header, remote.Version)
 	res, err := client.Do(r)
 	if err != nil {
 		return nil, errors.New("Memory HTTPS connection failed")

@@ -90,13 +90,13 @@ func (p profile) callWithClient(client *http.Client, action string, in remote.Re
 	req.Header.Set("Authorization", "Bearer "+p.Token)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Origin", p.Origin)
-	req.Header.Set("Witchup-Version", remote.Version)
+	setVersionHeader(req.Header, remote.Version)
 	res, err := client.Do(req)
 	if err != nil {
 		return out, errors.New("HTTPS connection failed; retry writes with the original request_id")
 	}
 	defer res.Body.Close()
-	if res.Header.Get("Witchup-Version") != remote.Version {
+	if protocolVersion(res.Header) != remote.Version {
 		return out, errors.New("incompatible Core version")
 	}
 	if action == "files" && res.StatusCode == 503 {
@@ -190,9 +190,15 @@ func profilePath(dir, native string) string {
 	return existingJoin(dir, fmt.Sprintf("remote-%x.dpapi", sha256.Sum256([]byte(native))))
 }
 
+func writeProfilePath(dir, native string) string {
+	return writeJoin(dir, fmt.Sprintf("remote-%x.dpapi", sha256.Sum256([]byte(native))))
+}
+
 // A shared file is only written after Core confirms the Owner explicitly
 // granted device access. Keep explicit per-thread profiles authoritative.
 func devicePath(dir string) string { return existingJoin(dir, "codex-device.dpapi") }
+
+func writeDevicePath(dir string) string { return writeJoin(dir, "codex-device.dpapi") }
 func threadProfile(dir, native string) (profile, error) {
 	if native == "" || dir == "" {
 		return profile{}, invalid
@@ -415,7 +421,7 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 	if len(args) == 0 || dir == "" || native == "" {
 		return missingSession()
 	}
-	path := profilePath(dir, native)
+	path := writeProfilePath(dir, native)
 	action := args[0]
 	if action == "config" {
 		if len(args) != 3 && len(args) != 4 || !validOrigin(args[1]) {
@@ -557,12 +563,19 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 			// Only discard the bootstrap file when it still matches this login.
 			shared := p
 			shared.Native = ""
-			if err = save(devicePath(dir), shared); err != nil {
+			if err = save(writeDevicePath(dir), shared); err != nil {
 				return err
 			}
 			if current, e := load(path); e == nil && current.Token == previousToken && current.Native == native && current.Origin == p.Origin && current.Project == p.Project && bytes.Equal(current.Roots, p.Roots) {
 				if err = os.Remove(path); err != nil {
 					return err
+				}
+			}
+			if legacy := profilePath(dir, native); legacy != path {
+				if current, e := load(legacy); e == nil && current.Token == previousToken && current.Native == native && current.Origin == p.Origin && current.Project == p.Project && bytes.Equal(current.Roots, p.Roots) {
+					if err = os.Remove(legacy); err != nil {
+						return err
+					}
 				}
 			}
 		} else if err = save(path, p); err != nil {

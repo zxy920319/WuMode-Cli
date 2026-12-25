@@ -23,12 +23,12 @@ import (
 
 func remoteHubRoot(t *testing.T) string {
 	t.Helper()
-	root := os.Getenv("WITCHUP_TEST_HUB_ROOT")
+	root := compatEnv("TEST_HUB_ROOT")
 	if root == "" {
-		t.Fatal("WITCHUP_TEST_HUB_ROOT is required")
+		t.Fatal("WUMODE_TEST_HUB_ROOT is required")
 	}
 	if !filepath.IsAbs(root) {
-		t.Fatal("WITCHUP_TEST_HUB_ROOT must be an absolute path")
+		t.Fatal("WUMODE_TEST_HUB_ROOT must be an absolute path")
 	}
 	if _, err := os.Stat(filepath.Join(root, "cmd", "core")); err != nil {
 		t.Fatal(err)
@@ -39,7 +39,7 @@ func remoteHubRoot(t *testing.T) string {
 func copyClientExe(t *testing.T, src, dst string) {
 	t.Helper()
 	if !filepath.IsAbs(src) {
-		t.Fatal("WITCHUP_TEST_CLIENT_EXE must be an absolute path")
+		t.Fatal("WUMODE_TEST_CLIENT_EXE must be an absolute path")
 	}
 	in, err := os.Open(src)
 	if err != nil {
@@ -70,7 +70,7 @@ func logExeHash(t *testing.T, path string) {
 }
 
 func TestRemoteWindows(t *testing.T) {
-	if os.Getenv("WITCHUP_TEST_REMOTE") != "1" {
+	if compatEnv("TEST_REMOTE") != "1" {
 		t.Skip("requires Docker Linux containers")
 	}
 	ctx, stop := context.WithTimeout(t.Context(), 6*time.Minute)
@@ -101,7 +101,7 @@ func TestRemoteWindows(t *testing.T) {
 	build.Env = append(os.Environ(), "GOOS=linux", "CGO_ENABLED=0", "GOARCH=amd64")
 	build.Stderr = os.Stderr
 	must(build.Run())
-	if clientExe := os.Getenv("WITCHUP_TEST_CLIENT_EXE"); clientExe != "" {
+	if clientExe := compatEnv("TEST_CLIENT_EXE"); clientExe != "" {
 		copyClientExe(t, clientExe, exe)
 	} else {
 		must(exec.CommandContext(ctx, "go", "build", "-o", exe, ".").Run())
@@ -119,7 +119,7 @@ func TestRemoteWindows(t *testing.T) {
 		time.Sleep(250 * time.Millisecond)
 	}
 	native := uuid.NewString()
-	server := exec.CommandContext(ctx, "docker", "exec", "-i", "-u", "postgres", "-e", "WITCHUP_TEST_REMOTE_ORIGIN="+origin, "-e", "TEST_NATIVE="+native, "-e", "TEST_DIR="+dir, container, "/tmp/fixture", "-test.run=^TestRemoteFixture$", "-test.timeout=5m")
+	server := exec.CommandContext(ctx, "docker", "exec", "-i", "-u", "postgres", "-e", "WUMODE_TEST_REMOTE_ORIGIN="+origin, "-e", "WITCHUP_TEST_REMOTE_ORIGIN="+origin, "-e", "TEST_NATIVE="+native, "-e", "TEST_DIR="+dir, container, "/tmp/fixture", "-test.run=^TestRemoteFixture$", "-test.timeout=5m")
 	stdin, err := server.StdinPipe()
 	must(err)
 	defer stdin.Close()
@@ -183,7 +183,7 @@ func TestRemoteWindows(t *testing.T) {
 	if !login.CodexDevice {
 		t.Fatal("device grant not reported")
 	}
-	if os.Getenv("WITCHUP_TEST_NATIVE_DSH") == "1" {
+	if compatEnv("TEST_NATIVE_DSH") == "1" {
 		testNativeDSH(t, ctx, dir, exe, origin, cert, data.Project, stdin, reader)
 		if call("", "", "status").Session != login.Session {
 			t.Fatal("peer changed")
@@ -192,7 +192,7 @@ func TestRemoteWindows(t *testing.T) {
 		must(server.Wait())
 		return
 	}
-	if os.Getenv("WITCHUP_TEST_DSH") == "1" {
+	if compatEnv("TEST_DSH") == "1" {
 		fmt.Fprintln(stdin, "dsh")
 		var fixture struct {
 			Label, Key, Other string
@@ -207,7 +207,7 @@ func TestRemoteWindows(t *testing.T) {
 		runDSH := func(label, project, input string, accept bool, args ...string) remote.Response {
 			t.Helper()
 			cmd := exec.CommandContext(ctx, exe, append([]string{"dsh", project}, args...)...)
-			cmd.Env = append(os.Environ(), "APPDATA="+dir, "CODEX_THREAD_ID=", "WITCHUP_DSH_SESSION="+label)
+			cmd.Env = append(os.Environ(), "APPDATA="+dir, "CODEX_THREAD_ID=", "WUMODE_DSH_SESSION="+label)
 			cmd.Stdin = strings.NewReader(input)
 			b, e := cmd.CombinedOutput()
 			if (e == nil) != accept || bytes.Contains(b, []byte(fixture.Key)) || bytes.Contains(b, []byte(fixture.Other)) || bytes.Contains(b, []byte(data.Token)) {
@@ -258,7 +258,7 @@ func TestRemoteWindows(t *testing.T) {
 		t.Log("Dedicated DSH session: independent login, context, claim, start, wrong provider, grant limits, revocation, Codex peer retained")
 		return
 	}
-	if link := os.Getenv("WITCHUP_TEST_DESKTOP"); link != "" {
+	if link := compatEnv("TEST_DESKTOP"); link != "" {
 		testDesktop(t, ctx, link, dir, exe, origin, cert, native, data.Project, data.Ticket, stdin, reader, call)
 		must(server.Wait())
 		return
@@ -392,7 +392,7 @@ func TestRemoteWindows(t *testing.T) {
 			t.Fatal("unlink audit")
 		}
 	}
-	if trial := os.Getenv("WITCHUP_ARTIFACT_TRIAL"); trial != "" {
+	if trial := compatEnv("ARTIFACT_TRIAL"); trial != "" {
 		cmd := exec.CommandContext(ctx, "node", "../../scripts/idea-artifact-trial.mjs", exe, trial)
 		cmd.Env = append(os.Environ(), "APPDATA="+dir, "CODEX_THREAD_ID="+native)
 		childIn, e := cmd.StdinPipe()
@@ -421,7 +421,7 @@ func TestRemoteWindows(t *testing.T) {
 		must(scan.Err())
 		must(cmd.Wait())
 	}
-	if trial := os.Getenv("WITCHUP_IDEA_TRIAL"); trial != "" {
+	if trial := compatEnv("IDEA_TRIAL"); trial != "" {
 		trialCmd := exec.CommandContext(ctx, "node", "../../scripts/idea-trial.mjs", exe, trial)
 		trialCmd.Env = append(os.Environ(), "APPDATA="+dir, "CODEX_THREAD_ID="+native)
 		trialCmd.Stdout = os.Stdout

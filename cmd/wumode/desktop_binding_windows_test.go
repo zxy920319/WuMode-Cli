@@ -33,7 +33,7 @@ func checkBoundEcho(t *testing.T, op string) {
 		if err != nil || !sameFrame(data, wireJSON(plan)) || r.URL.Path != d.Prefix+op || !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer wd1_") {
 			t.Error("wrong disconnect request")
 		}
-		w.Header().Set("Witchup-Version", remote.Version)
+		w.Header().Set("WuMode-Version", remote.Version)
 		echo := plan
 		switch calls.Add(1) {
 		case 1:

@@ -255,7 +255,8 @@ func resumeCommand(args []string, dir, native string, w io.Writer) error {
 	if !filepath.IsAbs(local) || !filepath.IsAbs(dir) {
 		return invalid
 	}
-	state := existingJoin(local, "actions")
+	state := writeJoin(local, "actions")
+	legacyState := existingJoin(local, "actions")
 	var a action
 	var err error
 	open := args[0] == "open-uri"
@@ -280,6 +281,12 @@ func resumeCommand(args []string, dir, native string, w io.Writer) error {
 		native = ids[3].String()
 	} else if open && len(args) == 2 {
 		a, err = takeAction(state, args[1], time.Now())
+		if err != nil && legacyState != state {
+			a, err = takeAction(legacyState, args[1], time.Now())
+			if err == nil {
+				state = legacyState
+			}
+		}
 		if err != nil {
 			return err
 		}

@@ -46,7 +46,7 @@ func templates(p projectSetup) map[string]string {
 	if len(p.Principles) == 0 {
 		charter += "No charter adopted.\n"
 	}
-	return map[string]string{"PROJECT.md": "# " + p.Name + "\n\n" + p.Goal + "\n\n## Status\n\n## Run\n\n## Results\n\n## Limits\n\n## Next\n\n## Working agreements\n\nStart with the requested outcome. Brainstorming, specifications and tickets are optional unless requested. Keep linked ticket requirements and project permissions. When collaboration grows, link the original merged change and record each contribution separately. Verify results and report deployment independently.\n", "CHARTER.md": charter, "docs/CHANGELOG.md": "# Change Log\n\nExport merged deliveries from the project in Witchup.\n"}
+	return map[string]string{"PROJECT.md": "# " + p.Name + "\n\n" + p.Goal + "\n\n## Status\n\n## Run\n\n## Results\n\n## Limits\n\n## Next\n\n## Working agreements\n\nStart with the requested outcome. Brainstorming, specifications and tickets are optional unless requested. Keep linked ticket requirements and project permissions. When collaboration grows, link the original merged change and record each contribution separately. Verify results and report deployment independently.\n", "CHARTER.md": charter, "docs/CHANGELOG.md": "# Change Log\n\nExport merged deliveries from the project in WuMode.\n"}
 }
 func runTool(dir, name string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
@@ -65,7 +65,7 @@ type tool func(string, string, ...string) (string, error)
 
 // A deterministic private target and project marker permit reconciliation even
 // when the response is lost. No ambiguous failure triggers a second POST.
-func ensureRemote(root, state, target string, p projectSetup, invoke tool) (string, int64) {
+func ensureRemote(root, state, legacyState, target string, p projectSetup, invoke tool) (string, int64) {
 	if p.Repository.ID != 0 {
 		return "bound", p.Repository.ID
 	}
@@ -98,6 +98,18 @@ func ensureRemote(root, state, target string, p projectSetup, invoke tool) (stri
 		return check()
 	} else if !os.IsNotExist(e) {
 		return "pending-verification", 0
+	}
+	if legacyState != "" {
+		if legacy := filepath.Join(legacyState, p.ID.String()+".remote"); legacy != file {
+			if saved, e := os.ReadFile(legacy); e == nil {
+				if string(saved) != target {
+					return "conflict", 0
+				}
+				return check()
+			} else if !os.IsNotExist(e) {
+				return "pending-verification", 0
+			}
+		}
 	}
 	if status, id := check(); status != "pending-verification" {
 		return status, id
@@ -220,11 +232,11 @@ func initialize(dir, root, target string, apply bool, p projectSetup) (setupResu
 		}
 	}
 	if target != "" && p.Repository.ID == 0 {
-		state := existingJoin(dir, "initialization")
+		state := writeJoin(dir, "initialization")
 		if err = os.MkdirAll(state, 0700); err != nil {
 			return result, err
 		}
-		result.Remote, result.RepositoryID = ensureRemote(real, state, target, p, runTool)
+		result.Remote, result.RepositoryID = ensureRemote(real, state, legacyJoin(dir, "initialization"), target, p, runTool)
 		if result.Remote == "verified" {
 			if _, err = git("remote", "add", "origin", "https://github.com/"+target+".git"); err != nil {
 				return result, err
