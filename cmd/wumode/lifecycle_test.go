@@ -6,6 +6,12 @@ import (
 	"github.com/google/uuid"
 )
 
+func TestBareStartIsNotLifecycle(t *testing.T) {
+	if _, err := parseLifecycle([]string{"start"}); err == nil {
+		t.Fatal("bare start was accepted as a ticket lifecycle command")
+	}
+}
+
 func TestParseLifecycleExactKeyAndRejectsTitle(t *testing.T) {
 	got, err := parseLifecycle([]string{"start", "wi-123"})
 	if err != nil || got.Key != "WI-123" {

@@ -367,7 +367,8 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 		}
 		return syncCommand(p, dir, native, args[1:], stdout)
 	}
-	if len(args) > 0 && (args[0] == "start" || args[0] == "take" || args[0] == "note" || args[0] == "done") {
+	// Bare start keeps the Hub JSON remote action. Ticket lifecycle needs a key or --new.
+	if len(args) > 1 && (args[0] == "start" || args[0] == "take" || args[0] == "note" || args[0] == "done") {
 		if dir == "" || native == "" {
 			return missingSession()
 		}
