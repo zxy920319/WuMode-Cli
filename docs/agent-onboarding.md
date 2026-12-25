@@ -31,6 +31,35 @@ of the repository.
    `wumode next`. That returns active tickets in a compact list and the next
    `wumode start <key>` or `wumode start --new "<title>"` command.
 
+## Creating and preparing a ticket
+
+`wumode start --new "<title>"` creates an unprepared draft and stops. It returns
+the new ticket key and says to read the bundled `ticket-rubric` skill; it does
+not claim or start the draft.
+
+Read the draft with the ticket-rubric rules. If the request has no real product
+ambiguity, supply the minimal description, scope, and verifiable criteria to:
+
+```text
+wumode prepare WI-123
+```
+
+The command reads one JSON object from stdin:
+
+```json
+{
+  "description": "What outcome this ticket delivers",
+  "scope": ["The bounded result"],
+  "out_of_scope": ["What this ticket does not change"],
+  "criteria": ["An observable result that proves delivery"]
+}
+```
+
+`wumode prepare` does not invent requirements. If ticket-rubric finds a real
+product choice, ask the owner before preparing; leave the ticket as a draft
+when the answer is unknown. After prepare reports `ready: true`, run
+`wumode start WI-123` to claim and start it.
+
 Business errors exit 1. stdout contains a structured result and stderr includes
 an explicit `Next step:` line. In particular, `wumode init` never calls
 `wumode connect` automatically: pairing creates a device and needs owner

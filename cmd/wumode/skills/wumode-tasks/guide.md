@@ -163,6 +163,15 @@ with ticket_id, snapshot_id, execution_id, current row_version, summary and a
 new request_id. Progress does not close work. Retry uncertain writes with the
 original ID and payload. On conflict reread context. On revoked access stop.
 
+For a new general ticket, `wumode start --new "<title>"` creates a draft, not a
+started execution. Read the bundled `ticket-rubric` skill and review the draft.
+When the requirements are clear, pipe one JSON object to
+`wumode prepare <key>` with `description`, `criteria`, and optional `scope` /
+`out_of_scope`. Prepare only the evidence-backed ticket-rubric result; do not
+invent requirements for a real product question. If prepare reports
+`ready: true`, run `wumode start <key>`; otherwise reconcile the reported gap
+or ask the owner.
+
 Tickets and conversations are many-to-many. Review context and history first.
 To explicitly continue one or more user-selected active or blocked tickets (individually) from another conversation on the same
 authorized device and project binding, require claim and execution:start.
