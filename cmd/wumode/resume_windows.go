@@ -181,18 +181,54 @@ func writerLock(dir, native string) (func(), error) {
 	return func() { windows.CloseHandle(h) }, nil
 }
 
-func registerURI() error {
-	exe, err := os.Executable()
-	if err != nil {
-		return err
+func uriCommand(exe string) string {
+	return `"` + exe + `" open-uri "%1"`
+}
+
+func registeredURIExecutable(value string) string {
+	value = strings.TrimSpace(value)
+	if strings.HasPrefix(value, `"`) {
+		rest := value[1:]
+		if end := strings.IndexByte(rest, '"'); end >= 0 {
+			return rest[:end]
+		}
+		return ""
 	}
-	k, existing, err := registry.CreateKey(registry.CURRENT_USER, `Software\Classes\wumode-core`, registry.WRITE)
+	fields := strings.Fields(value)
+	if len(fields) == 0 {
+		return ""
+	}
+	return fields[0]
+}
+
+func replaceableLegacyURI(value, exe string) bool {
+	if value == uriCommand(exe) {
+		return true
+	}
+	name := strings.ToLower(filepath.Base(registeredURIExecutable(value)))
+	return name == "witchup.exe" || name == "wumode.exe"
+}
+
+func registerURIScheme(scheme, exe string, legacy bool) error {
+	k, existing, err := registry.CreateKey(registry.CURRENT_USER, `Software\Classes\`+scheme, registry.WRITE)
 	if err != nil {
 		return err
 	}
 	defer k.Close()
 	if existing {
-		return errors.New("existing URI handler preserved")
+		command, err := registry.OpenKey(k, `shell\open\command`, registry.READ)
+		if err == nil {
+			current, _, readErr := command.GetStringValue("")
+			command.Close()
+			if readErr == nil && current == uriCommand(exe) {
+				return nil
+			}
+			if !legacy || readErr != nil || !replaceableLegacyURI(current, exe) {
+				return errors.New("existing URI handler preserved")
+			}
+		} else if !legacy {
+			return errors.New("existing URI handler preserved")
+		}
 	}
 	if err = k.SetStringValue("", "URL:WuMode Client"); err != nil {
 		return err
@@ -205,7 +241,20 @@ func registerURI() error {
 		return err
 	}
 	defer command.Close()
-	return command.SetStringValue("", `"`+exe+`" open-uri "%1"`)
+	return command.SetStringValue("", uriCommand(exe))
+}
+
+func registerURI() error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	if err = registerURIScheme("wumode-core", exe, false); err != nil {
+		return err
+	}
+	// Current clients understand both URI schemes. Register the legacy scheme
+	// too so links issued before the rename do not fall back to a missing CLI.
+	return registerURIScheme("witchup-core", exe, true)
 }
 
 func (a action) command() *exec.Cmd {

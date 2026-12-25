@@ -34,13 +34,18 @@ func TestURIRegistrationIsolated(t *testing.T) {
 		return
 	}
 	const handler = "Software\\Classes\\wumode-core"
+	const legacyHandler = "Software\\Classes\\witchup-core"
 	base := "Software\\WuMode-URITest-" + uuid.NewString()
 	key, exists, err := registry.CreateKey(registry.CURRENT_USER, base, registry.ALL_ACCESS)
 	if err != nil || exists {
 		t.Fatal("temporary registry key unavailable")
 	}
 	defer func() {
-		for _, path := range []string{handler + "\\shell\\open\\command", handler + "\\shell\\open", handler + "\\shell", handler, "Software\\Classes", "Software"} {
+		for _, path := range []string{
+			handler + "\\shell\\open\\command", handler + "\\shell\\open", handler + "\\shell", handler,
+			legacyHandler + "\\shell\\open\\command", legacyHandler + "\\shell\\open", legacyHandler + "\\shell", legacyHandler,
+			"Software\\Classes", "Software",
+		} {
 			if err := registry.DeleteKey(key, path); err != nil && !errors.Is(err, registry.ErrNotExist) {
 				t.Error(err)
 			}
@@ -105,6 +110,23 @@ func TestURIRegistrationIsolated(t *testing.T) {
 	want := "\"" + exe + "\" open-uri \"%1\""
 	if value, _, err := command.GetStringValue(""); err != nil || value != want {
 		t.Fatal("wrong launch target")
+	}
+	legacy, err := registry.OpenKey(key, legacyHandler+"\\shell\\open\\command", registry.READ|registry.WRITE)
+	if err != nil {
+		t.Fatal("legacy URI scheme not registered")
+	}
+	defer legacy.Close()
+	if value, _, err := legacy.GetStringValue(""); err != nil || value != want {
+		t.Fatal("legacy launch target was not registered")
+	}
+	if err = legacy.SetStringValue("", `"C:\old\witchup.exe" open-uri "%1"`); err != nil {
+		t.Fatal(err)
+	}
+	if err = run(); err != nil {
+		t.Fatalf("legacy CLI handler was not upgraded: %v", err)
+	}
+	if value, _, err := legacy.GetStringValue(""); err != nil || value != want {
+		t.Fatal("legacy launch target was not upgraded")
 	}
 	if err = command.SetStringValue("", "stale fixture"); err != nil {
 		t.Fatal(err)
