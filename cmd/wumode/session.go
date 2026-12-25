@@ -190,6 +190,10 @@ func sessionlessCommand(args []string) bool {
 		return true
 	case "idea-draft", "doctor":
 		return len(args) == 1
+	case "open-uri", "resume-ticket", "resume-link":
+		// Browser launches have no Agent environment. Explicit resume targets
+		// are resolved and checked by resumeCommand, never by the caller's ID.
+		return len(args) == 2
 	case "init":
 		return true
 	case "execution":
