@@ -1,0 +1,4 @@
+- insert:
+    - id: wumode-session-hook
+      name: '@wumode/dsh-session-hook'
+      config: {}

@@ -1,0 +1,148 @@
+{
+  "schema_version": 1,
+  "updated_at": "2026-12-25",
+  "purpose": "Single source for WuMode session-start hook facts and adapter status. Telemetry, ticket lifecycle and credentials are out of scope.",
+  "upstream": {
+    "name": "opentelemetry-hooks",
+    "repository": "https://github.com/o11y-dev/opentelemetry-hooks",
+    "version": "0.16.0",
+    "commit": "946a9c403e948f9d2ba7ad0d61bcc166ad6c22e2",
+    "license": "MIT",
+    "usage": "Reference for harness registration facts only; WuMode does not import its Python or OpenTelemetry runtime."
+  },
+  "contract": {
+    "event": "session-start",
+    "max_additional_context_characters": 800,
+    "only_actions": ["bind project with wumode init", "return one short identity pointer"],
+    "forbidden_actions": ["wumode next", "create or prepare a ticket", "load ticket-rubric", "start or claim a ticket", "wumode connect", "request or persist credentials"],
+    "session_transport": "Harnesses with a shell environment id keep using it. Harnesses whose hook id only exists in stdin receive an explicit --session prefix in the returned pointer; do not write a global current session."
+  },
+  "harnesses": [
+    {
+      "id": "cursor",
+      "label": "Cursor",
+      "kind": "command-hook",
+      "adapter_status": "implemented",
+      "session_start_event": "sessionStart",
+      "config_format": "flat",
+      "config_paths": {
+        "user": [".cursor", "hooks.json"],
+        "project": [".cursor", "hooks.json"]
+      },
+      "session_prefix": "cursor:",
+      "source": "https://github.com/o11y-dev/opentelemetry-hooks/blob/946a9c403e948f9d2ba7ad0d61bcc166ad6c22e2/otel_hooks/registration/catalog.py",
+      "notes": "stdin session ids: conversation_id, then session_id. cwd: cwd, then workspace_roots[0], then the hook process cwd. Output is a single additional_context field."
+    },
+    {
+      "id": "claude",
+      "label": "Claude Code",
+      "kind": "command-hook",
+      "adapter_status": "catalogued",
+      "session_start_event": "SessionStart",
+      "config_format": "nested",
+      "config_paths": {
+        "user": [".claude", "settings.json"],
+        "project": [".claude", "settings.json"]
+      },
+      "source": "https://github.com/o11y-dev/opentelemetry-hooks/blob/946a9c403e948f9d2ba7ad0d61bcc166ad6c22e2/otel_hooks/registration/catalog.py",
+      "notes": "Upstream entry uses a nested hooks array. WuMode has not yet verified or implemented this response envelope."
+    },
+    {
+      "id": "copilot",
+      "label": "GitHub Copilot",
+      "kind": "command-hook",
+      "adapter_status": "catalogued",
+      "session_start_event": "sessionStart",
+      "config_format": "flat",
+      "config_paths": {
+        "user": [".copilot", "hooks", "otel-hooks.json"],
+        "project": [".github", "hooks", "otel-hooks.json"]
+      },
+      "source": "https://github.com/o11y-dev/opentelemetry-hooks/blob/946a9c403e948f9d2ba7ad0d61bcc166ad6c22e2/otel_hooks/registration/catalog.py",
+      "notes": "Upstream filename is its own managed bundle name; WuMode must use its own file or merged named entry and preserve existing hooks."
+    },
+    {
+      "id": "gemini",
+      "label": "Gemini CLI",
+      "kind": "command-hook",
+      "adapter_status": "catalogued",
+      "session_start_event": "SessionStart",
+      "config_format": "nested",
+      "config_paths": {
+        "user": [".gemini", "settings.json"],
+        "project": [".gemini", "settings.json"]
+      },
+      "source": "https://github.com/o11y-dev/opentelemetry-hooks/blob/946a9c403e948f9d2ba7ad0d61bcc166ad6c22e2/otel_hooks/registration/catalog.py",
+      "notes": "Upstream entry uses a nested hooks array. WuMode has not yet verified or implemented this response envelope."
+    },
+    {
+      "id": "codex",
+      "label": "Codex",
+      "kind": "command-hook",
+      "adapter_status": "catalogued",
+      "session_start_event": "SessionStart",
+      "config_format": "nested",
+      "config_paths": {
+        "user": [".codex", "hooks.json"],
+        "project": [".codex", "hooks.json"]
+      },
+      "matcher": "startup|resume|clear|compact",
+      "source": "https://github.com/o11y-dev/opentelemetry-hooks/blob/946a9c403e948f9d2ba7ad0d61bcc166ad6c22e2/otel_hooks/registration/catalog.py",
+      "notes": "Codex exposes CODEX_THREAD_ID to commands; preserve it for the existing UUID session identity. Adapter envelope is not implemented yet."
+    },
+    {
+      "id": "antigravity",
+      "label": "Antigravity CLI",
+      "kind": "command-hook",
+      "adapter_status": "catalogued",
+      "session_start_event": "SessionStart",
+      "config_format": "groups",
+      "config_paths": {
+        "user": [".gemini", "config", "hooks.json"],
+        "project": [".agents", "hooks.json"]
+      },
+      "source": "https://github.com/o11y-dev/opentelemetry-hooks/blob/946a9c403e948f9d2ba7ad0d61bcc166ad6c22e2/otel_hooks/registration/catalog.py",
+      "notes": "Upstream preserves other named hook groups. ANTIGRAVITY_CONVERSATION_ID is already used by WuMode's session resolver."
+    },
+    {
+      "id": "windsurf",
+      "label": "Windsurf",
+      "kind": "command-hook",
+      "adapter_status": "catalogued_no_session_start",
+      "session_start_event": null,
+      "config_format": "flat",
+      "config_paths": {
+        "user": [".codeium", "windsurf", "hooks.json"],
+        "project": [".windsurf", "hooks.json"]
+      },
+      "source": "https://github.com/o11y-dev/opentelemetry-hooks/blob/946a9c403e948f9d2ba7ad0d61bcc166ad6c22e2/otel_hooks/registration/catalog.py",
+      "notes": "The upstream registered native event set does not include SessionStart. It also notes an active .devin/hooks.json takes precedence; legacy .windsurf and Cursor-style settings exist. WuMode does not register or claim support until a session-start contract is verified."
+    },
+    {
+      "id": "opencode",
+      "label": "OpenCode",
+      "kind": "plugin-bridge",
+      "adapter_status": "catalogued_no_session_start",
+      "session_start_event": null,
+      "config_format": "plugin",
+      "config_paths": {
+        "user": [".config", "opencode", "plugins", "otel-hook.ts"],
+        "project": [".opencode", "plugins", "otel-hook.ts"]
+      },
+      "source": "https://github.com/o11y-dev/opentelemetry-hooks/blob/946a9c403e948f9d2ba7ad0d61bcc166ad6c22e2/otel_hooks/registration/catalog.py",
+      "notes": "Upstream uses a TypeScript plugin bridge, not a command hook; its selected event bridge has no SessionStart in the registration facts. Do not copy its telemetry plugin filename into WuMode."
+    },
+    {
+      "id": "dsh",
+      "label": "DeepSeek Harness",
+      "kind": "native-plugin",
+      "adapter_status": "implemented",
+      "session_start_event": "agent/created",
+      "session_prefix": "dsh:",
+      "plugin_bundle": "integrations/dsh/wumode-session",
+      "verified_runtime": "0.3.0-rc.5",
+      "source": "cordis_inspect host Event agent/created on 2026-12-25; DSH docs/subsystems/core.md Agent.inject; docs/subsystems/persistence.md SessionHeader.cwd",
+      "notes": "DSH has native host plugin events, not an external SessionStart command hook. The adapter runs after agent creation, injects one short durable context via agent.inject for that agent only, and must contain its own failures. Agent/session ids that already work through DSH_SESSION_ID remain compatible."
+    }
+  ]
+}

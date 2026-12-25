@@ -70,9 +70,14 @@ func identityFrom(agent, source, raw string) (sessionIdentity, error) {
 		id.Native = mappedNative("agy", raw)
 	case "codebuddy":
 		id.Native = mappedNative("codebuddy", raw)
+	case "cursor":
+		id.Native = mappedNative("cursor", raw)
 	default:
 		if strings.HasPrefix(raw, "dsh:") || strings.HasPrefix(raw, "session-") {
 			return identityFrom("dsh", source, raw)
+		}
+		if strings.HasPrefix(raw, "cursor:") {
+			return identityFrom("cursor", source, strings.TrimPrefix(raw, "cursor:"))
 		}
 		if native, ok := canonicalUUID(raw); ok {
 			// Keep existing Codex UUID sessions reachable through --session

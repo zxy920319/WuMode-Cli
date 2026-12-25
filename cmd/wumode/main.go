@@ -238,6 +238,9 @@ func run(args []string, dir, native string, stdin io.Reader, stdout io.Writer) e
 		return err
 	}
 	args = rest
+	if len(args) > 0 && args[0] == "hook" {
+		return hookCommand(args[1:], dir, stdin, stdout)
+	}
 	if len(args) > 0 && args[0] == "dsh" {
 		session, err := selectDSHSession(flag, os.Getenv)
 		if err != nil {
