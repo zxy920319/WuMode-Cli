@@ -7,6 +7,12 @@ description: Choose a WuMode project, check access, find the relevant skill or r
 Choose the project from the user's intended outcome and checkout. Keep credentials private.
 ## Device and project
 
+Run `wumode initiate` at session start to get a short read-only pointer for the
+current checkout (`ready`, `unbound`, `ambiguous`, `denied`, `offline`, or
+`no_session`). Follow the pointer to read `overview` and published instructions
+before project work; do not inject full instructions or the charter at session
+start.
+
 Run `wumode projects --access` first. Match origin and project_id.
 Prefer unified_device for new work within scope. When use_device_flag is
 true, keep `wumode --device <device_id> --project <project_id>` on every

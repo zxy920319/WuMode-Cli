@@ -52,7 +52,35 @@ func findCheckout(start string) (checkoutFile, error) {
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return checkoutFile{}, errNoCheckout
+			break
+		}
+		dir = parent
+	}
+	if gitRoot, ok := findGitRoot(start); ok {
+		remote := checkoutRemote(gitRoot)
+		if remote != "" {
+			return checkoutFile{
+				Root:    gitRoot,
+				WorkDir: start,
+				Remote:  remote,
+			}, nil
+		}
+	}
+	return checkoutFile{}, errNoCheckout
+}
+
+func findGitRoot(start string) (string, bool) {
+	dir, err := filepath.Abs(start)
+	if err != nil {
+		return "", false
+	}
+	for {
+		if _, err := os.Lstat(filepath.Join(dir, ".git")); err == nil {
+			return dir, true
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return "", false
 		}
 		dir = parent
 	}
@@ -125,7 +153,9 @@ func checkoutRemote(root string) string {
 
 func githubFullName(raw string) string {
 	raw = strings.TrimSpace(raw)
+	raw = strings.TrimRight(raw, "/")
 	raw = strings.TrimSuffix(raw, ".git")
+	raw = strings.TrimRight(raw, "/")
 	lower := strings.ToLower(raw)
 	switch {
 	case strings.HasPrefix(lower, "https://github.com/"):
