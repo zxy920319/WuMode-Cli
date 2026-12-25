@@ -12,7 +12,7 @@ import (
 )
 
 const initiatePointerLimit = 800
-const initiateCharterRef = "reference:witchup-collaboration"
+const initiateCharterRef = charterID
 
 type initiateCandidate struct {
 	ProjectID  string `json:"project_id"`
