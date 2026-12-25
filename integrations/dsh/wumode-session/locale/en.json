@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "WuMode session hook",
+    "description": "Binds each newly created DSH agent session to WuMode and adds one short ready pointer. It never creates or starts tickets.",
+    "detail": "docs/DETAIL.md"
+  }
+}

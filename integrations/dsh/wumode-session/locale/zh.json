@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "WuMode 会话入口",
+    "description": "创建新的 DSH Agent 会话时绑定 WuMode，并附加一条简短的入口提示；不会创建或启动工单。",
+    "detail": "docs/DETAIL.md"
+  }
+}
