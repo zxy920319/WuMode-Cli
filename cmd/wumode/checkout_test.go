@@ -54,6 +54,21 @@ func TestRemoteMatchesGitHubForms(t *testing.T) {
 	if remoteMatches("https://example.com/zxy920319/WuMode-Deck.git", name) || remoteMatches("https://github.com/other/WuMode-Deck.git", name) {
 		t.Fatal("accepted unbound remote")
 	}
+	for old, current := range map[string]string{
+		"zxy920319/Witchup":        "zxy920319/WuMode-Deck",
+		"zxy920319/Witchup-Hub":    "zxy920319/WuMode-Hub",
+		"zxy920319/Witchup-Memory": "zxy920319/WuMode-Memory",
+		"zxy920319/Witchup-Client": "zxy920319/WuMode-Cli",
+	} {
+		for _, remote := range []string{
+			"https://github.com/" + old + ".git",
+			"https://github.com/" + current + ".git",
+		} {
+			if !remoteMatches(remote, current) || !remoteMatches(remote, old) {
+				t.Fatalf("renamed remote %s did not match %s", remote, current)
+			}
+		}
+	}
 }
 
 func TestFindCheckoutFallsBackToGitRemoteWithoutYAML(t *testing.T) {

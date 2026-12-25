@@ -169,6 +169,22 @@ func githubFullName(raw string) string {
 	}
 }
 
+var renamedRemotes = map[string]string{
+	"zxy920319/witchup":        "zxy920319/wumode-deck",
+	"zxy920319/witchup-hub":    "zxy920319/wumode-hub",
+	"zxy920319/witchup-memory": "zxy920319/wumode-memory",
+	"zxy920319/witchup-client": "zxy920319/wumode-cli",
+	"zxy920319/witchup-cli":    "zxy920319/wumode-cli",
+}
+
+func canonicalRemoteName(fullName string) string {
+	lower := strings.ToLower(fullName)
+	if next, ok := renamedRemotes[lower]; ok {
+		return next
+	}
+	return lower
+}
+
 func remoteMatches(raw, fullName string) bool {
 	if raw == "" || fullName == "" {
 		return false
@@ -177,5 +193,6 @@ func remoteMatches(raw, fullName string) bool {
 		return true
 	}
 	got := githubFullName(raw)
-	return got != "" && strings.EqualFold(got, fullName) && repository.ValidFullName(fullName)
+	return got != "" && repository.ValidFullName(fullName) &&
+		canonicalRemoteName(got) == canonicalRemoteName(fullName)
 }

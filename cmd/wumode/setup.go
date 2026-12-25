@@ -166,7 +166,7 @@ func initialize(dir, root, target string, apply bool, p projectSetup) (setupResu
 		result.Target = p.Repository.Name
 	}
 	if remote, err := git("remote", "get-url", "origin"); err == nil {
-		if p.Repository.ID != 0 && (repository.Remote{ID: p.Repository.ID, FullName: p.Repository.Name}).CheckURL(remote) != nil {
+		if p.Repository.ID != 0 && !remoteMatches(remote, p.Repository.Name) {
 			return result, errors.New("origin mismatch")
 		}
 		if p.Repository.ID == 0 {
