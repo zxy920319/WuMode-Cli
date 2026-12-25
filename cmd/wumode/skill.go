@@ -142,6 +142,17 @@ func previousSkill(data []byte) bool {
 	return false
 }
 
+func previousSkillFile(name, file string, data []byte) bool {
+	if name == "wumode" && file == skillFile {
+		return previousSkill(data)
+	}
+	if name == "wumode-tasks" && file == "guide.md" {
+		return fmt.Sprintf("%x", sha256.Sum256(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n")))) ==
+			"820ace4aab60510cf379f366b9a188b4508d073a93bdb1dcd3d6b4177c59a799"
+	}
+	return false
+}
+
 //go:embed skills
 var modules embed.FS
 
@@ -356,7 +367,7 @@ func writeSkillFile(home, action, name, file, content string, w io.Writer) error
 			_, err = fmt.Fprintln(w, "already current")
 			return err
 		}
-		if action == "install" || name != "wumode" || !previousSkill(data) {
+		if action == "install" || !previousSkillFile(name, file, data) {
 			return modified
 		}
 		// Move aside before exclusive creation. A concurrent editor's changes
@@ -427,7 +438,7 @@ func skillStatus(home, name, file, content string) (string, error) {
 			if string(data) == content {
 				return "current", nil
 			}
-			if name == "wumode" && previousSkill(data) {
+			if previousSkillFile(name, file, data) {
 				return "updatable", nil
 			}
 			return "protected", nil
