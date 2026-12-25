@@ -31,8 +31,9 @@ charter, verify the current Memory main HEAD through the authorized
 Git source. Do not copy the SHA from the search result or pin it in
 a project. After memory status, pipe {"commit":"<40 hex digits>"}
 to memory charter on the same prefix. This composes search and document
-under project authorization and returns reference:witchup-collaboration
-in Space wumode at that commit. Recheck HEAD if it moved during the read.
+under project authorization and returns reference:wumode-collaboration
+in Space wumode at that commit. The previous charter id and Space id
+remain readable. Recheck HEAD if it moved during the read.
 On denial, offline access, stale index, or conflicts, report the gap and
 pause affected decisions. Never substitute a cached copy. Retain local rules.
 

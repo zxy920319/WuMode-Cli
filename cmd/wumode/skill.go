@@ -20,9 +20,10 @@ import (
 )
 
 type diagnostics struct {
-	Version string `json:"codex_version"`
-	Login   string `json:"codex_login"`
-	Grant   string `json:"grant"`
+	Version     string `json:"codex_version"`
+	Login       string `json:"codex_login"`
+	Grant       string `json:"grant"`
+	WuModeGrant string `json:"wumode_grant"`
 }
 
 func codexBinary() (string, error) {
@@ -57,6 +58,7 @@ func doctor(dir, native string, w io.Writer) error {
 			}
 		}
 	}
+	info.WuModeGrant = info.Grant
 	return json.NewEncoder(w).Encode(info)
 }
 

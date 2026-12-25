@@ -27,8 +27,8 @@ func TestCharterRead(t *testing.T) {
 				calls := 0
 				err := p.readCharter(strings.NewReader(input), &out, func(path string, body []byte) ([]byte, error) {
 					calls++
-					if calls == 1 {
-						if path != "search" || !bytes.Contains(body, []byte(p.Project.String())) {
+					if path == "search" {
+						if !bytes.Contains(body, []byte(p.Project.String())) {
 							t.Fatal(path)
 						}
 						if tc == "offline" {
@@ -41,7 +41,8 @@ func TestCharterRead(t *testing.T) {
 						return json.Marshal(map[string]string{"snapshot": "s", "commit": index})
 					}
 					u, e := url.Parse(path)
-					if e != nil || u.Path != "documents/"+charterID || u.Query().Get("project_id") != p.Project.String() || u.Query().Get("snapshot") != "s" || body != nil {
+					id := strings.TrimPrefix(u.Path, "documents/")
+					if e != nil || (id != charterID && id != legacyCharterID) || u.Query().Get("project_id") != p.Project.String() || u.Query().Get("snapshot") != "s" || body != nil {
 						t.Fatal(path)
 					}
 					if tc == "denied" {
@@ -50,8 +51,8 @@ func TestCharterRead(t *testing.T) {
 					if tc == "conflict" {
 						return nil, invalid
 					}
-					origin := map[string]string{"scope": "space", "space_id": "witchup"}
-					doc := map[string]any{"origin": origin, "document_id": charterID, "snapshot": "s", "commit": sha, "markdown": "text " + sha}
+					origin := map[string]string{"scope": "space", "space_id": charterSpace}
+					doc := map[string]any{"origin": origin, "document_id": id, "snapshot": "s", "commit": sha, "markdown": "text " + sha}
 					switch tc {
 					case "scope":
 						origin["scope"] = "project"
@@ -78,5 +79,32 @@ func TestCharterRead(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestCharterLegacyFallback(t *testing.T) {
+	sha := strings.Repeat("a", 40)
+	p := profile{Project: uuid.New()}
+	var out bytes.Buffer
+	err := p.readCharter(strings.NewReader(`{"commit":"`+sha+`"}`), &out, func(path string, body []byte) ([]byte, error) {
+		if path == "search" {
+			return json.Marshal(map[string]string{"snapshot": "s", "commit": sha})
+		}
+		u, e := url.Parse(path)
+		if e != nil {
+			t.Fatal(path)
+		}
+		id := strings.TrimPrefix(u.Path, "documents/")
+		if id == charterID {
+			return nil, memoryDenied
+		}
+		if id != legacyCharterID {
+			t.Fatal(path)
+		}
+		origin := map[string]string{"scope": "space", "space_id": legacyCharterSpace}
+		return json.Marshal(map[string]any{"origin": origin, "document_id": legacyCharterID, "snapshot": "s", "commit": sha, "markdown": "legacy " + sha})
+	})
+	if err != nil || !strings.Contains(out.String(), "legacy "+sha) {
+		t.Fatal(err)
 	}
 }

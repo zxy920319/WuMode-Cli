@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"io"
 	"os"
@@ -179,5 +181,22 @@ func TestSkillInventory(t *testing.T) {
 		if !strings.Contains(out.String(), "wumode-"+name+"/guide.md ") {
 			t.Fatal(name)
 		}
+	}
+}
+
+func TestDoctorWritesWuModeGrant(t *testing.T) {
+	var out bytes.Buffer
+	if err := doctor("", "", &out); err != nil {
+		t.Fatal(err)
+	}
+	var raw map[string]any
+	if err := json.Unmarshal(out.Bytes(), &raw); err != nil {
+		t.Fatal(err)
+	}
+	if raw["wumode_grant"] != "unconfigured" || raw["grant"] != "unconfigured" {
+		t.Fatal(raw)
+	}
+	if _, ok := raw["witchup_grant"]; ok {
+		t.Fatal("doctor still writes witchup_grant")
 	}
 }

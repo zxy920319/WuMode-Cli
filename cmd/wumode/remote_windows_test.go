@@ -164,7 +164,10 @@ func TestRemoteWindows(t *testing.T) {
 		if args[0] == "doctor" {
 			var raw map[string]any
 			must(json.Unmarshal(b, &raw))
-			grant, _ := raw["grant"].(string)
+			grant, _ := raw["wumode_grant"].(string)
+			if grant == "" {
+				grant, _ = raw["grant"].(string)
+			}
 			if grant == "" {
 				grant, _ = raw["witchup_grant"].(string)
 			}

@@ -4,7 +4,7 @@ WuMode client is a client. Hub owns request validation, authorization, and store
 
 The CLI sends the same `/remote/v1/` HTTPS contract Hub already accepts:
 
-- `WuMode-Version: 1`, with `Witchup-Version: 1` still sent and accepted
+- `WuMode-Version: 1` and `WuMode-Native`, with `Witchup-Version: 1` and `Witchup-Native` still sent only as compatibility and still accepted on read
 - project and native session fields added by the CLI
 - existing device grants and DPAPI profiles
 - Desktop `/remote/v1/desktop/` operations from `internal/desktop`
