@@ -90,7 +90,8 @@ func pickRoute(rows []projectAccess, project, pinned uuid.UUID) (projectAccess, 
 		if pinned != uuid.Nil && row.Device != pinned {
 			continue
 		}
-		if len(matched) > 0 && (matched[0].Origin != row.Origin || matched[0].Workspace != row.Workspace) {
+		// Do not choose between registrations by directory iteration order.
+		if len(matched) > 0 && (matched[0].Origin != row.Origin || matched[0].Workspace != row.Workspace || matched[0].Device != row.Device) {
 			return projectAccess{}, errAmbiguous
 		}
 		matched = append(matched, row)
@@ -98,30 +99,15 @@ func pickRoute(rows []projectAccess, project, pinned uuid.UUID) (projectAccess, 
 	if len(matched) == 0 {
 		return projectAccess{}, errDenied
 	}
-	for _, row := range matched {
-		if row.Unified && (row.Manager == uuid.Nil || row.Manager == row.Device) {
-			return row, nil
-		}
-	}
 	return matched[0], nil
 }
 
-func profileFor(dir, native string, route projectAccess) (profile, string, error) {
-	roots := []string{dir}
-	if route.Device != uuid.Nil {
-		roots = append([]string{deviceDir(dir, route.Device)}, roots...)
+func profileFor(native string, route projectAccess) (profile, error) {
+	p, err := threadProfile(route.slot, native)
+	if err != nil || p.Project != route.Project || p.Origin != route.Origin {
+		return profile{}, invalid
 	}
-	for _, root := range roots {
-		slot := existingJoin(root, "projects", route.Project.String())
-		if _, err := os.Stat(slot); os.IsNotExist(err) {
-			slot = root
-		}
-		p, err := threadProfile(slot, native)
-		if err == nil && p.Project == route.Project {
-			return p, root, nil
-		}
-	}
-	return profile{}, "", invalid
+	return p, nil
 }
 
 type resolveOptions struct {
@@ -183,6 +169,9 @@ func resolveCheckoutWithOptions(dir, native, cwd string, opts resolveOptions) (r
 		return resolvedProject{}, err
 	}
 	if len(rows) == 0 {
+		if len(failures) == 1 && failures["credential_inactive"] > 0 {
+			return resolvedProject{}, errCredentialInactive
+		}
 		if len(failures) > 0 {
 			for reason := range failures {
 				if reason != "offline" && reason != "timeout" {
@@ -230,7 +219,7 @@ func resolveCheckoutFromRows(dir, native string, checkout checkoutFile, rows []p
 				continue
 			}
 			seen[row.Project] = true
-			p, _, err := profileFor(dir, native, row)
+			p, err := profileFor(native, row)
 			if err != nil {
 				continue
 			}
@@ -270,7 +259,7 @@ func resolveCheckoutFromRows(dir, native string, checkout checkoutFile, rows []p
 		return resolvedProject{}, err
 	}
 	if checkout.Slug != "" {
-		p, _, err := profileFor(dir, native, route)
+		p, err := profileFor(native, route)
 		if err != nil {
 			return resolvedProject{}, err
 		}

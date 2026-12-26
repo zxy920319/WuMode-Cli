@@ -14,6 +14,9 @@ import (
 
 // projectAccess exposes only routing information verified by live status.
 type projectAccess struct {
+	// Keep the verified local slot private. A missing slot must not select
+	// another registration for the same project.
+	slot      string
 	Manager   uuid.UUID `json:"managed_by,omitzero"`
 	Project   uuid.UUID `json:"project_id"`
 	Device    uuid.UUID `json:"device_id"`
@@ -322,7 +325,7 @@ func (probe *projectProbe) check(native string, deadline time.Time, limit time.D
 		return "device_mismatch"
 	}
 	probe.pending = c.Pending && c.Unified && r.CodexDevice
-	probe.access = projectAccess{Manager: c.Manager, Project: p.Project, Device: r.Device, Origin: p.Origin, Explicit: probe.device != uuid.Nil, Unified: c.Unified, Create: c.Workspace["project:create"], Business: c.Business, Workspace: c.WorkspaceID}
+	probe.access = projectAccess{slot: probe.path, Manager: c.Manager, Project: p.Project, Device: r.Device, Origin: p.Origin, Explicit: probe.device != uuid.Nil, Unified: c.Unified, Create: c.Workspace["project:create"], Business: c.Business, Workspace: c.WorkspaceID}
 	return ""
 }
 

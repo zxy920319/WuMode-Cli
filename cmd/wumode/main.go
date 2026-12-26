@@ -37,7 +37,7 @@ func validOrigin(raw string) bool {
 
 var errCoreConnection = errors.New("HTTPS connection failed; retry writes with the original request_id")
 var errCoreVersion = errors.New("incompatible Core version")
-var errCredentialInactive = fmt.Errorf("%w: credential inactive", coreHTTPError(401))
+var errCredentialInactive = fmt.Errorf("%w: credential inactive; check expiry or revocation in Hub Access management", coreHTTPError(401))
 
 type coreHTTPError int
 
@@ -733,6 +733,9 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 		} else if err = save(path, p); err != nil {
 			return err
 		}
+	}
+	if args[0] == "status" && device != uuid.Nil && out.Device != device {
+		return errors.New("status: target_mismatch; verify the selected device in Hub")
 	}
 	if args[0] == "status" || args[0] == "login" {
 		rememberExecution(dir, native, p, out)

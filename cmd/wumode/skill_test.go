@@ -205,3 +205,25 @@ func TestDoctorWritesWuModeGrant(t *testing.T) {
 		t.Fatal("doctor still writes witchup_grant")
 	}
 }
+
+func TestAccessFeedbackInAllManagedSkills(t *testing.T) {
+	home := t.TempDir()
+	if err := manageSkill(home, "sync", io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"wumode", "wumode-desktop", "wumode-ideas", "wumode-memory", "wumode-review", "wumode-tasks"} {
+		file := "guide.md"
+		if name == "wumode" {
+			file = skillFile
+		}
+		body, err := os.ReadFile(filepath.Join(home, ".agents", "skills", name, file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, rule := range []string{"context.actor_id", "top-level device_id", "context.business_access", "当前项目「春季计划」可用", "请到 Hub 核对是否到期或已撤销", "continuable_execution_id", "unsupported", "owner_required"} {
+			if !strings.Contains(string(body), rule) {
+				t.Errorf("%s missing %s", name, rule)
+			}
+		}
+	}
+}

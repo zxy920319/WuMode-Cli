@@ -52,6 +52,7 @@ func TestCapabilitiesFailures(t *testing.T) {
 		{"changed_session", "manage", 200, "target_mismatch"},
 		{"new_protocol", "manage", 200, "unsupported"},
 		{"invalid_entry", "manage", 200, "invalid_response"},
+		{"missing_actor", "manage", 200, "invalid_response"},
 		{"unknown_status", "manage", 200, "invalid_response"},
 		{"missing_reason", "manage", 200, "invalid_response"},
 	} {
@@ -91,6 +92,8 @@ func TestCapabilitiesFailures(t *testing.T) {
 						c["protocol_version"] = 2
 					case "invalid_entry":
 						delete(op, "entry")
+					case "missing_actor":
+						delete(c, "actor_id")
 					case "unknown_status":
 						op["status"] = "all"
 					case "missing_reason":
@@ -115,5 +118,42 @@ func TestCapabilitiesFailures(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestAccessChecksDiscoveredWorkspace(t *testing.T) {
+	project, device := uuid.New(), uuid.New()
+	p := capabilitiesFixture(t, project, uuid.NewString(), func(w http.ResponseWriter, action string) {
+		if action != "status" {
+			t.Error("used the changed workspace")
+		}
+		raw, _ := json.Marshal(map[string]any{"capabilities_version": 1, "workspace_id": uuid.New(), "project_id": project})
+		json.NewEncoder(w).Encode(remote.Response{Session: uuid.New(), Device: device, Context: raw})
+	})
+	route := projectAccess{Device: device, Workspace: uuid.New(), Project: project}
+	var out bytes.Buffer
+	if err := routeCapabilities(p, route, &out); err == nil || !strings.Contains(out.String(), "target_mismatch") {
+		t.Fatal("workspace drift accepted")
+	}
+	if _, _, err := initProfileStatus(p, route); err == nil {
+		t.Fatal("bound a changed workspace")
+	}
+}
+
+func TestAccessNeverChoosesAnotherRegistration(t *testing.T) {
+	project, workspace := uuid.New(), uuid.New()
+	a := projectAccess{Project: project, Workspace: workspace, Device: uuid.New(), Unified: true, Business: true}
+	b := a
+	b.Device = uuid.New()
+	if _, err := pickRoute([]projectAccess{a, b}, project, uuid.Nil); err != errAmbiguous {
+		t.Fatal("silently selected an Agent")
+	}
+	if _, err := pickRoute([]projectAccess{b}, project, a.Device); err != errDenied {
+		t.Fatal("changed the assigned device")
+	}
+	b.Device = a.Device
+	b.Workspace = uuid.New()
+	if _, err := pickRoute([]projectAccess{a, b}, project, a.Device); err != errAmbiguous {
+		t.Fatal("silently selected a workspace")
 	}
 }
