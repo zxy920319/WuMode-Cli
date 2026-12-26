@@ -217,7 +217,13 @@ func sameCheckout(a, b string) bool {
 	if aErr != nil || bErr != nil {
 		return false
 	}
-	return strings.EqualFold(filepath.Clean(a), filepath.Clean(b))
+	if strings.EqualFold(filepath.Clean(a), filepath.Clean(b)) {
+		return true
+	}
+	// Windows may report the same checkout using a short or long path.
+	left, lerr := os.Stat(a)
+	right, rerr := os.Stat(b)
+	return lerr == nil && rerr == nil && os.SameFile(left, right)
 }
 
 // activeCheckoutTicket fails closed when old work cannot be reconciled from
@@ -564,11 +570,21 @@ func bindingChanged(out io.Writer) error {
 }
 
 func safeBindingRoot(root string) bool {
-	real, err := filepath.EvalSymlinks(root)
-	if err != nil || !sameCheckout(real, root) {
+	// Inspect each component. EvalSymlinks can expand a Windows 8.3 name
+	// even on a path with no reparse points.
+	abs, err := filepath.Abs(root)
+	if err != nil {
 		return false
 	}
-	for _, path := range []string{root, filepath.Join(root, ".wumode"), projectConfigPath(root)} {
+	for path := abs; ; path = filepath.Dir(path) {
+		if unsafeBindingPath(path) {
+			return false
+		}
+		if filepath.Dir(path) == path {
+			break
+		}
+	}
+	for _, path := range []string{filepath.Join(root, ".wumode"), projectConfigPath(root)} {
 		if unsafeBindingPath(path) {
 			return false
 		}
