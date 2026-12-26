@@ -121,6 +121,11 @@ func (p profile) callWithClient(client *http.Client, action string, in remote.Re
 		}
 		return out, errors.New("FileStore unavailable, reconcile before retrying")
 	}
+	if action == "manage" && (in.Kind == "waza" || in.Kind == "combo") {
+		if problem := promptProblem(res.StatusCode); problem != nil {
+			return out, problem
+		}
+	}
 	if res.StatusCode == 422 {
 		var gap struct{ Delivery string }
 		if json.NewDecoder(io.LimitReader(res.Body, 4096)).Decode(&gap) == nil && gap.Delivery != "" {
@@ -488,6 +493,13 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 			return invalid
 		}
 		return nextCommand(p, stdout)
+	}
+	if len(args) > 0 && args[0] == "automation" {
+		p, err := threadProfile(dir, native)
+		if err != nil || dir == "" || native == "" || p.Token == "" || p.Native != native || !validOrigin(p.Origin) {
+			return invalid
+		}
+		return automationCommand(p, args[1:], stdin, stdout)
 	}
 	if len(args) > 0 && args[0] == "activity" {
 		p, err := threadProfile(dir, native)
