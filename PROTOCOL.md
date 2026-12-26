@@ -74,6 +74,35 @@ recover the outstanding delivery. On denial stop. Resuming a conversation
 does not transfer ticket ownership. Follow the continuation protocol for
 a specific eligible execution.
 
+A lost create reply gets one replay with the identical request key and
+object ID after verifying the original device, session and workspace.
+With no pending access, sync returns zero counts without exchanging secrets.
+For business receipts, the client validates the new profile against the
+workspace, device, actor, project UUID and live `board.overview` capability
+before publishing it. The saved route is verified before acknowledgment.
+A lost acknowledgment triggers a source status check. Target mismatch or
+inactive credentials stop pickup. Do not retry under a different identity.
+
+## Local checkout controls for Deck (WI-151)
+
+Use `projects --access-read-only` for refresh. The live route rows include
+`access_pending` and do not consume receipts. Check `projects --diagnostics`
+before interpreting an empty list. Use `init --show-binding` in the selected
+root to read its direct local binding (`bound` or `unbound`). Unsafe, invalid,
+legacy or inherited bindings fail with `invalid_config`.
+
+After user confirmation, prefix the following commands with the selected
+device (if required) and explicit project matching `--project-id`.
+
+- `init --non-interactive --project-id NEW` creates a new binding.
+- Add `--relink --expected-project-id OLD` to replace the reviewed binding.
+- `init --non-interactive --unlink --project-id OLD` removes only the
+  matching checkout config. It does not revoke access in Hub.
+
+Refresh on `binding_changed` or `binding_exists`. Relink and unlink stop if
+recorded work is active or cannot be verified. No binding command performs
+credential pickup.
+
 ## Business operations
 
 Choose an operation with a `manage business <operation>` entry in the live

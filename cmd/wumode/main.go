@@ -436,7 +436,7 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 	if len(args) == 3 && args[0] == "connect" {
 		return connect(dir, native, args[1], args[2], stdout)
 	}
-	if len(args) > 0 && args[0] == "projects" && (len(args) == 1 || len(args) == 2 && (args[1] == "--access" || args[1] == "--diagnostics")) {
+	if len(args) > 0 && args[0] == "projects" && (len(args) == 1 || len(args) == 2 && (args[1] == "--access" || args[1] == "--access-read-only" || args[1] == "--diagnostics")) {
 		return projects(dir, native, stdout, device, args[len(args)-1])
 	}
 	profileRoot := dir
@@ -447,7 +447,7 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 		}
 		args = args[2:]
 		if len(args) > 0 && args[0] == "init" {
-			return initCommand(dir, native, "", device, id, args[1:], stdout)
+			return initCommand(localBase, native, "", device, id, args[1:], stdout)
 		}
 		if args[0] == "config" && (len(args) < 3 || args[2] != id.String()) {
 			return invalid
@@ -659,7 +659,12 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 		}
 		return json.NewEncoder(stdout).Encode(result)
 	}
-	out, err := p.call(action, in)
+	var out remote.Response
+	if action == "manage" && in.Kind == "create_project" {
+		out, err = p.createWithRecovery(in, device)
+	} else {
+		out, err = p.call(action, in)
+	}
 	if err != nil {
 		if err.Error() == "Core returned HTTP 403" {
 			return fmt.Errorf("%w: access denied for %s; verify session and project grants", err, action)
@@ -745,7 +750,7 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 	if action == "manage" && in.Kind == "create_project" {
 		// Creation already committed. Never report a failed pickup as a
 		// failed creation, or switch the caller's checkout to the new target.
-		pickup := p.createdProject(profileRoot, device, in.Object)
+		pickup := p.createdProject(profileRoot, out, in.Object)
 		return json.NewEncoder(stdout).Encode(struct {
 			remote.Response
 			Access projectPickup `json:"project_access"`

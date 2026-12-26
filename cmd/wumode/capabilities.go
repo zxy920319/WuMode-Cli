@@ -55,6 +55,10 @@ func capabilityFailure(out io.Writer, status string) error {
 }
 
 func capabilityProblem(err error) string {
+	var problem capabilityError
+	if errors.As(err, &problem) {
+		return string(problem)
+	}
 	switch err {
 	case errCredentialInactive:
 		return "credential_inactive"
@@ -103,41 +107,54 @@ func routeCapabilities(p profile, route projectAccess, out io.Writer) error {
 	if status.Workspace == uuid.Nil {
 		return capabilityFailure(out, "invalid_response")
 	}
-	r, err := p.call("manage", remote.Request{Kind: "capabilities"})
+	c, err := p.readCatalog(s, status.Workspace)
 	if err != nil {
 		return capabilityFailure(out, capabilityProblem(err))
 	}
+	return json.NewEncoder(out).Encode(capabilityResult{Session: s.Session, Device: s.Device, Context: c})
+}
+
+type capabilityError string
+
+func (e capabilityError) Error() string { return "capabilities: " + string(e) }
+
+// Use the same identity and protocol validation for explicit reads and pickup.
+func (p profile) readCatalog(s remote.Response, workspace uuid.UUID) (capabilityCatalog, error) {
+	r, err := p.call("manage", remote.Request{Kind: "capabilities"})
+	if err != nil {
+		return capabilityCatalog{}, err
+	}
 	var c capabilityCatalog
 	if json.Unmarshal(r.Context, &c) != nil {
-		return capabilityFailure(out, "invalid_response")
+		return capabilityCatalog{}, capabilityError("invalid_response")
 	}
-	if r.Device != s.Device || r.Session != s.Session || c.Project != p.Project || c.Workspace != status.Workspace {
-		return capabilityFailure(out, "target_mismatch")
+	if r.Device != s.Device || r.Session != s.Session || c.Project != p.Project || c.Workspace != workspace {
+		return capabilityCatalog{}, capabilityError("target_mismatch")
 	}
 	if c.Protocol != 1 {
-		return capabilityFailure(out, "unsupported")
+		return capabilityCatalog{}, capabilityError("unsupported")
 	}
 	if c.Actor == uuid.Nil || len(c.Operations) == 0 {
-		return capabilityFailure(out, "invalid_response")
+		return capabilityCatalog{}, capabilityError("invalid_response")
 	}
 	for name, op := range c.Operations {
 		if name == "" || (op.Target != "project" && op.Target != "workspace") {
-			return capabilityFailure(out, "invalid_response")
+			return capabilityCatalog{}, capabilityError("invalid_response")
 		}
 		switch op.Status {
 		case "available":
 			if op.Entry == "" {
-				return capabilityFailure(out, "invalid_response")
+				return capabilityCatalog{}, capabilityError("invalid_response")
 			}
 		case "conditional", "denied", "owner_required", "unsupported":
 			if op.Reason == "" || op.Next == "" {
-				return capabilityFailure(out, "invalid_response")
+				return capabilityCatalog{}, capabilityError("invalid_response")
 			}
 		default:
-			return capabilityFailure(out, "invalid_response")
+			return capabilityCatalog{}, capabilityError("invalid_response")
 		}
 	}
-	return json.NewEncoder(out).Encode(capabilityResult{Session: r.Session, Device: r.Device, Context: c})
+	return c, nil
 }
 
 // Resolve without applyCheckout's slug cache writes or projects --access's

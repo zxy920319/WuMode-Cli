@@ -89,7 +89,13 @@ func sameProjectConfig(a, b projectConfig) bool {
 // It preserves an existing file unless replace is explicit and reports whether
 // the file changed.
 func writeProjectConfig(root string, config projectConfig, replace bool) (bool, error) {
-	if config.validate() != nil {
+	return mutateProjectConfig(root, config, replace, nil, false)
+}
+
+var errBindingChanged = errors.New("binding changed")
+
+func mutateProjectConfig(root string, config projectConfig, replace bool, expected *projectConfig, unlink bool) (bool, error) {
+	if config.validate() != nil || unlink && expected == nil {
 		return false, invalid
 	}
 	real, err := filepath.EvalSymlinks(root)
@@ -112,6 +118,9 @@ func writeProjectConfig(root string, config projectConfig, replace bool) (bool, 
 	defer rootFS.Close()
 	dot, err := rootFS.Lstat(".wumode")
 	if errors.Is(err, os.ErrNotExist) {
+		if expected != nil {
+			return false, errBindingChanged
+		}
 		if err = rootFS.Mkdir(".wumode", 0700); err != nil {
 			return false, err
 		}
@@ -124,12 +133,22 @@ func writeProjectConfig(root string, config projectConfig, replace bool) (bool, 
 	}
 	defer dirFS.Close()
 
+	// Serialize cooperating writers while comparing and publishing this binding.
+	lock, err := dirFS.OpenFile(".binding.lock", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return false, err
+	}
+	defer dirFS.Remove(".binding.lock")
+	defer lock.Close()
 	existingInfo, existingErr := dirFS.Lstat("config.json")
 	existed := existingErr == nil
 	if existingErr != nil && !errors.Is(existingErr, os.ErrNotExist) {
 		return false, existingErr
 	}
-	if existed && !existingInfo.Mode().IsRegular() {
+	if expected != nil && !existed {
+		return false, errBindingChanged
+	}
+	if existed && (!existingInfo.Mode().IsRegular() || existingInfo.Size() > projectConfigLimit) {
 		return false, invalid
 	}
 	if existed {
@@ -137,7 +156,17 @@ func writeProjectConfig(root string, config projectConfig, replace bool) (bool, 
 		if readErr != nil {
 			return false, readErr
 		}
-		if oldConfig, parseErr := parseProjectConfig(old); parseErr == nil && sameProjectConfig(oldConfig, config) {
+		oldConfig, parseErr := parseProjectConfig(old)
+		if expected != nil && (parseErr != nil || !sameProjectConfig(oldConfig, *expected)) {
+			return false, errBindingChanged
+		}
+		if unlink {
+			if err := dirFS.Remove("config.json"); err != nil {
+				return false, err
+			}
+			return true, nil
+		}
+		if parseErr == nil && sameProjectConfig(oldConfig, config) {
 			return false, nil
 		}
 		if !replace {
