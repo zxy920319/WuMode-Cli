@@ -49,7 +49,8 @@ func businessFields(raw []byte) (map[string]json.RawMessage, error) {
 // and which inputs require an owner decision. Never mint a key on a retry.
 func businessRequest(args []string, in io.Reader) (remote.Request, error) {
 	var req remote.Request
-	if len(args) != 1 || !businessName.MatchString(args[0]) {
+	check := len(args) == 2 && args[1] == "--check"
+	if (len(args) != 1 && !check) || !businessName.MatchString(args[0]) {
 		return req, fmt.Errorf("%w: use business <operation> from capabilities", invalid)
 	}
 	if f, ok := in.(*os.File); ok {
@@ -73,9 +74,10 @@ func businessRequest(args []string, in io.Reader) (remote.Request, error) {
 		return req, err
 	}
 	task := struct {
-		Operation string          `json:"operation"`
-		Input     json.RawMessage `json:"input"`
-		Decision  *uuid.UUID      `json:"decision,omitempty"`
+		Operation     string          `json:"operation"`
+		Input         json.RawMessage `json:"input"`
+		Decision      *uuid.UUID      `json:"decision,omitempty"`
+		CheckDecision *uuid.UUID      `json:"check_decision,omitempty"`
 	}{Operation: args[0], Input: json.RawMessage("{}")}
 	for k, v := range fields {
 		switch k {
@@ -97,6 +99,14 @@ func businessRequest(args []string, in io.Reader) (remote.Request, error) {
 	}
 	if task.Decision != nil && req.Key == uuid.Nil {
 		return req, fmt.Errorf("%w: use the original request_id with decision", invalid)
+	}
+	if check {
+		if task.Decision == nil {
+			return req, fmt.Errorf("%w: --check needs the original request_id, input and decision reference", invalid)
+		}
+		// Never send the execution field on a lookup. Older Hubs reject
+		// unknown task fields and must not be retried as a normal write.
+		task.CheckDecision, task.Decision = task.Decision, nil
 	}
 	input, err := businessFields(task.Input)
 	if err != nil {
@@ -135,17 +145,36 @@ func businessCommand(p profile, device uuid.UUID, args []string, in io.Reader, o
 	if err != nil {
 		return err
 	}
+	check := len(args) == 2
 	result, err := p.call("manage", req)
+	if check && err != nil {
+		switch err {
+		case coreHTTPError(400), coreHTTPError(404), coreHTTPError(426), errCoreVersion:
+			return fmt.Errorf("%w: check Hub support and input for --check. Never fall back to a write", err)
+		case coreHTTPError(401), errCredentialInactive:
+			return fmt.Errorf("%w: stop. Verify this registration in Hub. Do not retry under another identity", err)
+		case coreHTTPError(403):
+			return fmt.Errorf("%w: stop. Return to the original session, device and project to check the unchanged request. Do not switch identities", err)
+		default:
+			return fmt.Errorf("%w: decision unknown. Retry only --check in the original session", err)
+		}
+	}
 	switch err {
 	case nil:
 	case coreHTTPError(400):
 		return fmt.Errorf("%w: check capabilities and input. Only writes take a request_id. Use decision only after owner approval", err)
-	case coreHTTPError(401), coreHTTPError(403):
+	case coreHTTPError(401), coreHTTPError(403), errCredentialInactive:
+		if fields, _ := businessFields(req.Task); fields["decision"] != nil {
+			return fmt.Errorf("%w: stop. Check the original request with --check in its original session and project if still authorized. Do not switch identities", err)
+		}
 		return fmt.Errorf("%w: stop. Verify this device, project, business access and any required owner decision. Do not switch identities", err)
 	case coreHTTPError(404), coreHTTPError(409), coreHTTPError(422):
 		return fmt.Errorf("%w: reread the target and current version. Compare the original input, request_id and decision before retrying", err)
 	default:
 		if req.Key != uuid.Nil {
+			if fields, _ := businessFields(req.Task); fields["decision"] != nil {
+				return fmt.Errorf("%w: outcome unknown. Use --check first in the original session with request_id %s, input and decision. Do not create another request", err, req.Key)
+			}
 			return fmt.Errorf("%w: reconcile the write with the original session, input, request_id %s and decision if supplied", err, req.Key)
 		}
 		return err
@@ -165,6 +194,9 @@ func businessCommand(p profile, device uuid.UUID, args []string, in io.Reader, o
 		reply.Next, err = businessDecisionNext(result.Context, p.Project, req.Task)
 		if err != nil {
 			return err
+		}
+		if check && reply.Next == "" {
+			return errors.New("missing decision status. Do not submit a write")
 		}
 	}
 	return json.NewEncoder(out).Encode(reply)
@@ -195,19 +227,21 @@ func businessDecisionNext(raw json.RawMessage, project uuid.UUID, task json.RawM
 		return "", nil
 	}
 	var sent struct {
-		Operation string
-		Input     json.RawMessage
+		Operation     string
+		Input         json.RawMessage
+		CheckDecision *uuid.UUID `json:"check_decision"`
 	}
 	if json.Unmarshal(task, &sent) != nil || json.Unmarshal(raw, &d) != nil || d.Decision == uuid.Nil ||
+		(sent.CheckDecision != nil && *sent.CheckDecision != d.Decision) ||
 		d.Project != project || d.Operation != sent.Operation || d.Expires.IsZero() ||
 		d.OwnerPath != "/owner/#decision="+d.Decision.String() || !sameBusinessInput(sent.Input, d.Input) {
 		return "", bad
 	}
 	switch d.State {
 	case "pending":
-		return "Await owner review of context.operation, input and versions at context.owner_path on the selected Hub before context.expires. Check status with the unchanged request and no decision.", nil
+		return "Await owner review at context.owner_path on the selected Hub. In the original session use business " + d.Operation + " --check with the original request_id, input and context.decision as decision before context.expires.", nil
 	case "approved":
-		return "Continue in the original session with the same operation, input and request_id. Add context.decision as decision before expiry.", nil
+		return "Approved, not yet applied. Verify the original registration, project and target version. Only in the original session submit the unchanged request with context.decision as decision without --check before expiry.", nil
 	case "cancelled", "expired":
 		return "Stop. Decision " + d.State + ". Do not replay or create a replacement automatically.", nil
 	case "applied":
