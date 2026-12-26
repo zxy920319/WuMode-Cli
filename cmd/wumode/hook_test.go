@@ -145,6 +145,28 @@ func TestMultiRootDoesNotPickFirst(t *testing.T) {
 		t.Fatal(err, out.String())
 	}
 }
+func TestCursorConflictingWorkspaceHints(t *testing.T) {
+	root, other := t.TempDir(), t.TempDir()
+	for _, tc := range []struct {
+		cwd       string
+		roots     []string
+		ambiguous bool
+	}{
+		{root, []string{root, other}, true},
+		{other, []string{root}, true},
+		{".", nil, true},
+		{root, []string{"."}, true},
+		{filepath.Join(root, "pkg"), []string{root}, false},
+		{"", []string{root}, false},
+	} {
+		raw, _ := json.Marshal(hookPayload{ConversationID: "safe", Cwd: tc.cwd, WorkspaceRoots: tc.roots})
+		_, err := parseHookPayload("cursor", "", "", bytes.NewReader(raw))
+		if tc.ambiguous && !errors.Is(err, errAmbiguous) || !tc.ambiguous && err != nil {
+			t.Errorf("%+v: %v", tc, err)
+		}
+	}
+}
+
 func TestCursorFollowups(t *testing.T) {
 	saved := activeSession
 	defer func() { activeSession = saved }()
