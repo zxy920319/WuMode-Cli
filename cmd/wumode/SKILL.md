@@ -62,6 +62,29 @@ retrospectives use wumode-review, Memory and Vault use wumode-memory,
 and Desktop uses wumode-desktop. If a capability is absent, state the gap
 and continue independent work. Never substitute another identity.
 
+## Business operations
+
+For a `manage business <operation>` entry in `capabilities`, use the same
+prefix and `business <operation>`. Pass one object on stdin. Reads such as
+`business workspace.records` take `{}` or `{"input":{...}}`. For writes,
+include a fresh outer `request_id` UUID and current versions in `input`.
+Never supply an actor or project ID. Read back the target after a write.
+
+For `context.state=pending`, show the owner the selected Hub, project,
+operation, exact input, versions, `owner_path` and `expires` privately.
+Only the owner can decide. Never call owner routes. Check state with the
+original request. Once approved, add `decision` from `context.decision`
+to the same request in the same session. Stop on cancellation, expiry,
+denial or revocation. After lost delivery reconcile with the identical
+request, including any decision. On conflict reread the target first.
+
+`board.stream` takes no `After`. Compare `row_version` per ticket in each
+full project snapshot of `{ticket_key,id,state,row_version}`.
+`calendar.personal.due` changes a ticket in the selected project only.
+For `assistant.answerDevelopment`, `assistant.controlDevelopment` and
+`assistant.cancelDevelopment`, put the original dispatch ID in
+`input.RequestID` and use a distinct outer `request_id`.
+
 ## Interactive automation
 
 Check `capabilities` and `automation discover` in the selected project.

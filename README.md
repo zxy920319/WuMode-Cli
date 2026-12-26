@@ -76,6 +76,23 @@ Use Confirm only for reviewed replacements or irreversible forget.
 Read activity and pending before deciding on candidates. A lost response
 can be reconciled via receipt with Receipt equal to the original RequestID.
 
+## Business operations
+
+Run `wumode capabilities` with your existing device and project selection.
+For an entry such as `manage business workspace.records`, keep that selection
+and run `wumode business workspace.records`. Read the result in `context`.
+Pass filters as a single JSON object on stdin, for example in PowerShell
+
+```powershell
+'{"input":{"From":"2026-12-01","Days":7}}' | wumode business calendar.personal.agenda
+```
+
+Writes also require an outer `request_id` UUID. Keep it with the original input.
+If `context.state` is `pending`, the owner reviews the exact request on the
+selected Hub. The command displays the path and expiry without opening it.
+Follow the [business protocol](PROTOCOL.md#business-operations) to check the
+decision, continue after approval or reconcile a lost response.
+
 ## Interactive automation
 
 Use `wumode capabilities` for current access and `wumode automation discover` for

@@ -74,6 +74,73 @@ recover the outstanding delivery. On denial stop. Resuming a conversation
 does not transfer ticket ownership. Follow the continuation protocol for
 a specific eligible execution.
 
+## Business operations
+
+Choose an operation with a `manage business <operation>` entry in the live
+catalog. Use `wumode [--device DEVICE] --project PROJECT business <operation>`
+in the current session. Device selection follows `projects --access`. Read
+`status` and `capabilities` on the same target. Legacy clients with generic
+`manage` support may send the wire envelope below to a compatible Hub.
+Never infer access from the catalog alone. Each request checks current
+credentials, target and native product constraints.
+
+The CLI accepts one object on stdin. Use `{}` for a read without filters.
+For writes, generate the UUID before sending and keep it for reconciliation.
+The following example renames a calendar entry at its observed version.
+
+```json
+{"request_id":"<write UUID>","input":{"ID":"<entry UUID>","Version":4,"Title":"Review"}}
+```
+
+For `business calendar.personal.rename` the corresponding `manage` body is
+
+```json
+{"kind":"business","request_id":"<write UUID>","task":{"operation":"calendar.personal.rename","input":{"ID":"<entry UUID>","Version":4,"Title":"Review"}}}
+```
+
+The CLI supplies the project and native session from the protected profile.
+Do not place actor or project IDs in `input`. Reads omit the write key.
+The CLI preserves `context`, `session_id` and `device_id` and echoes the key
+for writes. Re-read the product object to check the resulting version.
+
+| Operation | Input and readback |
+| --- | --- |
+| `workspace.records`, `workspace.project_get`, `workspace.timeline` | Read the selected project's records, project settings or timeline. |
+| `reviews.get`, `reviews.list` | Pass `input.Ticket` as a ticket UUID for the first, or read the whole project with the second. |
+| `board.stream` | Pass `{}`. Each response is the full project snapshot of `{ticket_key,id,state,row_version}`. Compare each ticket by ID and its own version. No `After` cursor. |
+| `calendar.personal.agenda` | Supply `input.From` as YYYY-MM-DD and optionally `Days` from 1 to 42. For edits preserve `ID` and `Version` plus `Occurrence` and `SlotVersion` where applicable. Calendar `Project` is a placement boolean. |
+| `calendar.personal.due` | Only changes a ticket in the selected project. Use its ID and current ticket version. |
+| `assistant.answerDevelopment`, `assistant.controlDevelopment`, `assistant.cancelDevelopment` | Set `input.RequestID` to the original dispatch ID. Use a distinct outer `request_id` per write. |
+
+### Independent owner decisions and uncertain writes
+
+Submit the original request without `decision`. A response with
+`context.state=pending` is a request for review. Privately show the owner
+the verified Hub origin and `context.owner_path`, selected project,
+operation, exact input including applicable versions, and `context.expires`.
+The owner independently checks and decides in Hub. The CLI never opens
+the path, submits approval or follows redirects. A decision UUID carries
+no authority by itself.
+
+Check state by submitting the unchanged original request without `decision`
+in the same session. A successful response can still be pending, cancelled
+or expired. Inspect `context.state` and `next` before proceeding.
+
+- For `approved`, add `"decision":"<context.decision UUID>"` alongside
+  `request_id` and `input` on stdin. The CLI places this under `task.decision`
+  on the wire. Keep the same request key, operation, input, session and target.
+- For `applied`, read back the target. For a lost receipt reconcile with
+  the exact original payload including the decision if one was sent.
+  Never generate a new key to recover a missing result.
+- Stop on cancellation, expiry, 401 or 403. Do not retry under a different
+  identity. On 409 compare the current target version and original input
+  before taking any further action. A changed request needs a new key
+  and any required new owner decision.
+
+On Windows, `go test -count=1 ./cmd/wumode -run TestBusiness` exercises the
+envelope, decision binding and a local HTTPS server with an isolated DPAPI
+profile. Set `WUMODE_TEST_CLIENT_EXE` to an absolute path for the compiled CLI.
+
 ## Optional Codex activity on Windows
 
 A trusted, project-specific command hook may pipe its JSON directly to
