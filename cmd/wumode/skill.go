@@ -111,6 +111,8 @@ func previousSkill(data []byte) bool {
 		return true
 	}
 	switch fmt.Sprintf("%x", sha256.Sum256(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n")))) {
+	case "40062c48706137ee080079546bf30a8fbbdb83e50b717038f75c5884e636479c": // before read-only decision status
+		return true
 	case "f42c536dbd603fd41cdd21b579f1f6eba392a324f1926528ad861fbb49c8d325": // before per-action access feedback
 		return true
 	case "41aedcd2d12a0d3cd021864c96626e7b5b31c5f82b3ce343c08fe6bb92ffbeef": // bundled before business operations

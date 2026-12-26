@@ -55,6 +55,30 @@ func TestBusinessDecisionBinding(t *testing.T) {
 	}
 }
 
+func TestBusinessDecisionCheck(t *testing.T) {
+	project, key, id := uuid.New(), uuid.NewString(), uuid.NewString()
+	args := []string{"workspace.record", "--check"}
+	input := `{"Kind":"approved","Version":9007199254740993}`
+	body := `{"request_id":"` + key + `","input":` + input + `,"decision":"` + id + `"}`
+	req, err := businessRequest(args, strings.NewReader(body))
+	if err != nil || req.Key.String() != key ||
+		string(req.Task) != `{"operation":"workspace.record","input":`+input+`,"check_decision":"`+id+`"}` {
+		t.Fatal("lookup must never include execution field", err)
+	}
+	for _, invalidBody := range []string{"{}", `{"request_id":"` + key + `"}`, `{"decision":"` + id + `"}`} {
+		if _, err := businessRequest(args, strings.NewReader(invalidBody)); err == nil {
+			t.Fatal("unbound check")
+		}
+	}
+	raw := `{"operation":"workspace.record","input":` + input + `,"state":"approved","decision":"` + id + `","project":"` + project.String() + `","owner_path":"/owner/#decision=` + id + `","expires":"2030-01-01T10:00:00Z"}`
+	if _, err := businessDecisionNext([]byte(raw), project, req.Task); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := businessDecisionNext([]byte(strings.ReplaceAll(raw, id, uuid.NewString())), project, req.Task); err == nil {
+		t.Fatal("accepted another decision")
+	}
+}
+
 func TestBusinessResourceInputs(t *testing.T) {
 	if _, err := businessRequest([]string{"board.stream"}, strings.NewReader(`{"input":{"After":1}}`)); err == nil {
 		t.Fatal("used a shared version cursor for independent tickets")
