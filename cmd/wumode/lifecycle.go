@@ -257,7 +257,7 @@ func startTicket(p profile, dir, native string, flags lifecycleFlags, stdout io.
 	if view.Continuable != nil {
 		return fmt.Errorf("%s is running in another session; only after authorization use %s", flags.Key, sessionCommand(native, fmt.Sprintf("wumode take %s --from %s --confirm", flags.Key, view.Continuable)))
 	}
-	if view.State == "in_progress" && !view.Assigned {
+	if (view.State == "in_progress" || view.State == "blocked") && !view.Assigned {
 		return fmt.Errorf("%s is assigned elsewhere; identity was not changed", flags.Key)
 	}
 	if !view.Requirements.Ready || view.State != "todo" {
@@ -293,6 +293,9 @@ func takeTicket(p profile, dir, native string, flags lifecycleFlags, stdout io.W
 		return json.NewEncoder(stdout).Encode(lifecycleResult("resumed", view, nil))
 	}
 	if view.Continuable == nil {
+		if (view.State == "in_progress" || view.State == "blocked") && !view.Assigned {
+			return fmt.Errorf("%s is assigned elsewhere and cannot be continued here; check context and history", flags.Key)
+		}
 		return fmt.Errorf("%s has no continuable execution", flags.Key)
 	}
 	preview := takePreview(dir, view)
@@ -330,7 +333,7 @@ func noteTicket(p profile, dir, native string, flags lifecycleFlags, stdout io.W
 		if !connectionFailed(err) {
 			return err
 		}
-		state, ok := localTicket(dir, native, flags.Key)
+		state, ok := localTicket(dir, native, flags.Key, p.Project)
 		if !ok {
 			return fmt.Errorf("hub unreachable and %s has no local execution", flags.Key)
 		}
@@ -355,7 +358,7 @@ func doneTicket(p profile, dir, native string, flags lifecycleFlags, stdout io.W
 		if flags.Check || !connectionFailed(err) {
 			return err
 		}
-		state, ok := localTicket(dir, native, flags.Key)
+		state, ok := localTicket(dir, native, flags.Key, p.Project)
 		if !ok {
 			return fmt.Errorf("hub unreachable and %s has no local execution", flags.Key)
 		}
@@ -534,6 +537,9 @@ func prepareTicket(p profile, args []string, stdin io.Reader, stdout io.Writer) 
 
 func writeTicket(p profile, dir, native, action string, view ticketView, in remote.Request, confirm bool) (ticketView, error) {
 	fresh, err := refreshForWrite(p, view, confirm)
+	if err == nil && action == "start" && in.Execution != uuid.Nil && (fresh.Continuable == nil || *fresh.Continuable != in.Execution || fresh.State != view.State) {
+		return ticketView{}, fmt.Errorf("continuation changed; read context and history again before continuing")
+	}
 	if err != nil {
 		if connectionFailed(err) && (action == "report" || action == "complete") {
 			item, qerr := enqueueWrite(dir, native, p, action, view, in)

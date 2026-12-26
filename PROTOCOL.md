@@ -51,6 +51,29 @@ On Windows, run `go test ./cmd/wumode -run TestCapabilities -count=1 -v` for
 a TLS fixture with isolated profiles. Set `WUMODE_TEST_CLIENT_EXE` to an absolute
 binary path to exercise the compiled command and print a sample report.
 
+## Business sessions and project pickup
+
+Keep the native session identity and explicit project prefix on each call.
+`projects --access` shows `business_access` and `workspace_id` from live status.
+A managed device alias cannot replace the original device of an execution.
+A current WuMode project slot shadows older Witchup copies even when revoked.
+
+For `manage` with `kind=create_project`, successful creation and subsequent
+credential pickup are tracked separately. The response adds `project_access`
+with `project_id`, `status` and `next`. Only `verified` means the new project's
+profile was read back on the same workspace and device. An interruption may
+return `pending`. Check the original project's status, then use `sync-access`
+there. A legacy grant yields `check_grant`. Never resubmit creation with a new
+request ID to repair pickup. Select the new UUID explicitly before writing.
+
+For Hub receipt version 1 and live business access, the client authenticates
+pickup using its existing device profile and native session. After saving
+the returned profiles locally under DPAPI, it verifies the routes and sends
+the receipt ID back. If interrupted, repeat on the original project to
+recover the outstanding delivery. On denial stop. Resuming a conversation
+does not transfer ticket ownership. Follow the continuation protocol for
+a specific eligible execution.
+
 ## Optional Codex activity on Windows
 
 A trusted, project-specific command hook may pipe its JSON directly to

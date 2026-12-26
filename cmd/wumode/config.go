@@ -28,7 +28,7 @@ func legacyJoin(base string, elem ...string) string {
 // location so current device credentials keep working.
 func existingJoin(base string, elem ...string) string {
 	current := productJoin(base, elem...)
-	if _, err := os.Lstat(current); err == nil {
+	if _, err := os.Lstat(current); !os.IsNotExist(err) {
 		return current
 	}
 	legacy := legacyJoin(base, elem...)
