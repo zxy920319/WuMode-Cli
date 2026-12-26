@@ -14,6 +14,7 @@ import (
 
 // projectAccess exposes only routing information verified by live status.
 type projectAccess struct {
+	pending bool
 	// Keep the verified local slot private. A missing slot must not select
 	// another registration for the same project.
 	slot      string
@@ -38,6 +39,22 @@ type projectProbe struct {
 }
 
 func projects(dir, native string, out io.Writer, device uuid.UUID, mode string) error {
+	if mode == "--access-read-only" {
+		// Unlike --access, a Deck refresh must never consume a pending receipt.
+		rows, _, err := probeAccess(dir, native, device)
+		if err != nil {
+			return err
+		}
+		type route struct {
+			projectAccess
+			Pending bool `json:"access_pending"`
+		}
+		result := make([]route, 0, len(rows))
+		for _, row := range rows {
+			result = append(result, route{row, row.pending})
+		}
+		return json.NewEncoder(out).Encode(result)
+	}
 	return discoverProjects(dir, native, out, device, mode, mode == "--access")
 }
 
@@ -325,7 +342,7 @@ func (probe *projectProbe) check(native string, deadline time.Time, limit time.D
 		return "device_mismatch"
 	}
 	probe.pending = c.Pending && c.Unified && r.CodexDevice
-	probe.access = projectAccess{slot: probe.path, Manager: c.Manager, Project: p.Project, Device: r.Device, Origin: p.Origin, Explicit: probe.device != uuid.Nil, Unified: c.Unified, Create: c.Workspace["project:create"], Business: c.Business, Workspace: c.WorkspaceID}
+	probe.access = projectAccess{slot: probe.path, pending: c.Pending, Manager: c.Manager, Project: p.Project, Device: r.Device, Origin: p.Origin, Explicit: probe.device != uuid.Nil, Unified: c.Unified, Create: c.Workspace["project:create"], Business: c.Business, Workspace: c.WorkspaceID}
 	return ""
 }
 

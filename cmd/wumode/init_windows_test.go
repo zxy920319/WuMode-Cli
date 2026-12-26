@@ -314,3 +314,56 @@ func TestInitUsesDSHSessionFromEnvironment(t *testing.T) {
 		t.Fatalf("unexpected DSH next result: %s", out.String())
 	}
 }
+
+func TestExplicitBindingChanges(t *testing.T) {
+	dir, native := t.TempDir(), uuid.NewString()
+	device, a, b := uuid.New(), uuid.New(), uuid.New()
+	server := initTestHub(t, native, device, map[string]bool{"read": true, "plan:write": true, "claim": true, "execution:start": true, "execution:report": true, "execution:complete": true}, "blocked")
+	defer server.Close()
+	root := initTestGit(t)
+	t.Chdir(root)
+	base := deviceDir(dir, device)
+	for _, id := range []uuid.UUID{a, b} {
+		slot := productJoin(base, "projects", id.String())
+		if err := save(devicePath(slot), profile{Origin: server.URL, Project: id, Token: id.String(), Roots: initTestCert(t, server)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(id uuid.UUID, want string, ok bool, flags ...string) {
+		t.Helper()
+		args := []string{"init", "--show-binding"}
+		if id != uuid.Nil {
+			args = append([]string{"--device", device.String(), "--project", id.String(), "init", "--non-interactive", "--project-id", id.String()}, flags...)
+		}
+		var out bytes.Buffer
+		err := run(args, dir, native, nil, &out)
+		var got initResult
+		if (err == nil) != ok || json.Unmarshal(out.Bytes(), &got) != nil || got.Status != want {
+			t.Fatalf("%v wanted %s: %v %s", args, want, err, out.String())
+		}
+	}
+	check(uuid.Nil, "unbound", true)
+	check(a, "ready", true)
+	check(uuid.Nil, "bound", true)
+	check(b, "binding_exists", false)
+	check(b, "binding_changed", false, "--unlink")
+	check(b, "binding_changed", false, "--relink", "--expected-project-id", uuid.NewString())
+	child := filepath.Join(root, "child")
+	if err := os.Mkdir(child, 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(child)
+	check(a, "invalid_config", false, "--unlink")
+	check(uuid.Nil, "invalid_config", false)
+	t.Chdir(root)
+	check(b, "ready", true, "--relink", "--expected-project-id", a.String())
+	check(b, "unlinked", true, "--unlink")
+	check(uuid.Nil, "unbound", true)
+	check(a, "ready", true)
+	if err := saveExecution(productJoin(base, "projects", a.String()), executionState{Execution: uuid.New(), TicketKey: "WI-7", Project: a, Checkout: root, Device: device}); err != nil {
+		t.Fatal(err)
+	}
+	check(a, "active_execution", false, "--unlink")
+	check(b, "active_execution", false, "--relink", "--expected-project-id", a.String())
+	check(uuid.Nil, "bound", true)
+}

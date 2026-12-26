@@ -27,10 +27,19 @@ type executionState struct {
 }
 
 func loadExecutions(dir string) []executionState {
+	out, _ := readExecutions(dir)
+	return out
+}
+
+func readExecutions(dir string) ([]executionState, error) {
 	var out []executionState
+	var failure error
 	for _, root := range productRoots(dir) {
 		entries, err := os.ReadDir(filepath.Join(root, "executions"))
 		if err != nil {
+			if !os.IsNotExist(err) {
+				failure = err
+			}
 			continue
 		}
 		for _, entry := range entries {
@@ -39,15 +48,18 @@ func loadExecutions(dir string) []executionState {
 			}
 			raw, err := os.ReadFile(filepath.Join(root, "executions", entry.Name()))
 			if err != nil {
+				failure = err
 				continue
 			}
 			var state executionState
 			if json.Unmarshal(raw, &state) == nil && state.Execution != uuid.Nil {
 				out = append(out, state)
+			} else {
+				failure = invalid
 			}
 		}
 	}
-	return out
+	return out, failure
 }
 
 func saveExecution(dir string, state executionState) error {

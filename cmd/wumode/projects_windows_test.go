@@ -199,6 +199,10 @@ func TestApprovedAccessPickup(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
+	if err := run([]string{"projects", "--access-read-only"}, dir, native, nil, &out); err != nil || picked.Load() || !bytes.Contains(out.Bytes(), []byte(`"access_pending":true`)) {
+		t.Fatalf("preview consumed pickup or hid pending: %v %s", err, out.String())
+	}
+	out.Reset()
 	if err := run([]string{"projects", "--access"}, dir, native, nil, &out); err != nil {
 		t.Fatal(err)
 	}

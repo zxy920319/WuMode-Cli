@@ -14,6 +14,8 @@ import (
 )
 
 type pickupStatus struct {
+	CapabilityVersion int `json:"capabilities_version"`
+
 	Project   uuid.UUID `json:"project_id"`
 	Workspace uuid.UUID `json:"workspace_id"`
 	Unified   bool      `json:"unified_device"`
@@ -27,69 +29,172 @@ type projectPickup struct {
 	Next    string    `json:"next"`
 }
 
-func (p profile) createdProject(dir string, device, id uuid.UUID) projectPickup {
-	result := projectPickup{id, "unverified", "Check projects --access and the new project ID. Do not repeat creation."}
-	status, err := p.call("status", remote.Request{})
+// Keep the original payload, request key and session for a single
+// reconciliation attempt. Never manufacture a replacement project ID.
+func (p profile) createWithRecovery(in remote.Request, device uuid.UUID) (remote.Response, error) {
+	before, info, err := p.pickupStatus(device)
 	if err != nil {
+		return remote.Response{}, err
+	}
+	result, err := p.call("manage", in)
+	if errors.Is(err, errCoreConnection) && in.Key != uuid.Nil && in.Object != uuid.Nil {
+		live, current, checkErr := p.pickupStatus(before.Device)
+		if checkErr != nil {
+			return remote.Response{}, checkErr
+		}
+		if live.Session != before.Session || current.Workspace != info.Workspace || current.Business != info.Business {
+			return remote.Response{}, capabilityError("target_mismatch")
+		}
+		result, err = p.call("manage", in)
+	}
+	if err == nil && (result.Device != before.Device || result.Session != before.Session) {
+		return remote.Response{}, capabilityError("target_mismatch")
+	}
+	return result, err
+}
+
+func (p profile) pickupStatus(device uuid.UUID) (remote.Response, pickupStatus, error) {
+	live, err := p.call("status", remote.Request{})
+	var info pickupStatus
+	if err != nil {
+		return live, info, err
+	}
+	if json.Unmarshal(live.Context, &info) != nil || info.Project != p.Project || device != uuid.Nil && live.Device != device || info.Business && info.Workspace == uuid.Nil {
+		return live, info, capabilityError("target_mismatch")
+	}
+	return live, info, nil
+}
+
+func (p profile) pickupActor(live remote.Response, info pickupStatus) (uuid.UUID, error) {
+	if !info.Business || !info.Unified || !live.CodexDevice {
+		return uuid.Nil, capabilityError("unauthorized")
+	}
+	if info.CapabilityVersion != 1 {
+		return uuid.Nil, capabilityError("unsupported")
+	}
+	catalog, err := p.readCatalog(live, info.Workspace)
+	if err != nil {
+		return uuid.Nil, err
+	}
+	op, ok := catalog.Operations["board.overview"]
+	if !ok || op.Target != "project" || op.Status == "unsupported" {
+		return uuid.Nil, capabilityError("unsupported")
+	}
+	if op.Status != "available" {
+		return uuid.Nil, capabilityError("unauthorized")
+	}
+	return catalog.Actor, nil
+}
+
+func (p profile) createdProject(dir string, created remote.Response, id uuid.UUID) projectPickup {
+	result := projectPickup{id, "unverified", "Check the original connection and project ID. Do not repeat creation."}
+	fail := func(err error) projectPickup {
 		result.Status = capabilityProblem(err)
+		switch result.Status {
+		case "credential_inactive", "unauthorized", "target_mismatch":
+			result.Next = "Stop and check the original authorization and target. Do not retry under another identity."
+		case "unsupported":
+			result.Next = "Check the Hub capabilities version. Do not repeat creation."
+		}
 		return result
 	}
-	var source pickupStatus
-	if json.Unmarshal(status.Context, &source) != nil || source.Project != p.Project || source.Workspace == uuid.Nil || device != uuid.Nil && device != status.Device {
-		return result
+	live, source, err := p.pickupStatus(created.Device)
+	if err != nil {
+		return fail(err)
+	}
+	if live.Session != created.Session {
+		return fail(capabilityError("target_mismatch"))
 	}
 	if !source.Business {
 		result.Status = "check_grant"
 		return result
 	}
+	actor, err := p.pickupActor(live, source)
+	if err != nil {
+		return fail(err)
+	}
 	if source.Pending {
-		if err := p.syncAccess(dir, status.Device, io.Discard); err != nil {
-			if cause := capabilityProblem(err); cause == "credential_inactive" || cause == "unauthorized" || cause == "target_mismatch" {
-				result.Status = cause
-				result.Next = "Stop and check the original authorization and target. Do not retry under another identity."
+		if err = p.receiveAccess(dir, live, source, actor, io.Discard); err != nil {
+			switch capabilityProblem(err) {
+			case "unauthorized", "credential_inactive", "target_mismatch", "unsupported":
+				return fail(err)
+			}
+			// An ACK can commit before its reply is lost. Consult the same
+			// source before advising another exchange.
+			check, latest, e := p.pickupStatus(live.Device)
+			if e != nil {
+				return fail(e)
+			}
+			if check.Session != live.Session || latest.Workspace != source.Workspace || !latest.Business {
+				return fail(capabilityError("target_mismatch"))
+			}
+			if latest.Pending {
+				result.Status = "pending"
+				result.Next = "Recheck status and sync-access on the original project. Do not repeat creation."
 				return result
 			}
-			result.Status = "pending"
-			result.Next = "Recheck status and sync-access on the original project. Do not repeat creation."
-			return result
 		}
 	}
 	target, err := threadProfile(existingJoin(dir, "projects", id.String()), p.Native)
-	if err != nil || target.Origin != p.Origin || target.Project != id {
+	if err != nil {
 		return result
 	}
-	if err := target.verifyPickup(status.Device, source.Workspace); err != nil {
-		result.Status = capabilityProblem(err)
-		return result
+	if target.Origin != p.Origin || target.Project != id {
+		return fail(capabilityError("target_mismatch"))
+	}
+	if err = target.verifyPickup(live.Device, source.Workspace, actor); err != nil {
+		return fail(err)
 	}
 	result.Status = "verified"
-	result.Next = "Use the new project ID explicitly and check capabilities before writing."
+	result.Next = "Use the new project ID explicitly and check the intended operation before writing."
 	return result
 }
 
-func (p profile) verifyPickup(device, workspace uuid.UUID) error {
-	status, err := p.call("status", remote.Request{})
+func (p profile) verifyPickup(device, workspace, actor uuid.UUID) error {
+	live, info, err := p.pickupStatus(device)
 	if err != nil {
 		return err
 	}
-	var info pickupStatus
-	if json.Unmarshal(status.Context, &info) != nil || !info.Business || !info.Unified || info.Project != p.Project || info.Workspace != workspace || status.Device != device {
-		return invalid
+	if info.Workspace != workspace {
+		return capabilityError("target_mismatch")
+	}
+	got, err := p.pickupActor(live, info)
+	if err != nil {
+		return err
+	}
+	if got != actor {
+		return capabilityError("target_mismatch")
 	}
 	return nil
 }
 
 // Only the explicitly selected live credential may receive new project slots.
 func (p profile) syncAccess(dir string, device uuid.UUID, out io.Writer) error {
-	status, err := p.call("status", remote.Request{})
+	live, info, err := p.pickupStatus(device)
 	if err != nil {
 		return err
 	}
-	var info pickupStatus
-	if json.Unmarshal(status.Context, &info) != nil || info.Project != p.Project || !info.Unified || !status.CodexDevice || status.Device == uuid.Nil || device != uuid.Nil && device != status.Device {
+	if !info.Unified || !live.CodexDevice {
 		return invalid
 	}
-	device = status.Device
+	if !info.Pending {
+		return writePickupCounts(out, live.Device, bundle{})
+	}
+	var actor uuid.UUID
+	if info.Business {
+		actor, err = p.pickupActor(live, info)
+		if err != nil {
+			return err
+		}
+	}
+	return p.receiveAccess(dir, live, info, actor, out)
+}
+
+func (p profile) receiveAccess(dir string, live remote.Response, info pickupStatus, actor uuid.UUID, out io.Writer) error {
+	device := live.Device
+	if info.Business && info.Version != 1 {
+		return capabilityError("unsupported")
+	}
 	client, err := p.httpsClient()
 	if err != nil {
 		return err
@@ -130,11 +235,14 @@ func (p profile) syncAccess(dir string, device uuid.UUID, out io.Writer) error {
 		if res.StatusCode != 200 {
 			return coreHTTPError(res.StatusCode)
 		}
-		if json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(b) != nil || b.Device != device {
+		if json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(b) != nil {
 			if reliable {
 				return errors.New("incomplete sync response; recheck live status and repeat sync-access on this device and project")
 			}
 			return invalid
+		}
+		if b.Device != device {
+			return capabilityError("target_mismatch")
 		}
 		return nil
 	}
@@ -154,7 +262,7 @@ func (p profile) syncAccess(dir string, device uuid.UUID, out io.Writer) error {
 		path := writeDevicePath(filepath.Join(root, "projects", id.String()))
 		if reliable {
 			candidate := profile{Origin: p.Origin, Project: id, Token: secret, Native: p.Native, Roots: p.Roots}
-			if err := candidate.verifyPickup(device, info.Workspace); err != nil {
+			if err := candidate.verifyPickup(device, info.Workspace, actor); err != nil {
 				return err
 			}
 		}
@@ -203,7 +311,7 @@ func (p profile) syncAccess(dir string, device uuid.UUID, out io.Writer) error {
 			if err != nil || saved.Project != id || saved.Origin != p.Origin || saved.Token != secret {
 				return errors.New("pickup profile conflict; existing profile preserved")
 			}
-			if err := saved.verifyPickup(device, info.Workspace); err != nil {
+			if err := saved.verifyPickup(device, info.Workspace, actor); err != nil {
 				return err
 			}
 		}
@@ -211,5 +319,9 @@ func (p profile) syncAccess(dir string, device uuid.UUID, out io.Writer) error {
 			return err
 		}
 	}
+	return writePickupCounts(out, device, b)
+}
+
+func writePickupCounts(out io.Writer, device uuid.UUID, b bundle) error {
 	return json.NewEncoder(out).Encode(map[string]any{"device_id": device, "projects": len(b.Hub), "memory": len(b.Memory), "vault": b.Vault != ""})
 }

@@ -83,10 +83,12 @@ func collectInitCandidates(native string, rows []projectAccess) []initCandidate 
 }
 
 type initOptions struct {
-	Project        uuid.UUID
-	Relink         bool
-	NonInteractive bool
-	List           bool
+	Expected            uuid.UUID
+	ShowBinding, Unlink bool
+	Project             uuid.UUID
+	Relink              bool
+	NonInteractive      bool
+	List                bool
 }
 
 func parseInitArgs(args []string) (initOptions, error) {
@@ -99,7 +101,11 @@ func parseInitArgs(args []string) (initOptions, error) {
 			options.NonInteractive = true
 		case "--list":
 			options.List = true
-		case "--project-id":
+		case "--show-binding":
+			options.ShowBinding = true
+		case "--unlink":
+			options.Unlink = true
+		case "--expected-project-id", "--project-id":
 			if i+1 >= len(args) {
 				return initOptions{}, invalid
 			}
@@ -107,14 +113,22 @@ func parseInitArgs(args []string) (initOptions, error) {
 			if err != nil || id == uuid.Nil || id.String() != args[i+1] {
 				return initOptions{}, invalid
 			}
-			if options.Project != uuid.Nil && options.Project != id {
+			field := &options.Project
+			if args[i] == "--expected-project-id" {
+				field = &options.Expected
+			}
+			if *field != uuid.Nil && *field != id {
 				return initOptions{}, invalid
 			}
-			options.Project = id
+			*field = id
 			i++
 		default:
 			return initOptions{}, invalid
 		}
+	}
+	if options.ShowBinding && len(args) != 1 || options.Unlink && (options.Relink || options.Project == uuid.Nil) ||
+		options.Expected != uuid.Nil && !options.Relink || options.Relink && options.NonInteractive && options.Expected == uuid.Nil {
+		return initOptions{}, invalid
 	}
 	if options.Relink && options.Project == uuid.Nil || options.List && (options.Project != uuid.Nil || options.Relink) {
 		return initOptions{}, invalid
@@ -210,9 +224,32 @@ func sameCheckout(a, b string) bool {
 // Hub. A local completed record is not proof that relinking is safe.
 func activeCheckoutTicket(dir, native, root string, oldProject uuid.UUID, rows []projectAccess, pinned uuid.UUID) (string, error) {
 	states := []executionState{}
-	for _, state := range loadExecutions(dir) {
-		if state.Project == oldProject && sameCheckout(state.Checkout, root) && state.TicketKey != "" {
-			states = append(states, state)
+	roots := []string{dir}
+	for _, folder := range productRoots(dir) {
+		entries, err := os.ReadDir(filepath.Join(folder, "devices"))
+		if err != nil && !os.IsNotExist(err) {
+			return "", err
+		}
+		for _, entry := range entries {
+			if _, err := uuid.Parse(entry.Name()); err == nil && entry.IsDir() {
+				roots = append(roots, filepath.Join(folder, "devices", entry.Name()))
+			}
+		}
+	}
+	for _, base := range roots {
+		for _, slot := range []string{base, productJoin(base, "projects", oldProject.String()), legacyJoin(base, "projects", oldProject.String())} {
+			records, err := readExecutions(slot)
+			if err != nil {
+				return "", err
+			}
+			for _, state := range records {
+				if state.Project == oldProject && sameCheckout(state.Checkout, root) {
+					if state.TicketKey == "" {
+						return "", invalid
+					}
+					states = append(states, state)
+				}
+			}
 		}
 	}
 	if len(states) == 0 {
@@ -235,6 +272,9 @@ func activeCheckoutTicket(dir, native, root string, oldProject uuid.UUID, rows [
 		response, err := p.call("context", remote.Request{TicketKey: state.TicketKey})
 		if err != nil {
 			return "", fmt.Errorf("cannot verify %s before relinking: %w", state.TicketKey, err)
+		}
+		if response.State == "" || response.TicketKey != state.TicketKey || response.Device != route.Device {
+			return "", invalid
 		}
 		if response.State == "in_progress" || response.State == "blocked" {
 			return state.TicketKey, nil
@@ -270,6 +310,16 @@ func resolveInit(dir, native, cwd string, explicitDevice, explicitProject uuid.U
 			return invalid
 		}
 		explicitProject = options.Project
+	}
+	if options.ShowBinding {
+		if explicitProject != uuid.Nil {
+			return invalid
+		}
+		return showBinding(cwd, out)
+	}
+	base := dir
+	if explicitDevice != uuid.Nil {
+		dir = deviceDir(base, explicitDevice)
 	}
 	if native == "" {
 		return failInit(out, initResult{
@@ -329,6 +379,11 @@ func resolveInit(dir, native, cwd string, explicitDevice, explicitProject uuid.U
 		checkout = checkoutFile{Root: root, WorkDir: cwd, Remote: checkoutRemote(root)}
 	}
 
+	if options.NonInteractive || options.Unlink || options.Expected != uuid.Nil {
+		if !sameCheckout(checkout.Root, cwd) || !safeBindingRoot(cwd) || checkout.Path != "" && checkout.Path != projectConfigPath(checkout.Root) {
+			return failInit(out, initResult{Status: "invalid_config", Next: "select the direct checkout root with a regular WuMode config"})
+		}
+	}
 	configPath := projectConfigPath(checkout.Root)
 	var existing *projectConfig
 	var existingID uuid.UUID
@@ -345,7 +400,10 @@ func resolveInit(dir, native, cwd string, explicitDevice, explicitProject uuid.U
 	} else if !os.IsNotExist(statErr) {
 		return statErr
 	}
-	if existing != nil && explicitProject != uuid.Nil && explicitProject != existingID && !options.Relink {
+	if options.Unlink && existingID != explicitProject || options.Expected != uuid.Nil && options.Expected != existingID {
+		return bindingChanged(out)
+	}
+	if existing != nil && explicitProject != uuid.Nil && (explicitProject != existingID || options.NonInteractive) && !options.Relink && !options.Unlink {
 		return failInit(out, initResult{
 			Status:    "binding_exists",
 			ProjectID: existingID.String(),
@@ -357,6 +415,18 @@ func resolveInit(dir, native, cwd string, explicitDevice, explicitProject uuid.U
 	rows, failures, err := probeAccess(dir, native, explicitDevice)
 	if err != nil {
 		return failInit(out, initResult{Status: "denied", Next: "check the local device profile and rerun wumode init"})
+	}
+	if options.Unlink {
+		if err := guardCheckout(base, native, checkout.Root, *existing, rowsAtOrigin(rows, existing.HubURL), explicitDevice, out); err != nil {
+			return err
+		}
+		if _, err := mutateProjectConfig(checkout.Root, *existing, true, existing, true); err != nil {
+			if errors.Is(err, errBindingChanged) {
+				return bindingChanged(out)
+			}
+			return failInit(out, initResult{Status: "write_failed", Next: "check config permissions and refresh the binding"})
+		}
+		return writeInitResult(out, initResult{Status: "unlinked", ProjectID: existing.ProjectID, HubURL: existing.HubURL, ConfigPath: configPath})
 	}
 	if len(rows) == 0 {
 		status := classifyNoAccess(failures)
@@ -450,25 +520,23 @@ func resolveInit(dir, native, cwd string, explicitDevice, explicitProject uuid.U
 	}
 
 	if existing != nil && existingID != target {
-		blocked, checkErr := activeCheckoutTicket(dir, native, checkout.Root, existingID, rows, explicitDevice)
-		if checkErr != nil {
-			return failInit(out, initResult{Status: "active_execution_unknown", ProjectID: existingID.String(), HubURL: existing.HubURL, Next: "check the old project's active execution, then rerun wumode init --relink"})
-		}
-		if blocked != "" {
-			return failInit(out, initResult{Status: "active_execution", ProjectID: existingID.String(), HubURL: existing.HubURL, Next: "finish, cancel, or hand off " + blocked + " before relinking this checkout"})
+		if err := guardCheckout(base, native, checkout.Root, *existing, rows, explicitDevice, out); err != nil {
+			return err
 		}
 	}
-
 	config := projectConfig{SchemaVersion: projectConfigSchemaVersion, HubURL: route.Origin, ProjectID: target.String(), Slug: slug}
 	replace := existing != nil
-	changed, err := writeProjectConfig(checkout.Root, config, replace)
+	_, err = mutateProjectConfig(checkout.Root, config, replace, existing, false)
+	if errors.Is(err, errBindingChanged) {
+		return bindingChanged(out)
+	}
 	if errors.Is(err, errProjectConfigExists) {
 		return failInit(out, initResult{Status: "binding_exists", ProjectID: target.String(), HubURL: route.Origin, Next: "rerun wumode init with --relink after reviewing the existing binding"})
 	}
 	if err != nil {
 		return failInit(out, initResult{Status: "write_failed", ProjectID: target.String(), HubURL: route.Origin, Next: "check .wumode permissions, then rerun wumode init"})
 	}
-	_ = changed
+
 	return writeInitResult(out, initResult{
 		Status:     "ready",
 		ProjectID:  target.String(),
@@ -477,4 +545,61 @@ func resolveInit(dir, native, cwd string, explicitDevice, explicitProject uuid.U
 		ConfigPath: configPath,
 		Next:       "wumode next",
 	})
+}
+
+func guardCheckout(dir, native, root string, existing projectConfig, rows []projectAccess, explicitDevice uuid.UUID, out io.Writer) error {
+	existingID, _ := existing.projectID()
+	blocked, checkErr := activeCheckoutTicket(dir, native, root, existingID, rows, explicitDevice)
+	if checkErr != nil {
+		return failInit(out, initResult{Status: "active_execution_unknown", ProjectID: existingID.String(), HubURL: existing.HubURL, Next: "check the old project's active execution, then rerun wumode init --relink"})
+	}
+	if blocked != "" {
+		return failInit(out, initResult{Status: "active_execution", ProjectID: existingID.String(), HubURL: existing.HubURL, Next: "finish, cancel, or hand off " + blocked + " before relinking this checkout"})
+	}
+	return nil
+}
+
+func bindingChanged(out io.Writer) error {
+	return failInit(out, initResult{Status: "binding_changed", Next: "refresh the binding and confirm the current target"})
+}
+
+func safeBindingRoot(root string) bool {
+	real, err := filepath.EvalSymlinks(root)
+	if err != nil || !sameCheckout(real, root) {
+		return false
+	}
+	for _, path := range []string{root, filepath.Join(root, ".wumode"), projectConfigPath(root)} {
+		if unsafeBindingPath(path) {
+			return false
+		}
+	}
+	info, err := os.Lstat(filepath.Join(root, ".wumode"))
+	return os.IsNotExist(err) || err == nil && info.IsDir() && info.Mode()&os.ModeSymlink == 0
+}
+
+func showBinding(cwd string, out io.Writer) error {
+	if cwd == "" {
+		var err error
+		cwd, err = os.Getwd()
+		if err != nil {
+			return err
+		}
+	}
+	checkout, err := findCheckout(cwd)
+	if safeBindingRoot(cwd) {
+		if errors.Is(err, errNoCheckout) {
+			if root, ok := findGitRoot(cwd); !ok || sameCheckout(root, cwd) {
+				return writeInitResult(out, initResult{Status: "unbound"})
+			}
+		}
+		if err == nil && sameCheckout(cwd, checkout.Root) {
+			if checkout.Path == "" {
+				return writeInitResult(out, initResult{Status: "unbound"})
+			}
+			if checkout.Path == projectConfigPath(checkout.Root) {
+				return writeInitResult(out, initResult{Status: "bound", ProjectID: checkout.ID.String(), HubURL: checkout.HubURL, ConfigPath: checkout.Path})
+			}
+		}
+	}
+	return failInit(out, initResult{Status: "invalid_config", Next: "select a direct checkout root with a regular WuMode config"})
 }
