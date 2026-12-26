@@ -215,6 +215,7 @@ func makeHookResult(harness, raw string, parsed initResult, ready bool, initErr 
 	}
 	if ready {
 		text += ". Read only on entry. For requested changes, check project rules and match the goal to a ticket first. Never start the first candidate by default. Push a work branch and open a PR."
+		text += " If Memory is authorized, use wumode-memory for relevant preferences and lessons. Check reviews at handoff. A failed or missed review never blocks task delivery."
 	}
 	return hookResult{Status: status, ProjectID: parsed.ProjectID, Next: next, AdditionalContext: limitHookContext(text)}
 }

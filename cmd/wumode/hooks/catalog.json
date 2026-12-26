@@ -12,6 +12,7 @@
   },
   "contract": {
     "event": "session-start",
+    "memory": "Ready pointer only. No Memory calls or capture inside the hook. Use memory work reviews at handoff, including hosts without a hook.",
     "max_additional_context_characters": 800,
     "only_actions": ["bind project with wumode init", "return one short identity pointer"],
     "forbidden_actions": ["wumode next", "create or prepare a ticket", "load ticket-rubric", "start or claim a ticket", "wumode connect", "request or persist credentials"],
