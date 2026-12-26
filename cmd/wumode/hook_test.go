@@ -138,11 +138,31 @@ func TestDSHHookIdentityMatchesExistingEnvironmentMapping(t *testing.T) {
 	}
 }
 
+func TestMultiRootDoesNotPickFirst(t *testing.T) {
+	var out bytes.Buffer
+	err := hookCommand([]string{"session-start", "--harness", "cursor"}, t.TempDir(), strings.NewReader(`{"conversation_id":"safe","workspace_roots":["a","b"]}`), &out)
+	if err != nil || !strings.Contains(out.String(), "multiple workspace roots") {
+		t.Fatal(err, out.String())
+	}
+}
+func TestCursorFollowups(t *testing.T) {
+	saved := activeSession
+	defer func() { activeSession = saved }()
+	activeSession, _ = identityFrom("cursor", "--session", "test-23")
+	for _, action := range []string{"prepare WI-7", "start WI-7", "next"} {
+		if sessionCommand(activeSession.Native, "wumode "+action) != "wumode --session cursor:test-23 "+action {
+			t.Fatal(action)
+		}
+	}
+}
 func TestHookFailureDoesNotPretendReady(t *testing.T) {
 	result := makeHookResult("cursor", "conversation-1", initResult{
 		Status: "offline",
 		Next:   "check Hub connectivity and rerun wumode init",
 	}, false, errors.New("offline"))
+	if !strings.Contains(result.Next, "wumode --session cursor:conversation-1 init") {
+		t.Fatal(result.Next)
+	}
 	if !strings.Contains(result.AdditionalContext, "WuMode not ready: status=offline") {
 		t.Fatalf("failure text = %q", result.AdditionalContext)
 	}

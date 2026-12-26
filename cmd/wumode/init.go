@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -224,6 +225,23 @@ func activeCheckoutTicket(dir, native, root string, oldProject uuid.UUID, rows [
 }
 
 func initCommand(dir, native, cwd string, explicitDevice, explicitProject uuid.UUID, args []string, out io.Writer) error {
+	var buf bytes.Buffer
+	err := resolveInit(dir, native, cwd, explicitDevice, explicitProject, args, &buf, false)
+	if buf.Len() == 0 {
+		return err
+	}
+	var result initResult
+	if json.Unmarshal(buf.Bytes(), &result) != nil {
+		return invalid
+	}
+	result.Next = sessionCommand(native, result.Next)
+	if err != nil {
+		return failInit(out, result)
+	}
+	return writeInitResult(out, result)
+}
+
+func resolveInit(dir, native, cwd string, explicitDevice, explicitProject uuid.UUID, args []string, out io.Writer, discovery bool) error {
 	options, err := parseInitArgs(args)
 	if err != nil {
 		return err
@@ -340,7 +358,10 @@ func initCommand(dir, native, cwd string, explicitDevice, explicitProject uuid.U
 	if explicitProject == uuid.Nil {
 		resolved, resolveErr := resolveCheckoutFromRows(dir, native, checkout, rows, resolveOptions{Pinned: explicitDevice, ReadOnly: true})
 		if resolveErr != nil {
-			candidates := collectInitCandidates(dir, native, rows)
+			var candidates []initCandidate
+			if !discovery {
+				candidates = collectInitCandidates(dir, native, rows)
+			}
 			switch {
 			case errors.Is(resolveErr, errOffline):
 				return failInit(out, initResult{Status: "offline", Next: "check Hub connectivity and rerun wumode init"})
@@ -359,7 +380,10 @@ func initCommand(dir, native, cwd string, explicitDevice, explicitProject uuid.U
 	} else {
 		route, err = initRoute(rows, explicitProject, explicitDevice)
 		if err != nil {
-			candidates := collectInitCandidates(dir, native, rows)
+			var candidates []initCandidate
+			if !discovery {
+				candidates = collectInitCandidates(dir, native, rows)
+			}
 			if errors.Is(err, errAmbiguous) {
 				return failInit(out, initResult{Status: "ambiguous", Candidates: candidates, Next: "choose one project_id and rerun wumode init --project-id <uuid>"})
 			}
@@ -390,6 +414,14 @@ func initCommand(dir, native, cwd string, explicitDevice, explicitProject uuid.U
 	}
 	if pending {
 		return failInit(out, initResult{Status: "access_pending", ProjectID: target.String(), HubURL: route.Origin, Next: "ask the Hub owner to approve this device/project, then rerun wumode init"})
+	}
+	if discovery {
+		for _, scope := range missing {
+			if scope == "read" {
+				return failInit(out, initResult{Status: "denied", Next: "check project read access in Hub"})
+			}
+		}
+		return writeInitResult(out, initResult{Status: "ready", ProjectID: target.String(), Next: "wumode next"})
 	}
 	if len(missing) != 0 {
 		return failInit(out, initResult{Status: "missing_scopes", ProjectID: target.String(), HubURL: route.Origin, MissingScopes: missing, Next: "ask the Hub owner to grant the missing project scopes, then rerun wumode init"})

@@ -115,7 +115,7 @@ func TestSummarizeNextFiltersSortsAndLimits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Total != 25 || len(got.Tickets) != nextTicketLimit || got.Tickets[0].Key != "WI-4" || got.Tickets[1].Key != "WI-5" || got.Tickets[2].Key != "WI-6" || got.Next != "wumode start WI-4" {
+	if got.Total != 25 || len(got.Tickets) != nextTicketLimit || got.Tickets[0].Key != "WI-4" || got.Tickets[1].Key != "WI-5" || got.Tickets[2].Key != "WI-6" || got.Next != "" {
 		t.Fatalf("unexpected summary: %+v", got)
 	}
 }
@@ -123,7 +123,7 @@ func TestSummarizeNextFiltersSortsAndLimits(t *testing.T) {
 func TestSummarizeNextDoesNotSuggestStartingAnInProgressTicket(t *testing.T) {
 	raw := []byte(`{"tasks":[{"id":"1","key":"WI-1","title":"someone else's work","state":"in_progress"}]}`)
 	got, err := summarizeNext(uuid.New(), raw)
-	if err != nil || got.Next != `wumode start --new "<title>"` {
+	if err != nil || got.Next != "" {
 		t.Fatalf("unexpected next command: %+v %v", got, err)
 	}
 }
