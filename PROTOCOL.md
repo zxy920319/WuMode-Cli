@@ -100,3 +100,37 @@ retry remaining events with their original IDs. This sends only
 `activity_observe` requests and stops at the first unconfirmed receipt.
 A new grant cannot replay a previous grant's queue. No business commands
 are retried. Re-enable collection only after resolving an access denial.
+
+## Workspace prompts and combos
+
+Run `wumode capabilities` and check `waza.list` and `combo.save` for the
+intended device and project. A legacy grant with every project scope still
+needs explicit workspace business access. Use the same CLI prefix and send
+one JSON object on stdin to `wumode manage`. Read results from `context`.
+
+```json
+{"kind":"waza","task":{"kind":"list","query":"","offset":0}}
+{"kind":"waza","task":{"kind":"get","id":"<prompt UUID>"}}
+{"kind":"waza","request_id":"<new UUID>","task":{"kind":"save","id":"<new prompt UUID>","title":"Review","body":"Review this draft.","version":0}}
+{"kind":"combo","request_id":"<new UUID>","task":{"kind":"save","id":"<combo UUID>","title":"Review cycle","steps":["<first prompt UUID>","<second prompt UUID>"],"version":0}}
+{"kind":"combo","task":{"kind":"get","id":"<combo UUID>"}}
+{"kind":"combo","request_id":"<new UUID>","task":{"kind":"delete","id":"<combo UUID>","version":1}}
+```
+
+Replace placeholders with actual UUIDs. List either library in pages of 25.
+Increase offset by 25 until the returned array is shorter. Search matches
+titles and, for prompts, the full body without regard to case. Use
+`waza choices` (task kind `choices`) for the title and ID index.
+Read all pages before deduplication. Reuse an existing ID when the intended
+text already exists. Save the full updated record with its current version,
+including the full ordered ID list for a combo. Get the record again to
+verify text and order. A combo get expands each reference to its latest
+version. Publishing an automation pins a separate snapshot.
+
+Use delete with the current version for either kind. Removing a combo keeps
+the prompts. A referenced prompt cannot be removed (422). A stale version,
+missing step or reused key with a different payload yields 409. Refresh
+before editing. Retry a lost response with the same project, session,
+request ID and payload. After a session or project change, reconcile by ID
+first. An expired or revoked credential cannot replay a receipt. No browser
+cookie or Owner impersonation is used.
