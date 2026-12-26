@@ -94,6 +94,10 @@ new `wumode` command on `PATH` (or `WUMODE_CLI` pointing at it).
 - External harness payloads can add fields. Adapters must extract only the
   identified fields and never copy the full payload into model context.
 
+Cursor discovery expects an absolute workspace path. Multiple roots, a relative
+path, or a working directory outside the declared root produce a selection
+hint. Open one project to retry. A subdirectory inside that root is valid.
+
 ## Repairing the legacy Cursor hook
 
 From the installed CLI run wumode hook repair-cursor --plan. Inspect the

@@ -123,11 +123,20 @@ func parseHookPayload(harness, sessionFlag, cwdFlag string, stdin io.Reader) (ho
 			}
 			if request.Cwd == "" {
 				request.Cwd = strings.TrimSpace(payload.Cwd)
-				if request.Cwd == "" && len(payload.WorkspaceRoots) > 1 {
-					return hookRequest{}, errAmbiguous
+			}
+			// A host working directory may be unrelated to the open workspace.
+			// Never resolve a relative path against the hook process directory.
+			if len(payload.WorkspaceRoots) > 1 || (request.Cwd != "" && !filepath.IsAbs(request.Cwd)) {
+				return hookRequest{}, errAmbiguous
+			}
+			if len(payload.WorkspaceRoots) == 1 {
+				root := strings.TrimSpace(payload.WorkspaceRoots[0])
+				if request.Cwd == "" {
+					request.Cwd = root
 				}
-				if request.Cwd == "" && len(payload.WorkspaceRoots) == 1 {
-					request.Cwd = strings.TrimSpace(payload.WorkspaceRoots[0])
+				rel, err := filepath.Rel(root, request.Cwd)
+				if !filepath.IsAbs(root) || err != nil || (rel != "." && !filepath.IsLocal(rel)) {
+					return hookRequest{}, errAmbiguous
 				}
 			}
 		}
@@ -297,7 +306,7 @@ func hookCommand(args []string, dir string, stdin io.Reader, stdout io.Writer) e
 	}
 	request, err := parseHookPayload(harness, session, cwd, stdin)
 	if err == errAmbiguous {
-		return json.NewEncoder(stdout).Encode(map[string]string{"additional_context": "WuMode: multiple workspace roots; select a project before starting work."})
+		return json.NewEncoder(stdout).Encode(map[string]string{"additional_context": "WuMode: multiple workspace roots or conflicting paths. Select one project using an absolute path before starting work."})
 	}
 	if err != nil {
 		return err
