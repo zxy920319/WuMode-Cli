@@ -127,6 +127,12 @@ func (p profile) callWithClient(client *http.Client, action string, in remote.Re
 			return out, fmt.Errorf("delivery: %s", gap.Delivery)
 		}
 	}
+	if res.StatusCode == 503 && action == "manage" && (in.Kind == "memory_work" || in.Kind == "memory_read") {
+		if res.Header.Get("WuMode-Memory-State") == "index_lag" {
+			return out, memoryLag
+		}
+		return out, memoryDown
+	}
 	if res.StatusCode == 409 && action == "manage" && in.Kind == "idea_write" {
 		var conflict struct{ Version int64 }
 		if json.NewDecoder(io.LimitReader(res.Body, 4096)).Decode(&conflict) == nil && conflict.Version > 0 {

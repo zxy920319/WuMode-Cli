@@ -58,6 +58,9 @@ func TestMemorySession(t *testing.T) {
 		switch r.URL.Query().Get("snapshot") {
 		case "old":
 			w.WriteHeader(409)
+		case "lag":
+			w.Header().Set("WuMode-Memory-State", "index_lag")
+			w.WriteHeader(503)
 		case "down":
 			w.WriteHeader(503)
 		case "deny":
@@ -79,7 +82,7 @@ func TestMemorySession(t *testing.T) {
 			t.Fatal(cmd, err)
 		}
 	}
-	for snap, msg := range map[string]string{"old": "409", "down": "503", "deny": "consent"} {
+	for snap, msg := range map[string]string{"old": "409", "down": "service unavailable", "lag": "index is catching up", "deny": "consent"} {
 		var out bytes.Buffer
 		err := hub.memory(p, device, "chunk", strings.NewReader(`{"chunk_id":"x","snapshot":"`+snap+`"}`), &out)
 		if err == nil || !strings.Contains(err.Error(), msg) || strings.Contains(err.Error(), p.Token) || out.Len() != 0 {
