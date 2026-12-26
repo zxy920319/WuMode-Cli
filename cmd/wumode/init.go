@@ -51,7 +51,18 @@ func classifyNoAccess(failures map[string]int) string {
 	return "denied"
 }
 
-func collectInitCandidates(dir, native string, rows []projectAccess) []initCandidate {
+func initDeniedNext(failures map[string]int) string {
+	switch {
+	case len(failures) == 0:
+		return "wumode connect <https-origin> <branch>"
+	case failures["revoked_or_invalid"] > 0 || failures["access_denied"] > 0:
+		return "check this device and Agent in Hub Access management before retrying"
+	default:
+		return "wumode projects --diagnostics"
+	}
+}
+
+func collectInitCandidates(native string, rows []projectAccess) []initCandidate {
 	seen := map[string]bool{}
 	out := make([]initCandidate, 0, len(rows))
 	for _, row := range rows {
@@ -61,7 +72,7 @@ func collectInitCandidates(dir, native string, rows []projectAccess) []initCandi
 		}
 		seen[key] = true
 		candidate := initCandidate{ProjectID: row.Project.String(), Origin: row.Origin}
-		if p, _, err := profileFor(dir, native, row); err == nil {
+		if p, err := profileFor(native, row); err == nil {
 			if name, err := overviewRepository(p); err == nil {
 				candidate.Repository = name
 			}
@@ -152,18 +163,20 @@ func rememberedProjectSlug(dir, origin string, project uuid.UUID) string {
 	return ""
 }
 
-func initProfileStatus(p profile) (bool, []string, error) {
+func initProfileStatus(p profile, route projectAccess) (string, []string, error) {
 	response, err := p.call("status", remote.Request{})
 	if err != nil {
-		return false, nil, err
+		return "", nil, err
 	}
 	var status struct {
+		WorkspaceID   uuid.UUID       `json:"workspace_id"`
+		Business      bool            `json:"business_access"`
 		ProjectID     uuid.UUID       `json:"project_id"`
 		Pending       bool            `json:"access_pending"`
 		ProjectScopes map[string]bool `json:"project_scopes"`
 	}
-	if json.Unmarshal(response.Context, &status) != nil || status.ProjectID != p.Project {
-		return false, nil, invalid
+	if json.Unmarshal(response.Context, &status) != nil || status.ProjectID != p.Project || response.Device != route.Device || status.WorkspaceID != route.Workspace {
+		return "", nil, invalid
 	}
 	required := []string{"read", "plan:write", "claim", "execution:start", "execution:report", "execution:complete"}
 	missing := []string{}
@@ -172,7 +185,13 @@ func initProfileStatus(p profile) (bool, []string, error) {
 			missing = append(missing, scope)
 		}
 	}
-	return status.Pending, missing, nil
+	if status.Pending {
+		if status.Business {
+			return "workspace access is active; run sync-access on the original device and project, then retry init", missing, nil
+		}
+		return "check pending access for this device and Agent in Hub", missing, nil
+	}
+	return "", missing, nil
 }
 
 func sameCheckout(a, b string) bool {
@@ -203,7 +222,7 @@ func activeCheckoutTicket(dir, native, root string, oldProject uuid.UUID, rows [
 	if err != nil {
 		return "", err
 	}
-	p, _, err := profileFor(dir, native, route)
+	p, err := profileFor(native, route)
 	if err != nil {
 		return "", err
 	}
@@ -268,11 +287,11 @@ func resolveInit(dir, native, cwd string, explicitDevice, explicitProject uuid.U
 			if status == "offline" {
 				return failInit(out, initResult{Status: "offline", Next: "check Hub connectivity and rerun wumode init --list"})
 			}
-			return failInit(out, initResult{Status: "denied", Next: "wumode connect <https-origin> <branch>"})
+			return failInit(out, initResult{Status: "denied", Next: initDeniedNext(failures)})
 		}
 		return writeInitResult(out, initResult{
 			Status:     "candidates",
-			Candidates: collectInitCandidates(dir, native, rows),
+			Candidates: collectInitCandidates(native, rows),
 			Next:       "wumode init --project-id <uuid>",
 		})
 	}
@@ -344,7 +363,7 @@ func resolveInit(dir, native, cwd string, explicitDevice, explicitProject uuid.U
 		if status == "offline" {
 			return failInit(out, initResult{Status: "offline", Next: "check Hub connectivity and rerun wumode init"})
 		}
-		return failInit(out, initResult{Status: "denied", Next: "wumode connect <https-origin> <branch>"})
+		return failInit(out, initResult{Status: "denied", Next: initDeniedNext(failures)})
 	}
 	if existing != nil {
 		rows = rowsAtOrigin(rows, existing.HubURL)
@@ -360,13 +379,13 @@ func resolveInit(dir, native, cwd string, explicitDevice, explicitProject uuid.U
 		if resolveErr != nil {
 			var candidates []initCandidate
 			if !discovery {
-				candidates = collectInitCandidates(dir, native, rows)
+				candidates = collectInitCandidates(native, rows)
 			}
 			switch {
 			case errors.Is(resolveErr, errOffline):
 				return failInit(out, initResult{Status: "offline", Next: "check Hub connectivity and rerun wumode init"})
 			case errors.Is(resolveErr, errAmbiguous):
-				return failInit(out, initResult{Status: "ambiguous", Candidates: candidates, Next: "wumode init --project-id <uuid>"})
+				return failInit(out, initResult{Status: "ambiguous", Candidates: candidates, Next: "check Hub, workspace, project and device with wumode projects --access before selecting a route"})
 			case errors.Is(resolveErr, errDenied):
 				return failInit(out, initResult{Status: "denied", Next: "verify owner authorization in Hub"})
 			case errors.Is(resolveErr, errUnresolved):
@@ -382,12 +401,12 @@ func resolveInit(dir, native, cwd string, explicitDevice, explicitProject uuid.U
 		if err != nil {
 			var candidates []initCandidate
 			if !discovery {
-				candidates = collectInitCandidates(dir, native, rows)
+				candidates = collectInitCandidates(native, rows)
 			}
 			if errors.Is(err, errAmbiguous) {
-				return failInit(out, initResult{Status: "ambiguous", Candidates: candidates, Next: "choose one project_id and rerun wumode init --project-id <uuid>"})
+				return failInit(out, initResult{Status: "ambiguous", Candidates: candidates, Next: "check Hub, workspace, project and device with wumode projects --access before selecting a route"})
 			}
-			return failInit(out, initResult{Status: "denied", Next: "verify owner authorization for this project and device"})
+			return failInit(out, initResult{Status: "denied", Next: "check this project and device with wumode projects --diagnostics"})
 		}
 		if existing != nil && existingID == explicitProject {
 			slug = existing.Slug
@@ -397,23 +416,26 @@ func resolveInit(dir, native, cwd string, explicitDevice, explicitProject uuid.U
 	}
 	target := route.Project
 
-	p, _, err := profileFor(dir, native, route)
+	p, err := profileFor(native, route)
 	if err != nil {
 		return failInit(out, initResult{Status: "denied", Next: "check the local device profile and rerun wumode init"})
 	}
-	pending, missing, err := initProfileStatus(p)
+	pendingNext, missing, err := initProfileStatus(p, route)
 	if err != nil {
 		if connectionFailed(err) {
 			return failInit(out, initResult{Status: "offline", ProjectID: target.String(), HubURL: route.Origin, Next: "check Hub connectivity and rerun wumode init"})
 		}
 		status := "unavailable"
+		if errors.Is(err, errCredentialInactive) {
+			return failInit(out, initResult{Status: "denied", ProjectID: target.String(), HubURL: route.Origin, Next: "credential inactive; check expiry or revocation in Hub Access management"})
+		}
 		if strings.Contains(err.Error(), "HTTP 401") || strings.Contains(err.Error(), "HTTP 403") || strings.Contains(err.Error(), "HTTP 404") {
 			status = "denied"
 		}
 		return failInit(out, initResult{Status: status, ProjectID: target.String(), HubURL: route.Origin, Next: "check this device's project authorization and rerun wumode init"})
 	}
-	if pending {
-		return failInit(out, initResult{Status: "access_pending", ProjectID: target.String(), HubURL: route.Origin, Next: "ask the Hub owner to approve this device/project, then rerun wumode init"})
+	if pendingNext != "" {
+		return failInit(out, initResult{Status: "access_pending", ProjectID: target.String(), HubURL: route.Origin, Next: pendingNext})
 	}
 	if discovery {
 		for _, scope := range missing {

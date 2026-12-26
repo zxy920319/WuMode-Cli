@@ -258,7 +258,7 @@ func startTicket(p profile, dir, native string, flags lifecycleFlags, stdout io.
 		return fmt.Errorf("%s is running in another session; only after authorization use %s", flags.Key, sessionCommand(native, fmt.Sprintf("wumode take %s --from %s --confirm", flags.Key, view.Continuable)))
 	}
 	if (view.State == "in_progress" || view.State == "blocked") && !view.Assigned {
-		return fmt.Errorf("%s is assigned elsewhere; identity was not changed", flags.Key)
+		return fmt.Errorf("%s is assigned elsewhere; return to its original session or wait for handoff", flags.Key)
 	}
 	if !view.Requirements.Ready || view.State != "todo" {
 		return fmt.Errorf("%s is not ready; check dependencies and state in Hub before starting", flags.Key)

@@ -76,6 +76,10 @@ func capabilityProblem(err error) string {
 }
 
 func queryCapabilities(p profile, device uuid.UUID, out io.Writer) error {
+	return routeCapabilities(p, projectAccess{Device: device}, out)
+}
+
+func routeCapabilities(p profile, route projectAccess, out io.Writer) error {
 	// A legacy Hub can reject unknown manage kinds as write operations. Never
 	// infer support from project scopes or send that request to an old Hub.
 	s, err := p.call("status", remote.Request{})
@@ -90,7 +94,7 @@ func queryCapabilities(p profile, device uuid.UUID, out io.Writer) error {
 	if json.Unmarshal(s.Context, &status) != nil {
 		return capabilityFailure(out, "invalid_response")
 	}
-	if status.Project != p.Project || device != uuid.Nil && s.Device != device {
+	if status.Project != p.Project || route.Device != uuid.Nil && s.Device != route.Device || route.Workspace != uuid.Nil && status.Workspace != route.Workspace {
 		return capabilityFailure(out, "target_mismatch")
 	}
 	if status.Version != 1 {
@@ -190,9 +194,9 @@ func checkoutCapabilities(dir, native string, out io.Writer) error {
 	if opts.Pinned != uuid.Nil && resolved.Access.Device != opts.Pinned {
 		return capabilityFailure(out, "target_mismatch")
 	}
-	p, _, err := profileFor(dir, native, resolved.Access)
-	if err != nil || p.Origin != resolved.Access.Origin {
+	p, err := profileFor(native, resolved.Access)
+	if err != nil {
 		return capabilityFailure(out, "target_mismatch")
 	}
-	return queryCapabilities(p, resolved.Access.Device, out)
+	return routeCapabilities(p, resolved.Access, out)
 }
