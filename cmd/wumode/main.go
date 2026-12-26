@@ -233,6 +233,9 @@ func ticketLifecycle(args []string) bool {
 }
 
 func run(args []string, dir, native string, stdin io.Reader, stdout io.Writer) error {
+	if len(args) > 1 && args[0] == "setup" && (args[1] == "--plan" || args[1] == "--pr-template" || args[1] == "--apply") {
+		return workflowHintCommand(".", args[1:], stdout)
+	}
 	flag, rest, err := takeSessionFlag(args)
 	if err != nil {
 		return err
