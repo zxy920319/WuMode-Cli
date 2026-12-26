@@ -111,6 +111,12 @@ func previousSkill(data []byte) bool {
 		return true
 	}
 	switch fmt.Sprintf("%x", sha256.Sum256(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n")))) {
+	case "248f956c8803a1594dfb7a524ca7a5b2cf16582c9ac26a7774e1713f2e820ab2": // 36d301b bundled skill
+		return true
+	case "a5ebb75d161660eb23d11ec37f2e256d307fe9f45e83173dc84776017ff36fe1": // 2b29a50 bundled skill
+		return true
+	case "918197abea4344c2229b50dd4f5dfbb936d9587e29cb26364864e23fd1380160": // before business access discovery
+		return true
 	case "eb13cc573e3dce1ba355d5504d15cd89ae262e58aa079d3216a4616cb3fa9e42": // before wumode init onboarding
 		return true
 	case "1e33f2e3ab5c36f95233a425f39fa774eb7b3e9e84552194ec68a82ffc2e8b8c": // before ticket preparation lifecycle
@@ -147,6 +153,10 @@ func previousSkillFile(name, file string, data []byte) bool {
 		return previousSkill(data)
 	}
 	if file == "guide.md" {
+		previousAccess := map[string]string{"wumode-desktop": "c153d715a570ca65e8835bee939adf5213eecc19a73f8af3630a9a279c4f1858", "wumode-ideas": "ae93c557ac430187f457aeca2530e36d9b785110724f849c378c28c1ebc89d90", "wumode-memory": "83bc97b81b40220a5427c97901e729b492b26baa7ad480f04a75bf3b01f10f8a", "wumode-review": "07a0822da1f6e24981a5bc340074398eb6539d9fa40a0f21109cdac818065719", "wumode-tasks": "6ef32ba6cc9b759851190f37c63c5f131bf941f034e65f3b63063ecec3c1659c"}
+		if previousAccess[name] == fmt.Sprintf("%x", sha256.Sum256(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n")))) {
+			return true
+		}
 		prev := map[string]string{"wumode-memory": "edec5451cdf3cfd45c662113b11e3edc33ec7fbabe1380557143c97c17f69736", "wumode-review": "7465ef24e470e355f28c3506ba55c79f0db8269bf866a0863db63f55712684f6", "wumode-tasks": "c6d99b3997236bb13b894802858440313e265a9083771ebb6c01967b2b8426c9"}
 		if prev[name] == fmt.Sprintf("%x", sha256.Sum256(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n")))) {
 			return true

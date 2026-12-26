@@ -224,6 +224,13 @@ func threadProfile(dir, native string) (profile, error) {
 		return profile{}, invalid
 	}
 	path := profilePath(dir, native)
+	// An obsolete thread file cannot override a current device decision.
+	// Preserve explicit per-thread choices made in the current installation.
+	if path != writeProfilePath(dir, native) {
+		if _, err := os.Lstat(writeDevicePath(dir)); !os.IsNotExist(err) {
+			path = writeProfilePath(dir, native)
+		}
+	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		p, e := load(path)
 		if e != nil || p.Native != native {
@@ -426,6 +433,7 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 	if len(args) > 0 && args[0] == "projects" && (len(args) == 1 || len(args) == 2 && (args[1] == "--access" || args[1] == "--diagnostics")) {
 		return projects(dir, native, stdout, device, args[len(args)-1])
 	}
+	profileRoot := dir
 	if len(args) >= 3 && args[0] == "--project" {
 		id, e := uuid.Parse(args[1])
 		if e != nil || id == uuid.Nil || args[1] != id.String() || native == "" || dir == "" {
@@ -498,6 +506,13 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 			return invalid
 		}
 		return nextCommand(p, stdout)
+	}
+	if len(args) > 0 && args[0] == "automation" {
+		p, err := threadProfile(dir, native)
+		if err != nil || dir == "" || native == "" || p.Token == "" || p.Native != native || !validOrigin(p.Origin) {
+			return invalid
+		}
+		return automationCommand(p, args[1:], stdin, stdout)
 	}
 	if len(args) > 0 && args[0] == "activity" {
 		p, err := threadProfile(dir, native)
@@ -715,6 +730,15 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 		return writeStatus(stdout, currentIdentity(native), out, "authorized")
 	}
 	rememberExecution(dir, native, p, out)
+	if action == "manage" && in.Kind == "create_project" {
+		// Creation already committed. Never report a failed pickup as a
+		// failed creation, or switch the caller's checkout to the new target.
+		pickup := p.createdProject(profileRoot, device, in.Object)
+		return json.NewEncoder(stdout).Encode(struct {
+			remote.Response
+			Access projectPickup `json:"project_access"`
+		}{out, pickup})
+	}
 	return json.NewEncoder(stdout).Encode(out)
 }
 

@@ -212,6 +212,30 @@ func TestLifecycleTakeShowsPreviewUntilConfirm(t *testing.T) {
 	}
 }
 
+func TestLifecycleOccupiedTicketDoesNotClaimOrPair(t *testing.T) {
+	dir, native := t.TempDir(), uuid.NewString()
+	project := uuid.New()
+	ticket := fakeTicket{id: uuid.New(), key: "WI-3", state: "blocked", version: 4, snapshot: uuid.New(), session: uuid.New()}
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("WuMode-Version", remote.Version)
+		if r.URL.Path != remote.Prefix+"context" {
+			t.Error("unexpected write or pairing")
+		}
+		json.NewEncoder(w).Encode(ticket.context())
+	}))
+	defer server.Close()
+	if err := save(devicePath(dir), profile{Origin: server.URL, Project: project, Token: "fixture", Roots: pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})}); err != nil {
+		t.Fatal(err)
+	}
+	for _, action := range []string{"start", "take"} {
+		var out bytes.Buffer
+		err := run([]string{"--project", project.String(), action, "WI-3"}, dir, native, nil, &out)
+		if err == nil || !strings.Contains(err.Error(), "assigned elsewhere") {
+			t.Fatal("missing ownership reason", err)
+		}
+	}
+}
+
 func TestLifecycleStartNewCreatesOnlyWhenAsked(t *testing.T) {
 	dir, native := t.TempDir(), uuid.NewString()
 	project := uuid.New()

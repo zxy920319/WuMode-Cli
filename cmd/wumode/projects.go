@@ -14,13 +14,15 @@ import (
 
 // projectAccess exposes only routing information verified by live status.
 type projectAccess struct {
-	Manager  uuid.UUID `json:"managed_by,omitzero"`
-	Project  uuid.UUID `json:"project_id"`
-	Device   uuid.UUID `json:"device_id"`
-	Origin   string    `json:"origin"`
-	Explicit bool      `json:"use_device_flag"`
-	Unified  bool      `json:"unified_device"`
-	Create   bool      `json:"project_create"`
+	Manager   uuid.UUID `json:"managed_by,omitzero"`
+	Project   uuid.UUID `json:"project_id"`
+	Device    uuid.UUID `json:"device_id"`
+	Origin    string    `json:"origin"`
+	Explicit  bool      `json:"use_device_flag"`
+	Unified   bool      `json:"unified_device"`
+	Create    bool      `json:"project_create"`
+	Business  bool      `json:"business_access"`
+	Workspace uuid.UUID `json:"workspace_id,omitzero"`
 }
 
 type projectProbe struct {
@@ -246,6 +248,11 @@ func (probe *projectProbe) check(native string, deadline time.Time, limit time.D
 	if time.Until(deadline) <= 0 {
 		return "timeout"
 	}
+	// A previous Witchup slot must not shadow a current WuMode decision,
+	// including revocation, on discovery or automatic pickup.
+	if probe.expected != uuid.Nil && probe.root != "" && probe.path != existingJoin(probe.root, "projects", probe.expected.String()) {
+		return "shadowed"
+	}
 	selected := probe.selection
 	if selected != nil && selected.ID != uuid.Nil && probe.expected != uuid.Nil && probe.expected != selected.ID {
 		return "shadowed"
@@ -297,11 +304,13 @@ func (probe *projectProbe) check(native string, deadline time.Time, limit time.D
 		return "probe_failed"
 	}
 	var c struct {
-		Pending   bool            `json:"access_pending"`
-		Manager   uuid.UUID       `json:"managed_by"`
-		Project   uuid.UUID       `json:"project_id"`
-		Unified   bool            `json:"unified_device"`
-		Workspace map[string]bool `json:"workspace_scopes"`
+		Pending     bool            `json:"access_pending"`
+		Manager     uuid.UUID       `json:"managed_by"`
+		Project     uuid.UUID       `json:"project_id"`
+		Unified     bool            `json:"unified_device"`
+		Workspace   map[string]bool `json:"workspace_scopes"`
+		WorkspaceID uuid.UUID       `json:"workspace_id"`
+		Business    bool            `json:"business_access"`
 	}
 	if len(r.Context) > 0 && (json.Unmarshal(r.Context, &c) != nil || c.Project != p.Project) {
 		if selected != nil && c.Project != uuid.Nil && c.Project != p.Project {
@@ -313,7 +322,7 @@ func (probe *projectProbe) check(native string, deadline time.Time, limit time.D
 		return "device_mismatch"
 	}
 	probe.pending = c.Pending && c.Unified && r.CodexDevice
-	probe.access = projectAccess{c.Manager, p.Project, r.Device, p.Origin, probe.device != uuid.Nil, c.Unified, c.Workspace["project:create"]}
+	probe.access = projectAccess{Manager: c.Manager, Project: p.Project, Device: r.Device, Origin: p.Origin, Explicit: probe.device != uuid.Nil, Unified: c.Unified, Create: c.Workspace["project:create"], Business: c.Business, Workspace: c.WorkspaceID}
 	return ""
 }
 

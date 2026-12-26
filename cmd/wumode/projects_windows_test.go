@@ -64,7 +64,7 @@ func TestIsolatedProjects(t *testing.T) {
 		t.Fatal(err)
 	}
 	var rows []projectAccess
-	if json.Unmarshal(buf.Bytes(), &rows) != nil || len(rows) != 3 || rows[2] != (projectAccess{uuid.Nil, b, device, server.URL, true, true, true}) {
+	if json.Unmarshal(buf.Bytes(), &rows) != nil || len(rows) != 3 || rows[2] != (projectAccess{Project: b, Device: device, Origin: server.URL, Explicit: true, Unified: true, Create: true}) {
 		t.Fatal("incorrect discovery")
 	}
 	buf.Reset()
@@ -134,6 +134,41 @@ func TestProjectDiagnostics(t *testing.T) {
 	probeProjects(probes, native, time.Second, 750*time.Millisecond)
 	if time.Since(start) > 2*time.Second || peak.Load() < 2 || peak.Load() > 4 || probes[0].failure != "timeout" || probes[1].access.Project != good || probes[2].failure != "revoked_or_invalid" || probes[len(probes)-1].failure != "timeout" {
 		t.Fatal("probe budget or classification", peak.Load(), probes[0].failure, probes[2].failure)
+	}
+}
+
+func TestRevokedProfileShadowsLegacyAccess(t *testing.T) {
+	dir, native := t.TempDir(), uuid.NewString()
+	id := uuid.New()
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("WuMode-Version", remote.Version)
+		if r.Header.Get("Authorization") != "Bearer current" || r.URL.Path != remote.Prefix+"status" {
+			t.Error("contacted Hub with stale profile or attempted a write")
+		}
+		w.WriteHeader(401)
+		json.NewEncoder(w).Encode(map[string]string{"machine_code": "credential_inactive"})
+	}))
+	defer server.Close()
+	p := profile{Origin: server.URL, Project: id, Token: "current", Roots: pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})}
+	slot := productJoin(dir, "projects", id.String())
+	if err := save(writeDevicePath(slot), p); err != nil {
+		t.Fatal(err)
+	}
+	p.Token = "old"
+	if err := save(writeDevicePath(legacyJoin(dir, "projects", id.String())), p); err != nil {
+		t.Fatal(err)
+	}
+	p.Native = native
+	if err := save(legacyJoin(slot, filepath.Base(writeProfilePath(slot, native))), p); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	if err := run([]string{"projects", "--access"}, dir, native, nil, &out); err != nil || out.String() != "[]\n" {
+		t.Fatal("revoked slot visible", err)
+	}
+	out.Reset()
+	if err := run([]string{"--project", id.String(), "capabilities"}, dir, native, nil, &out); err == nil || !bytes.Contains(out.Bytes(), []byte("credential_inactive")) {
+		t.Fatal("lost revocation diagnosis")
 	}
 }
 
