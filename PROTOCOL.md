@@ -201,3 +201,47 @@ before editing. Retry a lost response with the same project, session,
 request ID and payload. After a session or project change, reconcile by ID
 first. An expired or revoked credential cannot replay a receipt. No browser
 cookie or Owner impersonation is used.
+
+## Vault on Windows
+
+Use `wumode [--device DEVICE_UUID] --project PROJECT_UUID vault status` with
+the same device choice as `projects --access`. Use the same prefix for each
+subcommand below. The CLI checks live Hub authorization on every invocation.
+Only `business_access: true` on a unified device enables cross-session history
+and profile preparation. A project grant alone is insufficient.
+
+- `vault prepare` is an explicit local write for Vault 0.0.8. For the verified
+  device and origin it creates missing directories and a hard link to the
+  existing DPAPI-protected Vault product file under the old Witchup product
+  path in the current user's application data. Separate device profiles use
+  the corresponding device subdirectory. The link survives removal of one
+  filename. Disconnect or revoke in Hub to invalidate the credential. This
+  command never copies the Hub credential, replaces a conflicting file,
+  selects a directory, or grants access. System-trusted HTTPS is required.
+  Check `vault hub_status` before connecting an unbound local installation.
+- `vault status` returns the project, registration and heartbeat. For
+  `not_connected`, check the local binding. For `device_offline`, start Vault.
+  For `resource_unavailable`, check the project, Codex, local directory and
+  supported text file. For `disconnected` or access denial, stop. A ready
+  connection still requires local checks on every file.
+- `vault dispatch` accepts one JSON object on stdin. The task must be in
+  todo or in progress. Use separate fresh UUIDs for the request and run.
+  This sends the path and prompt to Hub. The local Vault process may send
+  the prompt and file to its configured model provider.
+
+  ```json
+  {"request_id":"REQUEST_UUID","object_id":"RUN_UUID","ticket_id":"TICKET_UUID","task":{"Device":"DEVICE_UUID","File":"notes/guide.md","Prompt":"Summarize","Action":"read"}}
+  ```
+- `vault history TICKET_UUID [RUN_UUID]` reads the last 50 matching runs
+  from this project and registration, including earlier chats. A queued
+  receipt only acknowledges Hub acceptance. Check device events for
+  completion and read the answer locally. No file contents or prompt are
+  included in history.
+- `vault control` takes `{"request_id":"NEW_UUID","object_id":"RUN_UUID","source":"stop"}`
+  on stdin. Supported controls are `pause`, `resume` and `stop`. An accepted
+  control or disconnected device cannot confirm a local process exited.
+
+After uncertain delivery, reconcile by run UUID first. Retry unchanged
+input with the original session, request UUID and run UUID. Never generate
+a replacement ID just because connectivity was lost. Do not retry revoked
+access with a cached profile or a different identity.

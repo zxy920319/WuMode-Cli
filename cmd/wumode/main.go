@@ -121,6 +121,9 @@ func (p profile) callWithClient(client *http.Client, action string, in remote.Re
 		}
 		return out, errors.New("FileStore unavailable, reconcile before retrying")
 	}
+	if action == "manage" && strings.HasPrefix(in.Kind, "vault_") && res.StatusCode != 200 {
+		return out, vaultProblem(res.StatusCode, res.Body)
+	}
 	if action == "manage" && (in.Kind == "waza" || in.Kind == "combo") {
 		if problem := promptProblem(res.StatusCode); problem != nil {
 			return out, problem
@@ -131,6 +134,12 @@ func (p profile) callWithClient(client *http.Client, action string, in remote.Re
 		if json.NewDecoder(io.LimitReader(res.Body, 4096)).Decode(&gap) == nil && gap.Delivery != "" {
 			return out, fmt.Errorf("delivery: %s", gap.Delivery)
 		}
+	}
+	if res.StatusCode == 503 && action == "manage" && (in.Kind == "memory_work" || in.Kind == "memory_read") {
+		if res.Header.Get("WuMode-Memory-State") == "index_lag" {
+			return out, memoryLag
+		}
+		return out, memoryDown
 	}
 	if res.StatusCode == 409 && action == "manage" && in.Kind == "idea_write" {
 		var conflict struct{ Version int64 }
@@ -413,6 +422,7 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 	if len(args) == 1 && args[0] == "idea-draft" {
 		return ideaDraft(stdin, stdout)
 	}
+	localBase := dir
 	var device uuid.UUID
 	if len(args) >= 3 && args[0] == "--device" {
 		id, e := uuid.Parse(args[1])
@@ -469,6 +479,13 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 				return invalid
 			}
 			return hub.syncAccess(dir, device, stdout)
+		}
+		if args[0] == "vault" {
+			p, err := threadProfile(slot, native)
+			if err != nil || p.Project != id {
+				return invalid
+			}
+			return p.vaultCommand(localBase, dir, device, args[1:], stdin, stdout)
 		}
 		if args[0] == "memory" {
 			if len(args) != 2 {
