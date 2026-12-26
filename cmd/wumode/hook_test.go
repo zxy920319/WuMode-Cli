@@ -226,3 +226,15 @@ func TestSafeHookSession(t *testing.T) {
 		}
 	}
 }
+func TestMemoryPointerOnlyAfterBinding(t *testing.T) {
+	for _, harness := range []string{"cursor", "dsh"} {
+		result := makeHookResult(harness, "sample", initResult{Status: "ready"}, true, nil)
+		if !strings.Contains(result.AdditionalContext, "wumode-memory") || !strings.Contains(result.AdditionalContext, "never blocks") || utf8.RuneCountInString(result.AdditionalContext) > 800 {
+			t.Fatal(result)
+		}
+		failed := makeHookResult(harness, "sample", initResult{}, false, errors.New("offline"))
+		if strings.Contains(failed.AdditionalContext, "wumode-memory") {
+			t.Fatal("unbound hook")
+		}
+	}
+}

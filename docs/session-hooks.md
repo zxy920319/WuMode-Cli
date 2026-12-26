@@ -108,3 +108,14 @@ backup if the hook file has not changed. Conflicts require a fresh review.
 
 The DSH plugin resolves WUMODE_CLI first, then the per-user installation
 under .local/bin, then PATH. A missing working directory skips discovery.
+## Memory at handoff
+
+The ready pointer reminds Cursor and DSH sessions to check the Memory skill.
+There is no implicit Memory call or transcript capture in the hook.
+Without a hook use the same commands explicitly. After memory status,
+pass {"Action":"reviews"} to memory work. A completed execution with
+not_triggered has no recorded review. For a real check, send Action review
+with Event equal to the execution UUID, a fresh RequestID and the actual
+Outcome. Use a stable reference for work without a ticket. Empty and skipped
+are different from failed. If the task result is already saved and this step
+fails, report Memory as pending without resubmitting the task.

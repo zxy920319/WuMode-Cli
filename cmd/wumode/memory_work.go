@@ -18,7 +18,7 @@ func (p profile) memoryWork(in io.Reader, out io.Writer) error {
 	}
 	kind := "memory_work"
 	switch cmd.Action {
-	case "capabilities", "lessons", "history", "changes", "diff", "events", "receipt", "preferences", "export":
+	case "reviews", "capabilities", "lessons", "history", "changes", "diff", "events", "receipt", "preferences", "export":
 		kind = "memory_read"
 	}
 	r, err := p.call("manage", remote.Request{Kind: kind, Task: body})
