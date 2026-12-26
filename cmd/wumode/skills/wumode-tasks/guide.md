@@ -1,25 +1,30 @@
 ## Device and project
 
-Run `wumode projects --access` first. Match origin and project_id.
-Prefer unified_device for new work within scope. When use_device_flag is
-true, keep `wumode --device <device_id> --project <project_id>` on every
-command, otherwise use `wumode --project <project_id>`. Check status.
-A missing default slot, unavailable Hub or old CLI does not imply missing
-consent. Check connectivity and the CLI version before onboarding.
-For an existing default profile use `wumode status`. Verify project_id,
-device_id, unified_device, expiry, project_scopes and workspace_scopes.
-Resolve ambiguous targets before writes. Do not silently switch profiles.
+Run `wumode projects --access` first. Match origin, workspace_id and project_id.
+Use `wumode --device <device_id> --project <project_id>` if use_device_flag is
+true, otherwise `wumode --project <project_id>`. Keep this prefix for every
+command. For a live execution keep its original device. Reuse an approved
+device across chats and restarts, with the current chat's own session ID.
 
-On updated Hubs, projects --access picks up owner-approved additions on the
-existing device and groups duplicate routes by managed_by. Preserve the
-original device and project prefix of any existing execution. Use sync-access
-on the selected project only for an explicitly approved pending delivery.
-Reuse valid device consent across chats. Check each project and product
-separately. Stop on denial, expiry or revocation. Only for requested onboarding
-run `wumode connect https://<hub-host> <branch>` in the checkout. The owner
-verifies the local fingerprint and selects projects and scopes in Hub.
-Vault and Memory are opt-in. Never self-approve or re-pair on reuse.
-If redemption was interrupted, check for orphan devices with the owner first.
+Check `status` and `capabilities` on that target. Verify device_id, workspace_id,
+project_id and the operation in context.operations. Only a live business_access
+decision covers future projects. A legacy unified_device or all project scopes
+alone cannot establish that decision. Respect missing routes, owner decisions
+and business prerequisites. Do not retry refusals under another identity.
+
+When create_project succeeds, confirm project_access.project_id matches the
+requested UUID. On verified, switch the explicit project prefix to that UUID,
+check capabilities, write and read back there. The checkout stays unchanged.
+If pickup is pending, check status on the original project and run sync-access
+there, then projects --access. Reconcile using the original request_id if the
+creation result is unknown. Never create again with a fresh ID to recover.
+
+Use `wumode projects --diagnostics` to investigate offline or missing routes.
+Check sandbox access and Hub version before diagnosing a refusal. Stop on
+credential_inactive, denial or revocation. Never trust cached capabilities or
+re-pair because a session changed. Only use `wumode connect https://<hub-host> <branch>`
+for requested onboarding. The owner verifies the fingerprint and approves
+the registration. Keep disconnected products disconnected.
 
 Read overview and history on the selected project. Verify published Instructions and applicable specs from context.
 
@@ -137,7 +142,12 @@ slug-only checkout against the WuMode Memory project registry. Confirm status.co
 on that prefix. Send manage JSON with kind=create_project, fresh object_id
 and request_id UUIDs, row_version=0, title, source (unique key matching
 ^[A-Z][A-Z0-9]{1,15}$) and summary. Keep the IDs for reconciliation.
-Report the returned result. Creation grants no access to the new project.
+Report project_access and verify the operation on the new project. A prior
+business decision covers new projects. Legacy creation rights alone do not.
+If an existing ticket has continuable_execution_id and the user asks to
+continue, check context and history and use take with that exact --from
+and --confirm. A conflict or another executor requires reconciliation,
+never another claim, profile switch or pairing.
 Never retry a denied operation under a different identity.
 
 ## Hub

@@ -18,6 +18,7 @@ import (
 )
 
 type bundle struct {
+	Receipt     uuid.UUID `json:"Receipt,omitzero"`
 	Device      uuid.UUID
 	Hub, Memory map[uuid.UUID]string
 	Vault       string

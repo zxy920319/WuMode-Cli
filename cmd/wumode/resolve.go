@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"io"
@@ -29,18 +28,6 @@ type resolvedProject struct {
 	Checkout checkoutFile
 	Access   projectAccess
 	Source   string
-}
-
-func accessRows(dir, native string, device uuid.UUID) ([]projectAccess, error) {
-	var buf bytes.Buffer
-	if err := discoverProjects(dir, native, &buf, device, "--access", false); err != nil {
-		return nil, err
-	}
-	var rows []projectAccess
-	if json.Unmarshal(buf.Bytes(), &rows) != nil {
-		return nil, invalid
-	}
-	return rows, nil
 }
 
 func slugMapPath(dir string) string {
@@ -100,8 +87,11 @@ func pickRoute(rows []projectAccess, project, pinned uuid.UUID) (projectAccess, 
 		if row.Project != project {
 			continue
 		}
-		if pinned != uuid.Nil && row.Device != pinned && row.Manager != pinned {
+		if pinned != uuid.Nil && row.Device != pinned {
 			continue
+		}
+		if len(matched) > 0 && (matched[0].Origin != row.Origin || matched[0].Workspace != row.Workspace) {
+			return projectAccess{}, errAmbiguous
 		}
 		matched = append(matched, row)
 	}
@@ -188,11 +178,19 @@ func resolveCheckoutWithOptions(dir, native, cwd string, opts resolveOptions) (r
 	if err != nil {
 		return resolvedProject{}, err
 	}
-	rows, err := accessRows(dir, native, uuid.Nil)
+	rows, failures, err := probeSelection(dir, native, uuid.Nil, &checkout)
 	if err != nil {
 		return resolvedProject{}, err
 	}
 	if len(rows) == 0 {
+		if len(failures) > 0 {
+			for reason := range failures {
+				if reason != "offline" && reason != "timeout" {
+					return resolvedProject{}, errDenied
+				}
+			}
+			return resolvedProject{}, errOffline
+		}
 		return resolvedProject{}, errDenied
 	}
 	return resolveCheckoutFromRows(dir, native, checkout, rows, opts)
@@ -315,7 +313,7 @@ func applyCheckout(args []string, dir, native string) ([]string, uuid.UUID, erro
 		return args, uuid.Nil, nil
 	}
 	if err != nil {
-		if args[0] == "note" || args[0] == "done" || args[0] == "sync" {
+		if errors.Is(err, errOffline) && (args[0] == "note" || args[0] == "done" || args[0] == "sync") {
 			if state, ok := checkoutExecution(dir, native); ok && state.Project != uuid.Nil {
 				prefix := []string{}
 				if state.Device != uuid.Nil {
@@ -328,7 +326,7 @@ func applyCheckout(args []string, dir, native string) ([]string, uuid.UUID, erro
 		return nil, uuid.Nil, err
 	}
 	prefix := []string{}
-	if resolved.Access.Explicit || resolved.Access.Unified {
+	if resolved.Access.Explicit {
 		prefix = append(prefix, "--device", resolved.Access.Device.String())
 	}
 	prefix = append(prefix, "--project", resolved.Access.Project.String())
@@ -341,14 +339,16 @@ func projectCommand(dir, native string, out io.Writer) error {
 		return err
 	}
 	return json.NewEncoder(out).Encode(map[string]any{
-		"project_id":   resolved.Access.Project,
-		"project_slug": resolved.Checkout.Slug,
-		"device_id":    resolved.Access.Device,
-		"origin":       resolved.Access.Origin,
-		"source":       resolved.Source,
-		"checkout":     resolved.Checkout.Root,
-		"unified":      resolved.Access.Unified,
-		"use_device":   resolved.Access.Explicit || resolved.Access.Unified,
+		"project_id":      resolved.Access.Project,
+		"project_slug":    resolved.Checkout.Slug,
+		"device_id":       resolved.Access.Device,
+		"origin":          resolved.Access.Origin,
+		"source":          resolved.Source,
+		"checkout":        resolved.Checkout.Root,
+		"unified":         resolved.Access.Unified,
+		"use_device":      resolved.Access.Explicit,
+		"workspace_id":    resolved.Access.Workspace,
+		"business_access": resolved.Access.Business,
 	})
 }
 

@@ -90,11 +90,11 @@ func connectionFailed(err error) bool {
 	return err != nil && strings.Contains(err.Error(), "HTTPS connection failed")
 }
 
-func localTicket(dir, native, key string) (executionState, bool) {
+func localTicket(dir, native, key string, project uuid.UUID) (executionState, bool) {
 	var found executionState
 	count := 0
 	for _, state := range loadExecutions(dir) {
-		if state.Native == native && strings.EqualFold(state.TicketKey, key) && state.Execution != uuid.Nil {
+		if state.Project == project && state.Native == native && strings.EqualFold(state.TicketKey, key) && state.Execution != uuid.Nil {
 			found = state
 			count++
 		}
@@ -193,7 +193,7 @@ func syncItem(p profile, dir, native string, item queueItem) (queueItem, error) 
 		_ = saveQueueItem(dir, item)
 		return item, err
 	}
-	if !fresh.Assigned || fresh.Execution == nil || *fresh.Execution != item.Execution {
+	if item.Project != p.Project || item.Native != native || (item.Device != uuid.Nil && fresh.Device != item.Device) || fresh.Ticket == nil || *fresh.Ticket != item.Ticket || !fresh.Assigned || fresh.Execution == nil || *fresh.Execution != item.Execution {
 		item.Status = queueConflict
 		item.Detail = "execution ownership changed; local record kept"
 		_ = saveQueueItem(dir, item)
