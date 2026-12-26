@@ -89,11 +89,8 @@ func summarizeNext(project uuid.UUID, raw json.RawMessage) (nextResult, error) {
 	for _, row := range rows {
 		items = append(items, row.ticket)
 	}
-	next := `wumode start --new "<title>"`
-	if len(items) > 0 && items[0].State == "todo" {
-		next = "wumode start " + items[0].Key
-	}
-	return nextResult{ProjectID: project.String(), Tickets: items, Total: total, Next: next}, nil
+	// History is a list of candidates, not an instruction to start work.
+	return nextResult{ProjectID: project.String(), Tickets: items, Total: total}, nil
 }
 
 func nextCommand(p profile, out io.Writer) error {

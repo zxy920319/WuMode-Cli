@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -122,7 +123,10 @@ func parseHookPayload(harness, sessionFlag, cwdFlag string, stdin io.Reader) (ho
 			}
 			if request.Cwd == "" {
 				request.Cwd = strings.TrimSpace(payload.Cwd)
-				if request.Cwd == "" && len(payload.WorkspaceRoots) > 0 {
+				if request.Cwd == "" && len(payload.WorkspaceRoots) > 1 {
+					return hookRequest{}, errAmbiguous
+				}
+				if request.Cwd == "" && len(payload.WorkspaceRoots) == 1 {
 					request.Cwd = strings.TrimSpace(payload.WorkspaceRoots[0])
 				}
 			}
@@ -160,8 +164,8 @@ func hookSessionPrefix(harness, raw string) string {
 }
 
 func prefixHookCommand(next, prefix string) string {
-	if prefix != "" && strings.HasPrefix(next, "wumode ") {
-		return prefix + " " + strings.TrimPrefix(next, "wumode ")
+	if prefix != "" {
+		return strings.ReplaceAll(next, "wumode ", prefix+" ")
 	}
 	return next
 }
@@ -200,12 +204,31 @@ func makeHookResult(harness, raw string, parsed initResult, ready bool, initErr 
 	} else {
 		text = "WuMode ready: next: " + next
 	}
+	if ready {
+		text += ". Read only on entry. For requested changes, check project rules and match the goal to a ticket first. Never start the first candidate by default. Push a work branch and open a PR."
+	}
 	return hookResult{Status: status, ProjectID: parsed.ProjectID, Next: next, AdditionalContext: limitHookContext(text)}
 }
 
 func runInitForHook(dir, cwd string, id sessionIdentity) (initResult, bool, error) {
+	// Only read-only discovery may outlive the host's deadline.
+	type reply struct {
+		result initResult
+		ready  bool
+		err    error
+	}
+	ch := make(chan reply, 1)
+	go func() { v, ok, err := discoverProject(dir, cwd, id); ch <- reply{v, ok, err} }()
+	select {
+	case r := <-ch:
+		return r.result, r.ready, r.err
+	case <-time.After(4 * time.Second):
+		return initResult{Status: "timeout", Next: "continue locally or retry wumode next later"}, false, errOffline
+	}
+}
+func discoverProject(dir, cwd string, id sessionIdentity) (initResult, bool, error) {
 	var out bytes.Buffer
-	err := initCommand(dir, id.Native, cwd, uuid.Nil, uuid.Nil, []string{"--non-interactive"}, &out)
+	err := resolveInit(dir, id.Native, cwd, uuid.Nil, uuid.Nil, nil, &out, true)
 	var parsed initResult
 	decodeErr := json.Unmarshal(out.Bytes(), &parsed)
 	if decodeErr != nil {
@@ -218,6 +241,9 @@ func runInitForHook(dir, cwd string, id sessionIdentity) (initResult, bool, erro
 // calls the same init that a human or Agent would call, and returns a short
 // pointer. It never creates a ticket, calls next, or loads a skill.
 func hookCommand(args []string, dir string, stdin io.Reader, stdout io.Writer) error {
+	if len(args) > 0 && args[0] == "repair-cursor" {
+		return repairCursor(args[1:], stdout)
+	}
 	if len(args) == 1 && args[0] == "list" {
 		_, err := stdout.Write(append(bytes.TrimSpace(hookCatalogData), '\n'))
 		return err
@@ -270,6 +296,9 @@ func hookCommand(args []string, dir string, stdin io.Reader, stdout io.Writer) e
 		return fmt.Errorf("wumode hook: harness %q is catalogued but has no implemented adapter", harness)
 	}
 	request, err := parseHookPayload(harness, session, cwd, stdin)
+	if err == errAmbiguous {
+		return json.NewEncoder(stdout).Encode(map[string]string{"additional_context": "WuMode: multiple workspace roots; select a project before starting work."})
+	}
 	if err != nil {
 		return err
 	}
