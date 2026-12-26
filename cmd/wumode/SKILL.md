@@ -57,6 +57,18 @@ retrospectives use wumode-review, Memory and Vault use wumode-memory,
 and Desktop uses wumode-desktop. If a capability is absent, state the gap
 and continue independent work. Never substitute another identity.
 
+## Interactive automation
+
+Check `capabilities` and `automation discover` in the selected project.
+Use `automation admin catalog`, `get`, `draft`, `preview`, `publish`, then
+preview the target revision before `select`. Keep the inspected version and
+preview digest. Activation and invocation are distinct. For an explicit
+call, send `definition_id`, `ticket_id` and a fresh `request_id` to
+`automation invoke`. Reconcile a lost response using `automation reconcile`
+with the same key. Use `automation admin runs` to monitor a ticket.
+Business access covers interactive work. Preserve owner confirmation,
+background device delegation and delivery policy.
+
 ## WuMode Space charter
 
 For projects using shared principles follow their current published instructions
