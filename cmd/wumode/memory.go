@@ -48,6 +48,25 @@ func (hub profile) memory(p profile, device uuid.UUID, action string, in io.Read
 	if action == "status" {
 		return json.NewEncoder(out).Encode(map[string]any{"project_id": p.Project, "scope": access.Scope})
 	}
+	if action == "work" {
+		return hub.memoryWork(in, out)
+	}
+	if action == "local-charter" {
+		var data bytes.Buffer
+		if err := hub.memoryWork(strings.NewReader("{\"Action\":\"capabilities\"}"), &data); err != nil {
+			return err
+		}
+		var caps struct {
+			LocalGit bool
+			Head     string
+		}
+		if json.Unmarshal(data.Bytes(), &caps) != nil || !caps.LocalGit || caps.Head == "" {
+			return memoryDenied
+		}
+		raw, _ := json.Marshal(map[string]string{"commit": caps.Head})
+		in = bytes.NewReader(raw)
+		action = "charter"
+	}
 	if action == "charter" {
 		return p.readCharter(in, out, func(path string, body []byte) ([]byte, error) {
 			return p.memoryFetch(client, "/api/memory/v1/"+path, body)
@@ -83,7 +102,7 @@ func (p profile) memoryRequest(action string, in io.Reader) (string, []byte, err
 		return action, body, err
 	case "document", "chunk":
 		var key, snap string
-		if json.Unmarshal(fields[action+"_id"], &key) != nil || key == "" || key == "." || key == ".." || strings.ContainsAny(key, "/\\") || json.Unmarshal(fields["snapshot"], &snap) != nil || snap == "" {
+		if json.Unmarshal(fields[action+"_id"], &key) != nil || key == "" || key == "." || key == ".." || strings.ContainsAny(key, "\\\x00") || (action == "chunk" && strings.Contains(key, "/")) || json.Unmarshal(fields["snapshot"], &snap) != nil || snap == "" {
 			return "", nil, invalid
 		}
 		q := url.Values{"project_id": {id}, "snapshot": {snap}}
