@@ -424,7 +424,7 @@ func resolveInit(dir, native, cwd string, explicitDevice, explicitProject uuid.U
 		return writeInitResult(out, initResult{Status: "ready", ProjectID: target.String(), Next: "wumode next"})
 	}
 	if len(missing) != 0 {
-		return failInit(out, initResult{Status: "missing_scopes", ProjectID: target.String(), HubURL: route.Origin, MissingScopes: missing, Next: "ask the Hub owner to grant the missing project scopes, then rerun wumode init"})
+		return failInit(out, initResult{Status: "missing_scopes", ProjectID: target.String(), HubURL: route.Origin, MissingScopes: missing, Next: "ask the Hub owner to check this device and agent in Access management, then rerun wumode init"})
 	}
 
 	if existing != nil && existingID != target {
