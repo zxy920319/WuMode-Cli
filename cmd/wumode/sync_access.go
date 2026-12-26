@@ -66,7 +66,7 @@ func (p profile) syncAccess(dir string, device uuid.UUID, out io.Writer) error {
 				return invalid
 			}
 			old.Native = p.Native
-			if _, e := old.call("status", remote.Request{}); e != coreHTTPError(401) && e != coreHTTPError(403) {
+			if _, e := old.call("status", remote.Request{}); !errors.Is(e, coreHTTPError(401)) && e != coreHTTPError(403) {
 				return errors.New("existing project slot preserved; check Hub grants")
 			}
 		}

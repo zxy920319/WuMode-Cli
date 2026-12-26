@@ -24,6 +24,7 @@ type projectAccess struct {
 }
 
 type projectProbe struct {
+	selection        *checkoutFile
 	path, root       string
 	pending          bool
 	device, expected uuid.UUID
@@ -36,6 +37,12 @@ func projects(dir, native string, out io.Writer, device uuid.UUID, mode string) 
 }
 
 func probeAccess(dir, native string, device uuid.UUID) ([]projectAccess, map[string]int, error) {
+	return probeSelection(dir, native, device, nil)
+}
+
+// Exclude unrelated profiles before contacting a Hub. Otherwise an offline
+// project can mask a revoked grant on the selected checkout.
+func probeSelection(dir, native string, device uuid.UUID, selection *checkoutFile) ([]projectAccess, map[string]int, error) {
 	if dir == "" || native == "" {
 		return nil, nil, invalid
 	}
@@ -44,7 +51,7 @@ func probeAccess(dir, native string, device uuid.UUID) ([]projectAccess, map[str
 		add := func(path string, expected uuid.UUID) {
 			for _, candidate := range []string{profilePath(path, native), devicePath(path)} {
 				if _, err := os.Stat(candidate); !os.IsNotExist(err) {
-					probes = append(probes, projectProbe{path: path, root: root, device: id, expected: expected})
+					probes = append(probes, projectProbe{path: path, root: root, device: id, expected: expected, selection: selection})
 					return
 				}
 			}
@@ -239,7 +246,14 @@ func (probe *projectProbe) check(native string, deadline time.Time, limit time.D
 	if time.Until(deadline) <= 0 {
 		return "timeout"
 	}
+	selected := probe.selection
+	if selected != nil && selected.ID != uuid.Nil && probe.expected != uuid.Nil && probe.expected != selected.ID {
+		return "shadowed"
+	}
 	p, err := threadProfile(probe.path, native)
+	if selected != nil && err == nil && ((selected.ID != uuid.Nil && p.Project != selected.ID) || (selected.HubURL != "" && p.Origin != selected.HubURL)) {
+		return "shadowed"
+	}
 	if err != nil || p.Project == uuid.Nil || p.Token == "" || !validOrigin(p.Origin) || probe.expected != uuid.Nil && p.Project != probe.expected {
 		return "invalid_profile"
 	}
@@ -266,8 +280,13 @@ func (probe *projectProbe) check(native string, deadline time.Time, limit time.D
 	start := time.Now()
 	r, err := p.callWithClient(client, "status", remote.Request{})
 	if err != nil {
+		// Capabilities distinguishes the selected grant's cause. Keep the
+		// existing aggregate categories for projects --diagnostics and init.
+		if selected != nil {
+			return capabilityProblem(err)
+		}
 		switch err {
-		case coreHTTPError(401):
+		case errCredentialInactive, coreHTTPError(401):
 			return "revoked_or_invalid"
 		case coreHTTPError(403), coreHTTPError(404):
 			return "access_denied"
@@ -285,6 +304,9 @@ func (probe *projectProbe) check(native string, deadline time.Time, limit time.D
 		Workspace map[string]bool `json:"workspace_scopes"`
 	}
 	if len(r.Context) > 0 && (json.Unmarshal(r.Context, &c) != nil || c.Project != p.Project) {
+		if selected != nil && c.Project != uuid.Nil && c.Project != p.Project {
+			return "target_mismatch"
+		}
 		return "probe_failed"
 	}
 	if probe.device != uuid.Nil && (probe.device != r.Device || !c.Unified) {

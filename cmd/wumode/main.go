@@ -35,6 +35,10 @@ func validOrigin(raw string) bool {
 	return err == nil && u.Scheme == "https" && u.Hostname() != "" && u.User == nil && raw == "https://"+u.Host && !strings.ContainsAny(u.Host, "%, \t")
 }
 
+var errCoreConnection = errors.New("HTTPS connection failed; retry writes with the original request_id")
+var errCoreVersion = errors.New("incompatible Core version")
+var errCredentialInactive = fmt.Errorf("%w: credential inactive", coreHTTPError(401))
+
 type coreHTTPError int
 
 func (e coreHTTPError) Error() string { return fmt.Sprintf("Core returned HTTP %d", int(e)) }
@@ -93,11 +97,19 @@ func (p profile) callWithClient(client *http.Client, action string, in remote.Re
 	setVersionHeader(req.Header, remote.Version)
 	res, err := client.Do(req)
 	if err != nil {
-		return out, errors.New("HTTPS connection failed; retry writes with the original request_id")
+		return out, errCoreConnection
 	}
 	defer res.Body.Close()
 	if protocolVersion(res.Header) != remote.Version {
-		return out, errors.New("incompatible Core version")
+		return out, errCoreVersion
+	}
+	if res.StatusCode == 401 && (action == "status" || action == "manage" && in.Kind == "capabilities") {
+		var detail struct {
+			Code string `json:"machine_code"`
+		}
+		if json.NewDecoder(io.LimitReader(res.Body, 4096)).Decode(&detail) == nil && detail.Code == "credential_inactive" {
+			return out, errCredentialInactive
+		}
 	}
 	if action == "files" && res.StatusCode == 503 {
 		var problem struct{ Code string }
@@ -376,6 +388,12 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 	if len(args) > 0 && args[0] == "execution" {
 		return executionCommand(dir, args[1:], stdout)
 	}
+	if len(args) > 0 && args[0] == "capabilities" {
+		if len(args) != 1 {
+			return invalid
+		}
+		return checkoutCapabilities(dir, native, stdout)
+	}
 	args, _, err := applyCheckout(args, dir, native)
 	if err != nil {
 		return err
@@ -419,6 +437,15 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 				slot = dir
 			}
 			p, err := threadProfile(slot, native)
+			if len(args) == 1 && args[0] == "capabilities" {
+				if err != nil {
+					return capabilityFailure(stdout, "unconfigured")
+				}
+				if p.Project != id {
+					return capabilityFailure(stdout, "target_mismatch")
+				}
+				return queryCapabilities(p, device, stdout)
+			}
 			if err != nil || p.Project != id {
 				return invalid
 			}
