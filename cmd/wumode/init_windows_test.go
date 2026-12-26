@@ -228,6 +228,9 @@ func TestInitMissingScopesDoesNotWriteConfig(t *testing.T) {
 	if json.Unmarshal(out.Bytes(), &result) != nil || result.Status != "missing_scopes" || len(result.MissingScopes) == 0 {
 		t.Fatalf("unexpected result: %s", out.String())
 	}
+	if !strings.Contains(result.Next, "device and agent in Access management") {
+		t.Fatal("missing owner review guidance")
+	}
 	if _, err := os.Stat(projectConfigPath(root)); !os.IsNotExist(err) {
 		t.Fatal("config written with incomplete authorization")
 	}
