@@ -121,6 +121,11 @@ func (p profile) callWithClient(client *http.Client, action string, in remote.Re
 		}
 		return out, errors.New("FileStore unavailable, reconcile before retrying")
 	}
+	if action == "manage" && (in.Kind == "waza" || in.Kind == "combo") {
+		if problem := promptProblem(res.StatusCode); problem != nil {
+			return out, problem
+		}
+	}
 	if res.StatusCode == 422 {
 		var gap struct{ Delivery string }
 		if json.NewDecoder(io.LimitReader(res.Body, 4096)).Decode(&gap) == nil && gap.Delivery != "" {
