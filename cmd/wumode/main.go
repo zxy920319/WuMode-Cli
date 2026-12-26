@@ -488,6 +488,13 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 		}
 		return nextCommand(p, stdout)
 	}
+	if len(args) > 0 && args[0] == "automation" {
+		p, err := threadProfile(dir, native)
+		if err != nil || dir == "" || native == "" || p.Token == "" || p.Native != native || !validOrigin(p.Origin) {
+			return invalid
+		}
+		return automationCommand(p, args[1:], stdin, stdout)
+	}
 	if len(args) > 0 && args[0] == "activity" {
 		p, err := threadProfile(dir, native)
 		if err != nil || dir == "" || native == "" || p.Token == "" || !validOrigin(p.Origin) {
