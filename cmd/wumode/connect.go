@@ -98,6 +98,7 @@ func connect(dir, native, origin, branch string, out io.Writer) error {
 	challenge := sha256.Sum256(raw[:])
 	link := origin + "/owner/#connect=" + hex.EncodeToString(challenge[:])
 	fmt.Fprintf(out, "Codex · %s · %x\n", origin, challenge[:6])
+	fmt.Fprintln(out, "Verify this fingerprint in Hub. Only the owner can authorize this device and agent for shared resources and all current and future projects. Cancel if the fingerprint differs.")
 	if err = openConsent(link); err != nil {
 		return errors.New("could not open consent page")
 	}
@@ -133,5 +134,5 @@ func connect(dir, native, origin, branch string, out io.Writer) error {
 		}
 		return json.NewEncoder(out).Encode(map[string]any{"device_id": b.Device, "projects": len(b.Hub), "use_device_flag": separate})
 	}
-	return errors.New("device approval timed out")
+	return errors.New("device approval timed out; check Devices in Hub before starting a new connection")
 }

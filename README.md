@@ -75,3 +75,26 @@ and base64 Data. Repeat those fields on import with Preview, Selected
 Use Confirm only for reviewed replacements or irreversible forget.
 Read activity and pending before deciding on candidates. A lost response
 can be reconciled via receipt with Receipt equal to the original RequestID.
+
+## Interactive automation
+
+Use `wumode capabilities` for current access and `wumode automation discover` for
+active project revisions. An empty discovery result can mean there is no active
+mapping. With business access, no extra manager or per-revision approval is
+needed. Unattended Assistant delegation remains independent.
+
+Use the same project and device flags as for other commands. Pipe one JSON object
+to `automation <action>` or `automation admin <kind>`. The CLI wraps the existing
+`manage` automation request, preserving the top-level `request_id`. The response
+is in `context`. For example, `automation admin impact` takes a prompt or combo
+`id`, and `automation admin runs` takes `ticket_id` and an optional `offset`.
+
+Use `admin catalog`, `admin get`, `admin draft`, `admin preview`, `admin publish`,
+then preview the revision before `admin select`. Supply the current version and
+preview where required. For `automation invoke` supply `definition_id`,
+`ticket_id` and a fresh UUID as `request_id`. If interrupted, use
+`automation reconcile` with that original request ID before retrying.
+`automation admin run` wraps a nested `request` for monitoring or control.
+Only the assigned session can submit the current step. Owner confirmation
+and external delivery policy still apply. The generic `manage` form remains
+available for existing integrations.
