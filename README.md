@@ -47,3 +47,30 @@ Do not commit device credentials, grants, tokens, personal hostnames, or local p
 ## Install
 
 Do not replace an existing PATH client unless you intend to switch the installed binary. Build into a separate directory first, then run `wumode.exe doctor`.
+
+## Memory commands
+
+With the selected device and project prefix run `memory status` first.
+Use `memory work` for JSON commands on stdin, as described in the
+[bundled guide](cmd/wumode/skills/wumode-memory/guide.md).
+Use `memory local-charter` after Hub activates local Git. A Hub without
+this capability still supports `memory charter` with an independently
+verified commit. Do not silently skip verification.
+
+The owner can use `wumode memory owner https://your-hub` without a project.
+Send one envelope such as `{"Command":{"Action":"list","Query":"design"}}`
+via stdin. The command uses an ephemeral owner session on the configured
+HTTPS origin. Password-based installations accept Password in the envelope
+from protected stdin only. Never put it in command arguments or shell history.
+For a project action set EnableProjectMemory to true in the envelope and
+Project to its UUID inside Command. This opts in for that session only.
+
+Save requires ID, RequestID (different UUIDs), Revision (0 to add), Title,
+Body and Category (preference, habit, goal, note). Use history with ID, then
+save with the latest revision to restore an earlier entry. For diff and
+export supply Entries with ID and Revision. For preview supply Filename
+and base64 Data. Repeat those fields on import with Preview, Selected
+(zero-based) and RequestID. Use organize then apply for duplicate cleanup.
+Use Confirm only for reviewed replacements or irreversible forget.
+Read activity and pending before deciding on candidates. A lost response
+can be reconciled via receipt with Receipt equal to the original RequestID.
