@@ -1,6 +1,6 @@
 # Session hooks
 
-WuMode needs one thing at an Agent session's start: bind the checkout to the
+WuMode needs one thing at an Agent session's start: identify the checkout in the
 already-authorized project and return a very short pointer. Harness hook payloads
 and registration files differ. The harness facts live in one place,
 [`cmd/wumode/hooks/catalog.json`](../cmd/wumode/hooks/catalog.json), and the
@@ -22,7 +22,7 @@ wumode hook session-start --harness dsh --agent-session <id> --cwd <path>
 
 `wumode hook` is sessionless. A harness adapter supplies the session id and cwd;
 the command parses only the fields listed in its catalog row and invokes the
-same `wumode init` binding logic. It does not call `next`, create a ticket,
+read-only project resolver with a four-second deadline. Only project read access is needed. It never writes checkout configuration. It does not call `next`, create a ticket,
 load `ticket-rubric`, claim/start work, call `connect`, or store credentials.
 
 The short pointer is capped at 800 characters. For Cursor it is the only field
@@ -93,3 +93,14 @@ new `wumode` command on `PATH` (or `WUMODE_CLI` pointing at it).
   A model that drops the `--session cursor:<id>` prefix will get no session.
 - External harness payloads can add fields. Adapters must extract only the
   identified fields and never copy the full payload into model context.
+
+## Repairing the legacy Cursor hook
+
+From the installed CLI run wumode hook repair-cursor --plan. Inspect the
+target and CLI path. Use --apply PLAN with that digest to replace just the
+known deleted PowerShell wrapper. Open a fresh conversation to verify the
+project hint. Use --rollback PLAN with the same executable to restore the
+backup if the hook file has not changed. Conflicts require a fresh review.
+
+The DSH plugin resolves WUMODE_CLI first, then the per-user installation
+under .local/bin, then PATH. A missing working directory skips discovery.

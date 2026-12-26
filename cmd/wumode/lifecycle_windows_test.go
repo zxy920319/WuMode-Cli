@@ -16,20 +16,21 @@ import (
 )
 
 type fakeTicket struct {
-	mu         sync.Mutex
-	id         uuid.UUID
-	key        string
-	state      string
-	version    int64
-	snapshot   uuid.UUID
-	execution  uuid.UUID
-	assigned   bool
-	session    uuid.UUID
-	continuing uuid.UUID
-	created    int
-	writes     []string
-	lastKey    uuid.UUID
-	definition map[string]any
+	parent, unready bool
+	mu              sync.Mutex
+	id              uuid.UUID
+	key             string
+	state           string
+	version         int64
+	snapshot        uuid.UUID
+	execution       uuid.UUID
+	assigned        bool
+	session         uuid.UUID
+	continuing      uuid.UUID
+	created         int
+	writes          []string
+	lastKey         uuid.UUID
+	definition      map[string]any
 }
 
 func (f *fakeTicket) context() remote.Response {
@@ -52,7 +53,7 @@ func (f *fakeTicket) context() remote.Response {
 		def = map[string]any{"acceptance": []map[string]any{{"id": "AC-1", "required": true, "text": "works"}}}
 	}
 	out.Context, _ = json.Marshal(map[string]any{
-		"leaf": true,
+		"leaf": !f.parent, "ready": !f.unready,
 		"ticket": map[string]any{
 			"title": "Fixture", "type": "general", "prepared": true, "definition": def,
 		},
@@ -118,6 +119,15 @@ func TestLifecycleStartNoteDoneAndExactMatch(t *testing.T) {
 	if err := run([]string{"--project", project.String(), "start", "login screen"}, dir, native, nil, &out); err == nil {
 		t.Fatal("title start succeeded")
 	}
+	for _, parent := range []bool{false, true} {
+		hub.parent = parent
+		hub.unready = !parent
+		if err := run([]string{"--project", project.String(), "start", "WI-7"}, dir, native, nil, &out); err == nil || len(hub.writes) != 0 {
+			t.Fatal("unready or group was claimed", hub.writes)
+		}
+	}
+	hub.parent = false
+	hub.unready = false
 	if hub.created != 0 {
 		t.Fatal("start created a ticket from a title")
 	}

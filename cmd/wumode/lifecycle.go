@@ -195,6 +195,16 @@ func readTicket(p profile, key string) (ticketView, error) {
 	return view, nil
 }
 
+func sessionCommand(native, command string) string {
+	id := currentIdentity(native)
+	if id.Agent == "cursor" {
+		if raw, ok := safeHookSession(id.Raw); ok {
+			return prefixHookCommand(command, hookSessionPrefix(id.Agent, raw))
+		}
+	}
+	return command
+}
+
 func startTicket(p profile, dir, native string, flags lifecycleFlags, stdout io.Writer) error {
 	if flags.Title != "" {
 		created, err := createTicket(p, flags.Title)
@@ -213,7 +223,7 @@ func startTicket(p profile, dir, native string, flags lifecycleFlags, stdout io.
 		} else {
 			return json.NewEncoder(stdout).Encode(lifecycleResult("created", view, map[string]any{
 				"ready": false,
-				"next":  "load ticket-rubric and run wumode prepare " + created,
+				"next":  sessionCommand(native, "load ticket-rubric and run wumode prepare "+created),
 			}))
 		}
 	}
@@ -227,32 +237,41 @@ func startTicket(p profile, dir, native string, flags lifecycleFlags, stdout io.
 	if view.State == "done" {
 		return fmt.Errorf("%s is already done", flags.Key)
 	}
+	if view.Requirements.Leaf == nil || !*view.Requirements.Leaf {
+		return fmt.Errorf("%s: select an executable leaf ticket", flags.Key)
+	}
 	if !view.Requirements.Ticket.Prepared {
+		if view.Requirements.Ticket.Type != "general" {
+			return fmt.Errorf("%s requires a project code-ticket plan", flags.Key)
+		}
 		_ = json.NewEncoder(stdout).Encode(lifecycleResult("needs_refinement", view, map[string]any{
 			"ready": false,
-			"next":  "load ticket-rubric and run wumode prepare " + flags.Key,
+			"next":  sessionCommand(native, "load ticket-rubric and run wumode prepare "+flags.Key),
 		}))
-		return fmt.Errorf("%s is not ready; Next step: load ticket-rubric and run wumode prepare %s", flags.Key, flags.Key)
+		return fmt.Errorf("%s is not ready; Next step: load ticket-rubric and run %s", flags.Key, sessionCommand(native, "wumode prepare "+flags.Key))
 	}
 	if view.Assigned && view.Execution != nil {
 		rememberExecution(dir, native, p, view.Response)
 		return json.NewEncoder(stdout).Encode(lifecycleResult("resumed", view, nil))
 	}
 	if view.Continuable != nil {
-		return fmt.Errorf("%s is running in another session; use take %s --from %s --confirm", flags.Key, flags.Key, view.Continuable)
+		return fmt.Errorf("%s is running in another session; only after authorization use %s", flags.Key, sessionCommand(native, fmt.Sprintf("wumode take %s --from %s --confirm", flags.Key, view.Continuable)))
 	}
 	if view.State == "in_progress" && !view.Assigned {
 		return fmt.Errorf("%s is assigned elsewhere; identity was not changed", flags.Key)
+	}
+	if !view.Requirements.Ready || view.State != "todo" {
+		return fmt.Errorf("%s is not ready; check dependencies and state in Hub before starting", flags.Key)
+	}
+	workspace, err := workspaceReport(p, view)
+	if err != nil {
+		return err
 	}
 	if !view.Assigned {
 		view, err = writeTicket(p, dir, native, "claim", view, remote.Request{}, flags.Confirm)
 		if err != nil {
 			return err
 		}
-	}
-	workspace, err := workspaceReport(p, view)
-	if err != nil {
-		return err
 	}
 	view, err = writeTicket(p, dir, native, "start", view, remote.Request{Workspace: workspace}, flags.Confirm)
 	if err != nil {
@@ -494,7 +513,10 @@ func prepareTicket(p profile, args []string, stdin io.Reader, stdout io.Writer) 
 	if err != nil {
 		return err
 	}
-	next := "wumode start " + key
+	next := ""
+	if fresh.Requirements.Ready && fresh.Requirements.Leaf != nil && *fresh.Requirements.Leaf {
+		next = sessionCommand(p.Native, "wumode start "+key)
+	}
 	if err := json.NewEncoder(stdout).Encode(map[string]any{
 		"ticket_key":  key,
 		"state":       fresh.State,

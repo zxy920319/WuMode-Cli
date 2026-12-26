@@ -148,7 +148,7 @@ func TestInitWritesConfigAndNextUsesIt(t *testing.T) {
 	}
 	var next nextResult
 	if json.Unmarshal(out.Bytes(), &next) != nil || next.ProjectID != project.String() ||
-		next.Total != 1 || len(next.Tickets) != 1 || next.Tickets[0].Key != "WI-7" || next.Next != "wumode start WI-7" {
+		next.Total != 1 || len(next.Tickets) != 1 || next.Tickets[0].Key != "WI-7" || next.Next != "" {
 		t.Fatalf("unexpected next result: %s", out.String())
 	}
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 
@@ -14,8 +15,7 @@ func hookTestHub(t *testing.T, native string) (dir, root, project string, server
 	dir = t.TempDir()
 	projectID, device := uuid.New(), uuid.New()
 	scopes := map[string]bool{
-		"read": true, "plan:write": true, "claim": true,
-		"execution:start": true, "execution:report": true, "execution:complete": true,
+		"read": true,
 	}
 	server := initTestHub(t, native, device, scopes, "")
 	t.Cleanup(server.Close)
@@ -56,9 +56,8 @@ func TestCursorHookInitializesAndReturnsOnlyShortPointer(t *testing.T) {
 		!strings.Contains(context, "wumode --session cursor:"+raw+" next") {
 		t.Fatalf("pointer = %q", context)
 	}
-	config, err := readProjectConfig(projectConfigPath(root))
-	if err != nil || config.ProjectID != project {
-		t.Fatalf("project config: %+v %v", config, err)
+	if _, err := os.Stat(projectConfigPath(root)); !os.IsNotExist(err) {
+		t.Fatalf("startup wrote project config: %v", err)
 	}
 }
 
@@ -81,9 +80,8 @@ func TestDSHHookInitializesFromExplicitSessionAndCwd(t *testing.T) {
 		!strings.Contains(response.AdditionalContext, "WuMode ready: project_id="+project) {
 		t.Fatalf("dsh hook result = %+v", response)
 	}
-	config, err := readProjectConfig(projectConfigPath(root))
-	if err != nil || config.ProjectID != project {
-		t.Fatalf("project config: %+v %v", config, err)
+	if _, err := os.Stat(projectConfigPath(root)); !os.IsNotExist(err) {
+		t.Fatalf("startup wrote project config: %v", err)
 	}
 }
 
