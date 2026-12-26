@@ -18,6 +18,22 @@ func TestPickRouteKeepsPinnedDevice(t *testing.T) {
 	}
 }
 
+func TestImplicitRouteRejectsConflictingHubs(t *testing.T) {
+	project := uuid.New()
+	_, err := pickRoute([]projectAccess{{Project: project, Origin: "https://first.example"}, {Project: project, Origin: "https://second.example"}}, project, uuid.Nil)
+	if err != errAmbiguous {
+		t.Fatal("conflicting Hubs silently resolved")
+	}
+}
+
+func TestPinnedDeviceCannotUseManagementAlias(t *testing.T) {
+	project, device := uuid.New(), uuid.New()
+	_, err := pickRoute([]projectAccess{{Project: project, Device: uuid.New(), Manager: device, Unified: true}}, project, device)
+	if err != errDenied {
+		t.Fatal("management alias used as execution identity")
+	}
+}
+
 func TestApplyCheckoutLeavesExplicitFlags(t *testing.T) {
 	args := []string{"--project", uuid.NewString(), "status"}
 	got, _, err := applyCheckout(args, t.TempDir(), uuid.NewString())
