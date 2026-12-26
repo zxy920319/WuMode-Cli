@@ -25,6 +25,7 @@ credential_inactive, denial or revocation. Never trust cached capabilities or
 re-pair because a session changed. Only use `wumode connect https://<hub-host> <branch>`
 for requested onboarding. The owner verifies the fingerprint and approves
 the registration. Keep disconnected products disconnected.
+If redemption was interrupted, check for orphan devices with the owner before reconnecting.
 
 Read overview and history on the selected project. Verify published Instructions and applicable specs from context.
 
@@ -120,3 +121,27 @@ and Outcome. Retry identical payloads with the same RequestID or read
 a project receipt with Action receipt and Receipt set to the RequestID.
 A saved_pending_index receipt needs reconciliation before reuse.
 On 409 reload current data before proposing another revision.
+
+## Explicit maintenance with workspace access
+
+Use the selected project's `memory status` to check `business_access`.
+Use `memory work` with `{"Action":"capabilities"}` to check the actual
+source and maintenance options. Check `Scope: "personal"` separately.
+Browser reading controls are independent of agent access.
+
+For user-requested maintenance under confirmed business access, pass
+`Decision: "explicit"` to save or propose. Use a fresh RequestID for
+each write and the actual ID and Revision for edits. This path does not
+change automatic capture settings. Keep the rules above for automatic
+work and for older grants. Do not copy private details into shared text.
+
+- Read personal notes with `{"Scope":"personal","Action":"list"}` and use
+  history with the same scope and the requested ID. Preserve Origin.
+- Read project lessons with `{"Action":"lessons"}`. Supply Evidence for
+  project saves. Check pending and activity to verify unpublished work.
+- For global or space sharing, propose the generalized entry with its
+  target scope. A space proposal needs Space. Leave approval to the owner.
+
+After an index delay retry against a current snapshot. Check service
+availability on a connection failure. Stop on revoked access. Do not pair
+again or present cached content as a current read.

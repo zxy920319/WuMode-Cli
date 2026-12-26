@@ -153,6 +153,9 @@ func previousSkillFile(name, file string, data []byte) bool {
 		return previousSkill(data)
 	}
 	if file == "guide.md" {
+		if name == "wumode-memory" && fmt.Sprintf("%x", sha256.Sum256(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n")))) == "a9088ce8768a281aa0b5a2600713b1c930c52e23cfdc0e3f4eab6c64be6284eb" {
+			return true
+		}
 		previousAccess := map[string]string{"wumode-desktop": "c153d715a570ca65e8835bee939adf5213eecc19a73f8af3630a9a279c4f1858", "wumode-ideas": "ae93c557ac430187f457aeca2530e36d9b785110724f849c378c28c1ebc89d90", "wumode-memory": "83bc97b81b40220a5427c97901e729b492b26baa7ad480f04a75bf3b01f10f8a", "wumode-review": "07a0822da1f6e24981a5bc340074398eb6539d9fa40a0f21109cdac818065719", "wumode-tasks": "6ef32ba6cc9b759851190f37c63c5f131bf941f034e65f3b63063ecec3c1659c"}
 		if previousAccess[name] == fmt.Sprintf("%x", sha256.Sum256(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n")))) {
 			return true

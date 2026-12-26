@@ -18,7 +18,7 @@ func (p profile) memoryWork(in io.Reader, out io.Writer) error {
 	}
 	kind := "memory_work"
 	switch cmd.Action {
-	case "reviews", "capabilities", "lessons", "history", "changes", "diff", "events", "receipt", "preferences", "export":
+	case "list", "pending", "activity", "preview", "organize", "reviews", "capabilities", "lessons", "history", "changes", "diff", "events", "receipt", "preferences", "export":
 		kind = "memory_read"
 	}
 	r, err := p.call("manage", remote.Request{Kind: kind, Task: body})
@@ -73,9 +73,12 @@ func (p profile) ownerMemory(in io.Reader, out io.Writer) error {
 		}
 		res, e := client.Do(req)
 		if e != nil {
-			return nil, memoryDenied
+			return nil, memoryDown
 		}
 		defer res.Body.Close()
+		if res.Header.Get("WuMode-Memory-State") == "index_lag" {
+			return nil, memoryLag
+		}
 		if res.StatusCode < 200 || res.StatusCode >= 300 {
 			return nil, fmt.Errorf("Memory %s HTTP %d", route, res.StatusCode)
 		}

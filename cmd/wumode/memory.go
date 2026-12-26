@@ -14,7 +14,9 @@ import (
 	"github.com/zxy920319/WuMode-Cli/internal/remote"
 )
 
-var memoryDenied = errors.New("Memory access unavailable: check project and device consent")
+var memoryDenied = errors.New("Memory access denied: check the project, device and agent consent")
+var memoryLag = errors.New("503: Memory index is catching up. Retry after sync, without reconnecting the device")
+var memoryDown = errors.New("503: Memory service unavailable. Check the service and retry")
 
 func (hub profile) memory(p profile, device uuid.UUID, action string, in io.Reader, out io.Writer) error {
 	if p.Project != hub.Project || p.Origin != hub.Origin || p.Token == "" || p.Native == "" || !bytes.Equal(p.Roots, hub.Roots) {
@@ -25,9 +27,10 @@ func (hub profile) memory(p profile, device uuid.UUID, action string, in io.Read
 		return err
 	}
 	var scope struct {
-		Project uuid.UUID `json:"project_id"`
-		Read    bool      `json:"memory_read"`
-		Unified bool      `json:"unified_device"`
+		Project  uuid.UUID `json:"project_id"`
+		Read     bool      `json:"memory_read"`
+		Unified  bool      `json:"unified_device"`
+		Business bool      `json:"business_access"`
 	}
 	if json.Unmarshal(status.Context, &scope) != nil || scope.Project != p.Project || !scope.Read || !scope.Unified || status.Device.String() != p.Native || device != uuid.Nil && device != status.Device {
 		return memoryDenied
@@ -46,7 +49,7 @@ func (hub profile) memory(p profile, device uuid.UUID, action string, in io.Read
 		return memoryDenied
 	}
 	if action == "status" {
-		return json.NewEncoder(out).Encode(map[string]any{"project_id": p.Project, "scope": access.Scope})
+		return json.NewEncoder(out).Encode(map[string]any{"project_id": p.Project, "scope": access.Scope, "device_id": status.Device, "business_access": scope.Business})
 	}
 	if action == "work" {
 		return hub.memoryWork(in, out)
@@ -61,7 +64,7 @@ func (hub profile) memory(p profile, device uuid.UUID, action string, in io.Read
 			Head     string
 		}
 		if json.Unmarshal(data.Bytes(), &caps) != nil || !caps.LocalGit || caps.Head == "" {
-			return memoryDenied
+			return errors.New("local Memory source unavailable, check the configured repository")
 		}
 		raw, _ := json.Marshal(map[string]string{"commit": caps.Head})
 		in = bytes.NewReader(raw)
@@ -142,7 +145,9 @@ func (p profile) memoryFetch(client *http.Client, path string, body []byte) ([]b
 	}
 	defer res.Body.Close()
 	switch res.StatusCode {
-	case 401, 403, 404:
+	case 404:
+		return nil, errors.New("404: Memory item or project not found in the accessible library")
+	case 401, 403:
 		return nil, memoryDenied
 	case 409:
 		if strings.HasSuffix(path, "/context") {
@@ -150,7 +155,10 @@ func (p profile) memoryFetch(client *http.Client, path string, body []byte) ([]b
 		}
 		return nil, errors.New("409: repeat memory search for a current snapshot")
 	case 503:
-		return nil, errors.New("503: retry after Memory sync or publication recovers")
+		if res.Header.Get("WuMode-Memory-State") == "index_lag" {
+			return nil, memoryLag
+		}
+		return nil, memoryDown
 	case 200:
 	default:
 		return nil, fmt.Errorf("Memory HTTP %d", res.StatusCode)
