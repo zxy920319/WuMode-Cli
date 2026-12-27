@@ -183,6 +183,12 @@ func verifyDocument(reader PublicationReader, ticket, snapshot uuid.UUID, d pack
 }
 
 func readPack(req packRequest, project uuid.UUID, route projectAccess, call packCall, memory ...memoryOpener) (pack.Result, error) {
+	return readPackWith(req, project, route, call, nil, memory...)
+}
+
+type afterCompile func(readerIdentity, pack.Input, pack.Result) (pack.Result, error)
+
+func readPackWith(req packRequest, project uuid.UUID, route projectAccess, call packCall, afterCompile afterCompile, memory ...memoryOpener) (pack.Result, error) {
 	var pinned readerIdentity
 	var id uuid.UUID
 	if req.ID != "" {
@@ -222,7 +228,11 @@ func readPack(req packRequest, project uuid.UUID, route projectAccess, call pack
 		if req.Mode != "pointer" && req.Memory == "required" && input.Basis.MemorySnapshot == "" {
 			return pack.Result{}, pack.Fail("required_unavailable")
 		}
-		return pack.Compile(input, pack.Options{Mode: req.Mode, Purpose: req.Purpose, Format: req.Format, Budget: req.Budget})
+		result, err := pack.Compile(input, pack.Options{Mode: req.Mode, Purpose: req.Purpose, Format: req.Format, Budget: req.Budget})
+		if err != nil || afterCompile == nil {
+			return result, err
+		}
+		return afterCompile(who, input, result)
 	}
 	return pack.Result{}, pack.Fail("source_changed")
 }

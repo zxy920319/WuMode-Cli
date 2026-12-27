@@ -182,6 +182,9 @@ func sharedIdentity(id sessionIdentity) sessionIdentity {
 }
 
 func sessionlessCommand(args []string) bool {
+	if local := packArgs(args); len(local) == 2 && local[0] == "context-baseline" && local[1] == "forget" {
+		return true
+	}
 	if len(args) == 0 {
 		return false
 	}

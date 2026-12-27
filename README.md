@@ -117,6 +117,59 @@ Use `"mode":"pointer"` for a minimal reference and `"format":"json"` for
 structured blocks. See the [read contract](PROTOCOL.md#context-preview)
 and [recall guide](docs/context-recall.md).
 
+## Check what changed in the same session
+
+Use this only while the original handoff is still in context. New sessions
+should read the full handoff under their own permissions. The examples below
+use a synthetic ticket that requires no Memory sources. Keep the same project
+and device flags throughout the online reads.
+
+First, read the full result. This step saves nothing.
+
+```powershell
+$request = @{ticket_key="OLD-17"; mode="full"; memory="off"}
+$view = $request | ConvertTo-Json -Compress | wumode --project $project compile-context | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0) { throw "Full handoff unavailable" }
+$view.payload
+```
+
+Only after the user explicitly marks this result as viewed, save its local
+baseline. The client checks that the content ID still matches a fresh read.
+If the source changed, read and review the new result before saving.
+
+```powershell
+$save = $request + @{viewed_content_id=$view.content_id}
+$saved = $save | ConvertTo-Json -Compress | wumode --project $project context-baseline save | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0) { throw "Baseline was not saved" }
+$saved.baseline_id
+```
+
+To check for changes later in that session, keep the same authorized
+sources and purpose. Set `context_present` only if the original result
+is still available to the reader.
+
+```powershell
+$delta = @{ticket_key="OLD-17"; mode="delta"; memory="off"; baseline_id=$saved.baseline_id; context_present=$true}
+$changes = $delta | ConvertTo-Json -Compress | wumode --project $project compile-context | ConvertFrom-Json
+if ($LASTEXITCODE -eq 0) { $changes.payload } else { $changes }
+```
+
+Check changed criteria and evidence against the cited sources. An unmatched
+item or changed selection can return `partial` (exit 7). An omission alone
+cannot prove withdrawal. The comparison never advances the baseline. For
+`baseline_required` during comparison, start with a fresh full read. If
+save returns this error, check that Windows allows the CLI to create its
+protected store in the user profile. Continue with full reads if storage
+is unavailable. On access denial, stop.
+Windows protects the manifest with DPAPI. The [baseline protocol](PROTOCOL.md#local-context-baselines)
+lists scope and retention limits.
+
+To remove this baseline locally, even offline, run the following command.
+
+```powershell
+@{baseline_id=$saved.baseline_id} | ConvertTo-Json -Compress | wumode context-baseline forget
+```
+
 ## Build and test
 
 ```bash
