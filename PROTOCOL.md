@@ -274,3 +274,36 @@ After uncertain delivery, reconcile by run UUID first. Retry unchanged
 input with the original session, request UUID and run UUID. Never generate
 a replacement ID just because connectivity was lost. Do not retry revoked
 access with a cached profile or a different identity.
+
+## Context preview
+
+The local compile-context command accepts one UTF-8 JSON object at most
+16 KiB, with exactly one ticket_key or ticket_id. Optional device and
+project flags precede the command. Modes are pointer and preview. Purpose
+defaults to handoff and may also be review, resume or recovery. Audience
+is self. Format is markdown or json. budget_units counts rendered Unicode
+code points from 512 to 128000 and defaults to 32000. The envelope is capped
+at 2 MiB. No model is invoked. Full, delta and mandatory Memory retrieval
+are unavailable at this stage. Optional topics and include_shared never
+expand access or cause a Memory request.
+
+The adapter reuses remote v1 status, advertised capabilities and context,
+including immutable publication pages. It pins the ticket UUID and rechecks
+versions and access before returning. One whole retry is allowed on drift.
+No compiler action is sent to Hub. No execution journal, grant pickup or
+configuration update is performed. Prefer an explicit project when multiple
+registrations exist. Do not forward the package. Recipients resolve the
+minimal pointer under their own permissions.
+
+Read status, missing, restrictions and sources in the JSON envelope. The
+citations object maps block IDs to zero-based source indices. Exit codes
+are 0 for a pointer, 2 invalid request, 3 denied, 4 source drift, 5 budget
+too small, 6 unavailable source, 7 partial preview and 8 unsupported mode,
+version or invalid data. Errors contain no ticket text. An older client can
+still use context. No exit code confirms a write, execution or delivery.
+
+The pure compiler and portable fixtures match WuMode-Hub 437a60a. To check
+the snapshot compare internal/core/contextpack in both repositories and run
+go test ./internal/core/contextpack ./cmd/wumode. The Windows journey uses
+a disposable TLS test service and temporary profile. Set WUMODE_TEST_CLIENT_EXE
+to the absolute test executable to exercise the process exit codes.

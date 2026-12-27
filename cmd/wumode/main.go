@@ -418,6 +418,9 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 		}
 		return checkoutCapabilities(dir, native, stdout)
 	}
+	if isPackCommand(args) {
+		return contextPackCommand(args, dir, native, stdin, stdout)
+	}
 	args, _, err := applyCheckout(args, dir, native)
 	if err != nil {
 		return err
@@ -779,6 +782,10 @@ func writeStatus(stdout io.Writer, id sessionIdentity, out any, authorization st
 func main() {
 	dir, _ := os.UserConfigDir()
 	if err := run(os.Args[1:], dir, "", os.Stdin, os.Stdout); err != nil {
+		var result packExit
+		if errors.As(err, &result) {
+			os.Exit(int(result))
+		}
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
 	}

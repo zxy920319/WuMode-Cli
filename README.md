@@ -29,8 +29,25 @@ Copied protocol packages:
 - `internal/core/repository`
 - `internal/core/executioncontext`
 - `internal/core/canonical`
+- `internal/core/contextpack` (pure compiler, controls and preview fixtures)
 
 When Hub changes the remote or Desktop wire format, update these copies from Hub and keep the compatibility tests.
+
+## Read a ticket preview
+
+Use the authorized project UUID and an existing ticket. In PowerShell, with
+`$project` set to that UUID, replace the example ticket key before running:
+
+```powershell
+$view = '{"ticket_key":"OLD-17"}' | wumode --project $project compile-context | ConvertFrom-Json
+$view.payload
+$view.missing
+```
+
+Exit 7 returns a usable partial preview. The CLI has not verified progress
+or loaded the shared charter from Memory. Check the original requirements
+and evidence before acting. For a minimal handoff, set `"mode":"pointer"`.
+For structured blocks, set `"format":"json"`. See [the read contract](PROTOCOL.md#context-preview).
 
 ## Build and test
 
