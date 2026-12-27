@@ -203,6 +203,26 @@ and keep the verified project and device prefix. In PowerShell, with the
 project UUID in `$project`, a default route looks like this.
 
 ```powershell
+$preview = '{"ticket_key":"OLD-17"}' | wumode --project $project compile-context | ConvertFrom-Json
+$preview.payload
+$preview.missing
+```
+
+The default compact preview helps locate the latest reported progress,
+blockers and visible evidence. Preserve the reported order of recovery
+steps. A title clue for a missing Goal is provisional. Check parent rules,
+dependencies and required acceptance criteria before acting. Missing
+mandatory ancestor criteria still prevent a full result.
+
+When `include_shared` is omitted, the reader checks the applicable required
+charter without widening ordinary search. Preserve explicit
+`"include_shared":false` and `"memory":"off"` choices. If that excludes a
+required source, report the gap. Do not retry with broader access.
+
+Request the complete seven-question handoff explicitly. The default full
+budget is 64000 Unicode code points. Preserve any smaller requested budget.
+
+```powershell
 $pack = '{"ticket_key":"OLD-17","mode":"full","purpose":"handoff","format":"json"}' | wumode --project $project compile-context | ConvertFrom-Json
 $pack.status
 $pack.payload
@@ -220,8 +240,12 @@ the missing evidence. Review these questions in order.
 6. What remains open?
 7. What is the next authorized step?
 
-Check `missing`, `conflicts`, `omitted` and `restrictions`. Keep historical
-reports separate from current evidence. A merge alone cannot prove deployment.
+Check `missing`, `conflicts`, `omitted` and `restrictions`. Use the original
+`context` and `evidence` reads for details. Keep historical and self-reported
+results separate from current verification. Check each repository's PR and
+commit, and the recorded basis for parent closure. A merge or a closed
+parent alone cannot prove deployment. Reconcile uncertain receipts before
+repeating any operation.
 Reading the package never sends `ack` or authorizes execution. Recheck live
 context, ownership and any stop before acting. Share only an authorized
 `"mode":"pointer"` so the recipient reads with their own access.
@@ -231,6 +255,18 @@ If `full` lacks required current sources, restore them or explicitly request
 compare fresh context and recompile. On `budget_required`, raise `budget_units`
 within the limit. Stop on denial. If an older CLI or Hub lacks support,
 read context and history directly and identify what could not be verified.
+
+For changes in the same session, use `"mode":"delta"` with the saved
+`baseline_id` and `"context_present":true` only if the original full result
+remains in context. Save a baseline only after the user explicitly marks
+that result as viewed. If context is missing or the client returns
+`baseline_required`, request a fresh full handoff. Never infer withdrawal
+from an omitted source.
+
+With Memory enabled, omitting `include_shared` now binds the baseline to
+automatic charter access. Review the full result again and save only after
+the user marks it viewed. Explicit true, explicit false and Memory off retain
+their previous bindings.
 
 ## Hub
 

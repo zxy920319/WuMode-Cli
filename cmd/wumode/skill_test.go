@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -116,11 +117,76 @@ func TestSyncSkill(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		for _, required := range []string{"compile-context", `"mode":"full"`, `"mode":"preview"`, "citations", "sources", "ack", "history"} {
+		for _, required := range []string{"compile-context", `"mode":"full"`, `"mode":"preview"`, "64000", "include_shared", `"memory":"off"`, "citations", "sources", "ack", "history"} {
 			if !bytes.Contains(body, []byte(required)) {
 				t.Errorf("%s missing handoff guidance for %s", file, required)
 			}
 		}
+	}
+}
+
+// Exercise the exact bundled files without shipping duplicate copies in the
+// binary. A source archive or shallow checkout may lack this Git object.
+func TestSkillUpgradeFromCC08(t *testing.T) {
+	const revision = "7a784ba6c1b1c303029e85045d429cfda5fb40cb"
+	if exec.Command("git", "cat-file", "-e", revision+"^{commit}").Run() != nil {
+		t.Skip("CC-08 revision unavailable")
+	}
+	for _, file := range []struct{ name, leaf, source string }{
+		{"wumode", skillFile, "cmd/wumode/SKILL.md"},
+		{"wumode-tasks", "guide.md", "cmd/wumode/skills/wumode-tasks/guide.md"},
+	} {
+		t.Run(file.name, func(t *testing.T) {
+			original, err := exec.Command("git", "cat-file", "blob", revision+":"+file.source).Output()
+			if err != nil {
+				t.Fatal(err)
+			}
+			home := t.TempDir()
+			if err := manageSelection(home, "sync", file.name, io.Discard); err != nil {
+				t.Fatal(err)
+			}
+			dir := filepath.Join(home, ".agents", "skills", file.name)
+			path := filepath.Join(dir, file.leaf)
+			current, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			check := func(want string) {
+				t.Helper()
+				status, err := skillStatus(home, file.name, file.leaf, string(current))
+				if err != nil || status != want {
+					t.Fatalf("status %s, want %s, error %v", status, want, err)
+				}
+			}
+			for _, old := range [][]byte{original, bytes.ReplaceAll(original, []byte("\n"), []byte("\r\n"))} {
+				if err := os.WriteFile(path, old, 0600); err != nil {
+					t.Fatal(err)
+				}
+				check("updatable")
+			}
+			if err := manageSelection(home, "update", file.name, io.Discard); err != nil {
+				t.Fatal(err)
+			}
+			check("current")
+			backs, err := filepath.Glob(filepath.Join(dir, "previous-*.bak"))
+			if err != nil || len(backs) != 1 {
+				t.Fatal("missing original backup", err)
+			}
+			if backup, err := os.ReadFile(backs[0]); err != nil || !bytes.Equal(backup, bytes.ReplaceAll(original, []byte("\n"), []byte("\r\n"))) {
+				t.Fatal("backup differs from installed file")
+			}
+			edited := append(original, []byte("local edit")...)
+			if err := os.WriteFile(path, edited, 0600); err != nil {
+				t.Fatal(err)
+			}
+			check("protected")
+			if err := manageSelection(home, "sync", file.name, io.Discard); !errors.Is(err, modified) {
+				t.Fatal("accepted local edit")
+			}
+			if got, err := os.ReadFile(path); err != nil || !bytes.Equal(got, edited) {
+				t.Fatal("local edit changed")
+			}
+		})
 	}
 }
 

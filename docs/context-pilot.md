@@ -1,5 +1,32 @@
 # Isolated context pilot
 
+## Repeat a local model comparison
+
+Use Python 3.10+ and a trusted offline llama.cpp server on loopback.
+Use synthetic cases by default. For authorized local tests, check the
+project, snapshot, reader, version and permissions for each input before
+running. Remove private fields first. The additional pattern filter in
+the runner cannot identify every form of sensitive text. Keep the
+answers private and disable prompt logging on the local server.
+
+Feed one JSON object per line. Each arm is a separate request. Use the
+same four questions and define the expected facts before reviewing answers.
+For example, with the local model ID `trial` on port 18094:
+
+```powershell
+$case = @{case="EX-1"; question="1.状态？2.完成了什么？3.未完成什么？4.下一步？"; arms=@{raw=@{state="blocked"; progress="首批完成"; remaining="尾批待查"}; preview="受阻。首批完成，尾批待查。先核对解除条件。"}}
+$case | ConvertTo-Json -Compress -Depth 8 | python -X utf8 scripts/context_trial.py --model trial
+```
+
+Compare the currently authorized context, evidence and charter against
+the prior preview and the new ticket-only default. Do not send failed
+packages as empty answers. List failures and partial reads separately.
+Record input tokens, elapsed inference time, completion status and per-question
+hits. The runner does not retrieve tickets or write prompts to disk.
+Run `python -B scripts/test_context_trial.py` for offline transport tests.
+
+## In-process pilot
+
 Run `go test ./cmd/wumode -run "^TestPilot" -count=1 -v` and
 `go vet ./cmd/wumode`. Both passed on Windows amd64 with Go 1.27.5.
 The tests use the CC-05 OLD-17 fixture, remote v1, context-facts v1 and

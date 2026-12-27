@@ -83,6 +83,25 @@ Run `wumode compile-context --help` without signing in. For a live read, set
 `$project` to an authorized project UUID and replace OLD-17 with the ticket key.
 If the route requires a device, keep `--device $device` before `--project`.
 
+Start with the ticket key for a compact preview. Check the latest report,
+the order of steps to clear a blocker and the available completion records.
+
+```powershell
+$preview = '{"ticket_key":"OLD-17"}' | wumode --project $project compile-context | ConvertFrom-Json
+$preview.payload
+$preview.missing
+```
+
+Exit 7 means the preview has gaps. A title shown in place of an empty Goal
+is a clue. Check the current requirements before acting. For completed work,
+look up the original evidence for each repository and the reason a parent
+ticket was closed. Reports, historical receipts and merges cannot confirm
+that a change is running in production.
+
+Request `full` explicitly for the seven questions and complete requirements.
+It defaults to 64000 Unicode code points. A smaller explicit budget still
+applies. Missing required acceptance criteria on a parent block full output.
+
 ```powershell
 $view = '{"ticket_key":"OLD-17","mode":"full","purpose":"handoff"}' | wumode --project $project compile-context | ConvertFrom-Json
 if ($LASTEXITCODE -eq 0) {
@@ -100,8 +119,11 @@ reasons, verified results, open work and next step. The example also shows the
 sources for question 5. Check the cited records, including failures. Leave
 unknowns open where evidence is missing.
 
-If current required sources are unavailable, `full` fails. To inspect gaps,
-explicitly request a preview. This is also the default when you omit `mode`.
+When Memory is available, omitting `include_shared` permits checking the
+project's required charter. Ordinary searches remain project-scoped.
+Use `"include_shared":false` to exclude shared material, or `"memory":"off"`
+to skip Memory entirely. These choices can leave a required source
+unavailable. If `full` fails, inspect the gaps with an explicit preview.
 
 ```powershell
 $preview = '{"ticket_key":"OLD-17","mode":"preview"}' | wumode --project $project compile-context | ConvertFrom-Json
@@ -110,7 +132,8 @@ $preview.conflicts
 $preview.omitted
 ```
 
-Exit 7 returns a partial preview. Refresh `context` after source changes.
+Refresh `context` after source changes. For original records, read
+`evidence` using the resolved ticket UUID and the same project access.
 For older versions without the compiler, use `context` and `history` directly.
 Reading never sends `ack` or authorizes execution. Keep the package private.
 Use `"mode":"pointer"` for a minimal reference and `"format":"json"` for
@@ -123,6 +146,11 @@ Use this only while the original handoff is still in context. New sessions
 should read the full handoff under their own permissions. The examples below
 use a synthetic ticket that requires no Memory sources. Keep the same project
 and device flags throughout the online reads.
+
+After upgrading, if Memory is enabled and you omit `include_shared`, the
+automatic charter scope needs a new baseline. Review the current full result
+and save only after explicit confirmation. Explicit true, explicit false and
+`"memory":"off"` retain their previous bindings.
 
 First, read the full result. This step saves nothing.
 

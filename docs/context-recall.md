@@ -1,7 +1,24 @@
 # Read linked Ideas and Memory in a context preview
 
-Use an existing project UUID, ticket and session. The example uses synthetic
-ticket data. Keep the same device flag as the current project registration.
+Use an existing project UUID, ticket and session. Start with a synthetic
+ticket key and no other fields. Keep the same device flag as the current
+project registration.
+
+```powershell
+$preview = '{"ticket_key":"OLD-17"}' | wumode --project $project compile-context | ConvertFrom-Json
+$preview.payload
+$preview.missing
+```
+
+The default compact preview includes available reported progress and
+filtered completion records. Check the recorded sequence for resolving
+blockers. For a closed ticket, follow the cited receipt to inspect individual
+repository results or a parent's closure record. Self-reports, past results
+and merges cannot establish current deployment. For details, read the
+original ticket and evidence under the same authorization.
+
+Supply topics for a focused lookup. Only request ordinary shared results
+when authorized and wanted.
 
 ```powershell
 $view = '{"ticket_key":"OLD-17","topics":["Waza","Harness"],"include_shared":true}' | wumode --project $project compile-context | ConvertFrom-Json
@@ -40,9 +57,18 @@ unverified excerpts remain unknown. The reader never opens private sessions.
 The current device must have independent Memory access for this project,
 origin and trust roots. The reader checks authorization before and after the
 read, obtains the active branch tip through Memory work capabilities and
-checks the project with spaces. Every search and expansion uses the same
-`include_shared` setting. It defaults to false. A required shared policy
-outside the requested scope limits the preview. The charter reader checks
+checks the project with spaces. For ordinary retrieval, every search and
+expansion uses the same scope. The required charter has a narrower path.
+
+| Request | Project-required charter | Ordinary shared material |
+|---|---|---|
+| Omit `include_shared` | Check the applicable publication and authorized charter | Excluded |
+| `"include_shared":false` | Excluded | Excluded |
+| `"include_shared":true` | Check the applicable publication and authorized charter | Only within current access |
+| `"memory":"off"` | No Memory read | No Memory read |
+
+If a required policy cannot be checked, report the gap. A preview is still
+useful for diagnosis. Do not retry with a wider scope. The charter reader checks
 the Hub publication digest and the Memory charter document against the
 same verified main tip and active snapshot.
 
@@ -57,7 +83,9 @@ links from retrieved material.
 The planner uses up to four distinct short queries, each with a limit of
 eight. Explicit document IDs take priority, followed by supplied topics,
 ticket tags, tool names and purpose. Ordinary tickets without any such
-terms need no guessed topic. A charter-only lookup uses the charter ID.
+terms need no guessed topic. For a charter-only read, use the authorized
+snapshot from spaces. On older preview services that omit this snapshot,
+a charter ID search can locate the snapshot. Its hits are never expanded.
 Results from different queries are combined using reciprocal rank fusion
 with a constant of 60. Ties use document ID, first line and chunk ID.
 At most two chunks per document and twelve optional chunks in total are

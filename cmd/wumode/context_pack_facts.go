@@ -97,20 +97,53 @@ func (r packReader) loadFacts(initial remote.Response, report uuid.UUID) (pack.F
 	return f, nil
 }
 
-func (r packReader) confirmFacts(row remote.Response, first pack.Facts) error {
+type checkedFacts struct {
+	compact  pack.Facts
+	outcomes [32]byte
+}
+
+// The facts revision does not cover the receipt body or additional repositories.
+// Compare the authorized outcome list independently, including additions.
+func outcomeVersion(row, ledger remote.Response) ([32]byte, error) {
+	var data struct {
+		Ticket    uuid.UUID
+		TicketKey string
+		Outcomes  json.RawMessage
+	}
+	if ledger.Provenance != "ledger" || json.Unmarshal(ledger.Evidence, &data) != nil ||
+		data.Ticket != *row.Ticket || data.TicketKey != row.TicketKey {
+		return [32]byte{}, errDenied
+	}
+	return sha256.Sum256(data.Outcomes), nil
+}
+
+func (r packReader) confirmFacts(row remote.Response, first checkedFacts) error {
+	if first.outcomes != ([32]byte{}) {
+		ledger, err := r.factRead("evidence", row, uuid.Nil)
+		if err != nil {
+			return err
+		}
+		version, err := outcomeVersion(row, ledger)
+		if err != nil {
+			return err
+		}
+		if version != first.outcomes {
+			return pack.Fail("source_changed")
+		}
+	}
 	last, err := r.loadFacts(row, uuid.Nil)
 	if err != nil {
 		return err
 	}
 	// as_of is a read timestamp. Never compare it as a revision.
-	last.AsOf = first.AsOf
-	if !reflect.DeepEqual(first, last) {
+	last.AsOf = first.compact.AsOf
+	if !reflect.DeepEqual(first.compact, last) {
 		return pack.Fail("source_changed")
 	}
 	return nil
 }
 
-func (r packReader) projectFacts(req packRequest, row remote.Response, v packView, in *pack.Input) (*pack.Facts, error) {
+func (r packReader) projectFacts(req packRequest, row remote.Response, v packView, in *pack.Input) (*checkedFacts, error) {
 	compact, err := r.loadFacts(row, uuid.Nil)
 	var ledger remote.Response
 	if err == nil {
@@ -167,7 +200,24 @@ func (r packReader) projectFacts(req packRequest, row remote.Response, v packVie
 		}
 		b.Text = safePackLinks(b.Text)
 	}
-	return &compact, nil
+	extra, err := projectReceipts(row, ledger, f)
+	if err != nil {
+		return nil, err
+	}
+	checked := &checkedFacts{compact: compact}
+	if row.State == "done" {
+		checked.outcomes, err = outcomeVersion(row, ledger)
+		if err != nil {
+			return nil, err
+		}
+	}
+	for _, block := range extra {
+		if block.ID == "facts/progress" {
+			in.Blocks = slices.DeleteFunc(in.Blocks, func(b pack.Block) bool { return b.ID == block.ID })
+		}
+		in.Blocks = append(in.Blocks, block)
+	}
+	return checked, nil
 }
 
 func (t packTrace) match(f pack.Facts, v packView) error {

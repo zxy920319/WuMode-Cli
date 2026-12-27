@@ -18,19 +18,20 @@ import (
 )
 
 type packRequest struct {
-	Key      string   `json:"ticket_key"`
-	ID       string   `json:"ticket_id"`
-	Mode     string   `json:"mode"`
-	Purpose  string   `json:"purpose"`
-	Audience string   `json:"audience"`
-	Format   string   `json:"format"`
-	Budget   int      `json:"budget_units"`
-	Memory   string   `json:"memory"`
-	Shared   bool     `json:"include_shared"`
-	Topics   []string `json:"topics"`
-	Baseline string   `json:"baseline_id"`
-	Present  bool     `json:"context_present"`
-	Viewed   string   `json:"viewed_content_id"`
+	Key         string   `json:"ticket_key"`
+	ID          string   `json:"ticket_id"`
+	Mode        string   `json:"mode"`
+	Purpose     string   `json:"purpose"`
+	Audience    string   `json:"audience"`
+	Format      string   `json:"format"`
+	Budget      int      `json:"budget_units"`
+	Memory      string   `json:"memory"`
+	Shared      bool     `json:"include_shared"`
+	AutoCharter bool     `json:"-"`
+	Topics      []string `json:"topics"`
+	Baseline    string   `json:"baseline_id"`
+	Present     bool     `json:"context_present"`
+	Viewed      string   `json:"viewed_content_id"`
 }
 
 func parsePackRequest(src io.Reader) (packRequest, error) {
@@ -62,6 +63,12 @@ func parseContextOperation(src io.Reader, op string) (packRequest, error) {
 	req = packRequest{Mode: "preview", Purpose: "handoff", Audience: "self", Format: "markdown", Budget: 32000, Memory: "optional"}
 	if json.Unmarshal(data, &req) != nil {
 		return req, invalid
+	}
+	// Omission permits only the published project charter, never a
+	// shared search. Explicit false and memory=off remain hard limits.
+	req.AutoCharter = fields["include_shared"] == nil && req.Memory != "off"
+	if req.Mode == "full" && fields["budget_units"] == nil {
+		req.Budget = 64000
 	}
 	if op == "forget" {
 		if len(fields) != 1 || !validBaselineID(req.Baseline) {
