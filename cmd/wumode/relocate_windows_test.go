@@ -192,6 +192,7 @@ func TestHubRelocate(t *testing.T) {
 		t.Fatal("setup vault")
 	}
 	a, b := snapshot(memory), snapshot(vault)
+	runHub("deck_inventory", "products", original.URL, next.URL)
 	runHub("unauthorized", "products", original.URL, next.URL)
 	if snapshot(memory) != a || snapshot(vault) != b || snapshot(path) != saved {
 		t.Fatal("preview mutated profiles")
