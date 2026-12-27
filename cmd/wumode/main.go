@@ -548,10 +548,13 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 		}
 		return nextCommand(p, stdout)
 	}
-	if len(args) > 0 && (args[0] == "automation" || args[0] == "business") {
+	if len(args) > 0 && (args[0] == "automation" || args[0] == "business" || args[0] == "review") {
 		p, err := threadProfile(dir, native)
 		if err != nil || dir == "" || native == "" || p.Token == "" || p.Native != native || !validOrigin(p.Origin) {
 			return invalid
+		}
+		if args[0] == "review" {
+			return reviewCommand(p, device, args[1:], stdin, stdout)
 		}
 		if args[0] == "business" {
 			return businessCommand(p, device, args[1:], stdin, stdout)
