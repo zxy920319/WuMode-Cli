@@ -404,6 +404,26 @@ and key if needed. Check reopen_confirmations for actor, session, server
 time, child and ancestor versions. This is a trusted plan:write agent's
 attestation, not independent identity proof. It grants no other authority.
 
+## Authorized ticket hooks
+
+Only for a named, authorized ticket, use the same project and session prefix.
+Run ticket-hook start KEY as a read-only preview. Review candidates, effective
+requirements and current ownership. Use ticket-hook start KEY --apply only
+when explicitly tasked. Review changed or ambiguous requirements separately.
+Do not start a retired original. Never take over another session automatically.
+A missing Goal is advisory. Record only intent supplied by the user.
+
+Pipe {} to ticket-hook stop KEY to inspect delivery and missing evidence.
+Stop never closes tickets. Use ticket-hook report KEY for meaningful progress,
+including checks, PRs, outcome and gaps in summary. Provide request_id,
+execution_id, row_version and snapshot_id from the active run (mint a fresh
+request_id only for a new write). Use evidence for partial AC observations.
+For completion, use ticket-hook complete KEY with the same fields, full evidence
+and merges as required by the ticket. Inspect missing items before retrying.
+Keep exact input and key on interruptions. A matching completion receipt after
+restart is reported as reconciled. A different receipt requires investigation.
+Older Hubs without these capabilities need the existing formal workflow.
+
 ## Working memory
 
 After memory status, use memory work with {"Action":"capabilities"} on
