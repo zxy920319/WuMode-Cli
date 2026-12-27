@@ -9,6 +9,7 @@ import (
 	"github.com/google/uuid"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -53,18 +54,35 @@ func TestPairingWithoutSession(t *testing.T) {
 		t.Fatalf("pending: %v", err)
 	}
 	out.Reset()
-	if err := run(poll, dir, "", bytes.NewReader(bytes.Repeat([]byte{2}, 32)), &out); err != nil || !strings.Contains(out.String(), device.String()) || strings.Contains(out.String(), "test-only") {
-		t.Fatalf("install: %v", err)
+	// Only Windows implements protected profile storage. Other platforms
+	// must refuse installation without reporting success or exposing tokens.
+	checkInstall := func(err error) {
+		t.Helper()
+		if strings.Contains(out.String(), "test-only") {
+			t.Fatal("credential printed")
+		}
+		installed := strings.Contains(out.String(), device.String())
+		if runtime.GOOS != "windows" {
+			if err == nil || !strings.Contains(err.Error(), "storage unavailable") || installed {
+				t.Fatalf("unprotected install: %v", err)
+			}
+			return
+		}
+		if err != nil || !installed {
+			t.Fatalf("install: %v", err)
+		}
 	}
+	checkInstall(run(poll, dir, "", bytes.NewReader(bytes.Repeat([]byte{2}, 32)), &out))
 	out.Reset()
-	if err := pairDevice(t.TempDir(), []string{server.URL}, nil, &out, func(link string) error {
+	checkInstall(pairDevice(t.TempDir(), []string{server.URL}, nil, &out, func(link string) error {
 		prefix := server.URL + "/owner/#connect="
 		challenge := strings.TrimPrefix(link, prefix)
 		if len(challenge) != sha256.Size*2 || !strings.Contains(out.String(), challenge[:12]) {
 			return fmt.Errorf("fingerprint mismatch")
 		}
 		return nil
-	}); err != nil || !strings.Contains(out.String(), device.String()) || strings.Contains(out.String(), "Open this link") {
-		t.Fatalf("browser flow: %v", err)
+	}))
+	if strings.Contains(out.String(), "Open this link") {
+		t.Fatal("browser callback failed")
 	}
 }
