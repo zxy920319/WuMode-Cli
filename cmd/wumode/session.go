@@ -188,7 +188,9 @@ func sessionlessCommand(args []string) bool {
 	switch args[0] {
 	case "desktop":
 		return true
-	case "idea-draft", "doctor":
+	case "doctor":
+		return len(args) == 1 || len(args) == 2 && args[1] == "--json"
+	case "idea-draft":
 		return len(args) == 1
 	case "open-uri", "resume-ticket", "resume-link":
 		// Browser launches have no Agent environment. Explicit resume targets
