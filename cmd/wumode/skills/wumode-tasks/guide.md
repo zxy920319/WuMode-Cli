@@ -23,7 +23,11 @@ Check location, status, projects --access-read-only and the original execution.
 Never send credentials to an unverified candidate. Missing trust requires
 verification at the original address or fresh owner pairing. No fallback to
 another device. Preserve unknown requests and reconcile via context and history
-before replay with the original ID. Other products must be verified separately.
+before replay with the original ID. For an authorized multi-product move, preview
+`hub products OLD NEW` and inspect each result before adding `--confirm`.
+Retry a single failed product with `hub products OLD NEW memory --confirm`
+or the corresponding vault command. A zero exit can include partial failure.
+Refresh Deck separately and check its actual connection before declaring success.
 
 ### Explain access in the user's language
 

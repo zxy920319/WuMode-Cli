@@ -184,6 +184,7 @@ func hubCommand(dir, native string, device, project uuid.UUID, args []string, ou
 			return errChanged
 		}
 		result["target"] = args[2]
+		p.PreviousOrigin = p.Origin
 		p.Origin = args[2]
 		client, e := verifyCandidate(p)
 		if e != nil {
