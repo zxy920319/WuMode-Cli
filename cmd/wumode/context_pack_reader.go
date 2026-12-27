@@ -13,10 +13,14 @@ import (
 )
 
 type packCall func(string, remote.Request) (remote.Response, error)
-type readerIdentity struct{ Project, Workspace, Device, Session, Actor, Grant uuid.UUID }
+type readerIdentity struct {
+	Project, Workspace, Device, Session, Actor, Grant uuid.UUID
+	GetIdea, VersionIdea, Evidence, Memory            bool
+}
 type packReader struct {
 	identity readerIdentity
 	call     packCall
+	memory   memoryOpener
 }
 
 func checkReader(project uuid.UUID, route projectAccess, call packCall) (readerIdentity, error) {
@@ -32,6 +36,8 @@ func checkReader(project uuid.UUID, route projectAccess, call packCall) (readerI
 		Version   int             `json:"capabilities_version"`
 		Expires   time.Time       `json:"expires_at"`
 		Scopes    map[string]bool `json:"project_scopes"`
+		Memory    bool            `json:"memory_read"`
+		Unified   bool            `json:"unified_device"`
 	}
 	if json.Unmarshal(s.Context, &status) != nil || status.Project != project || status.Workspace == uuid.Nil ||
 		s.Device == uuid.Nil || s.Session == uuid.Nil || route.Device != uuid.Nil && s.Device != route.Device ||
@@ -53,7 +59,12 @@ func checkReader(project uuid.UUID, route projectAccess, call packCall) (readerI
 	if op.Target != "project" || op.Entry != "context" || op.Status != "available" && op.Status != "conditional" {
 		return zero, errDenied
 	}
-	return readerIdentity{project, status.Workspace, s.Device, s.Session, c.Actor, status.Grant}, nil
+	allowed := func(kind string) bool {
+		entry := c.Operations["ideas."+kind]
+		return entry.Entry == "manage "+kind && entry.Target == "workspace" && (entry.Status == "available" || entry.Status == "conditional")
+	}
+	return readerIdentity{Project: project, Workspace: status.Workspace, Device: s.Device, Session: s.Session, Actor: c.Actor, Grant: status.Grant,
+		GetIdea: allowed("idea_get"), VersionIdea: allowed("idea_version"), Evidence: allowed("idea_evidence"), Memory: status.Memory && status.Unified}, nil
 }
 
 // Keep the only transport available to the projection limited to reads.
@@ -157,7 +168,7 @@ func verifyDocument(reader PublicationReader, ticket, snapshot uuid.UUID, d pack
 	return nil
 }
 
-func readPack(req packRequest, project uuid.UUID, route projectAccess, call packCall) (pack.Result, error) {
+func readPack(req packRequest, project uuid.UUID, route projectAccess, call packCall, memory ...memoryOpener) (pack.Result, error) {
 	var pinned readerIdentity
 	var id uuid.UUID
 	if req.ID != "" {
@@ -176,7 +187,10 @@ func readPack(req packRequest, project uuid.UUID, route projectAccess, call pack
 			return pack.Result{}, errDenied
 		}
 		pinned = who
-		reader := packReader{who, call}
+		reader := packReader{identity: who, call: call}
+		if len(memory) > 0 {
+			reader.memory = memory[0]
+		}
 		input, err := readChecked(req, project, &id, reader, reader)
 		if err != nil {
 			if packFailure(err).Code == "source_changed" {
@@ -191,7 +205,7 @@ func readPack(req packRequest, project uuid.UUID, route projectAccess, call pack
 		if after != who {
 			return pack.Result{}, errDenied
 		}
-		if req.Mode == "full" || req.Mode != "pointer" && req.Memory == "required" {
+		if req.Mode == "full" || req.Mode != "pointer" && req.Memory == "required" && input.Basis.MemorySnapshot == "" {
 			return pack.Result{}, pack.Fail("required_unavailable")
 		}
 		return pack.Compile(input, pack.Options{Mode: req.Mode, Purpose: req.Purpose, Format: req.Format, Budget: req.Budget})
@@ -221,6 +235,11 @@ func readChecked(req packRequest, project uuid.UUID, id *uuid.UUID, tickets Tick
 	if req.Mode != "pointer" {
 		if err = v.project(&in, r, pages); err != nil {
 			return zero, err
+		}
+		if reader, ok := tickets.(packReader); ok {
+			if err = reader.recall(req, r, v, &in); err != nil {
+				return zero, err
+			}
 		}
 	}
 	fresh, err := tickets.Ticket("", *id)

@@ -164,6 +164,7 @@ func packProfile(args []string, dir, native string) (profile, projectAccess, err
 			return profile{}, route, pack.Fail("invalid_input")
 		}
 		route.Device = id
+		route.Explicit = true
 		dir = deviceDir(dir, id)
 		args = args[2:]
 	}
@@ -232,6 +233,6 @@ func contextPackCommand(args []string, dir, native string, src io.Reader, out io
 		}
 		return p.callWithClient(client, action, in)
 	}
-	r, err := readPack(req, p.Project, route, call)
+	r, err := readPack(req, p.Project, route, call, p.openPackMemory(dir, route, deadline))
 	return writePack(out, r, err)
 }

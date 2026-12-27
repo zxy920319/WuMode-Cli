@@ -25,7 +25,9 @@ type packDefinition struct {
 	}
 }
 type packView struct {
+	Ideas  *ideaPage `json:"idea_background"`
 	Ticket struct {
+		Tags       json.RawMessage `json:"tags"`
 		ID         uuid.UUID
 		Project    uuid.UUID `json:"project_id"`
 		Version    int64     `json:"task_version"`
@@ -48,6 +50,8 @@ type packView struct {
 		Result string `json:"result_commit"`
 	}
 	Principles []struct {
+		Space    string    `json:"space_id"`
+		Body     string    `json:"body"`
 		ID       uuid.UUID `json:"document_id"`
 		Revision int64
 		Digest   string `json:"body_sha256"`

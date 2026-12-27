@@ -17,9 +17,35 @@ import (
 var memoryDenied = errors.New("Memory access denied: check the project, device and agent consent")
 var memoryLag = errors.New("503: Memory index is catching up. Retry after sync, without reconnecting the device")
 var memoryDown = errors.New("503: Memory service unavailable. Check the service and retry")
+var memoryMissing = errors.New("404: Memory item or project not found in the accessible library")
+var memoryChanged = errors.New("409: repeat memory search for a current snapshot")
+var memoryInvalid = errors.New("Memory HTTP 422")
+
+func (hub profile) memoryIdentity(p profile) error {
+	if p.Project != hub.Project || p.Origin != hub.Origin || p.Token == "" || p.Native == "" || !bytes.Equal(p.Roots, hub.Roots) {
+		return memoryDenied
+	}
+	return nil
+}
+
+func (p profile) memoryCheck(client *http.Client, device uuid.UUID) error {
+	if device == uuid.Nil || device.String() != p.Native {
+		return memoryDenied
+	}
+	check, _ := json.Marshal(map[string]string{"Device": p.Native, "Project": p.Project.String()})
+	data, err := p.memoryFetch(client, remote.Prefix+"memory-check", check)
+	if err != nil {
+		return err
+	}
+	var access struct{ Scope string }
+	if json.Unmarshal(data, &access) != nil || access.Scope != "memory:read" {
+		return memoryDenied
+	}
+	return nil
+}
 
 func (hub profile) memory(p profile, device uuid.UUID, action string, in io.Reader, out io.Writer) error {
-	if p.Project != hub.Project || p.Origin != hub.Origin || p.Token == "" || p.Native == "" || !bytes.Equal(p.Roots, hub.Roots) {
+	if hub.memoryIdentity(p) != nil {
 		return memoryDenied
 	}
 	status, err := hub.call("status", remote.Request{})
@@ -39,17 +65,12 @@ func (hub profile) memory(p profile, device uuid.UUID, action string, in io.Read
 	if err != nil {
 		return err
 	}
-	check, _ := json.Marshal(map[string]string{"Device": p.Native, "Project": p.Project.String()})
-	data, err := p.memoryFetch(client, remote.Prefix+"memory-check", check)
-	if err != nil {
+	defer client.CloseIdleConnections()
+	if err := p.memoryCheck(client, status.Device); err != nil {
 		return err
 	}
-	var access struct{ Scope string }
-	if json.Unmarshal(data, &access) != nil || access.Scope != "memory:read" {
-		return memoryDenied
-	}
 	if action == "status" {
-		return json.NewEncoder(out).Encode(map[string]any{"project_id": p.Project, "scope": access.Scope, "device_id": status.Device, "business_access": scope.Business})
+		return json.NewEncoder(out).Encode(map[string]any{"project_id": p.Project, "scope": "memory:read", "device_id": status.Device, "business_access": scope.Business})
 	}
 	if action == "work" {
 		return hub.memoryWork(in, out)
@@ -79,7 +100,7 @@ func (hub profile) memory(p profile, device uuid.UUID, action string, in io.Read
 	if err != nil {
 		return err
 	}
-	data, err = p.memoryFetch(client, "/api/memory/v1/"+path, body)
+	data, err := p.memoryFetch(client, "/api/memory/v1/"+path, body)
 	if err != nil {
 		return err
 	}
@@ -146,14 +167,16 @@ func (p profile) memoryFetch(client *http.Client, path string, body []byte) ([]b
 	defer res.Body.Close()
 	switch res.StatusCode {
 	case 404:
-		return nil, errors.New("404: Memory item or project not found in the accessible library")
+		return nil, memoryMissing
+	case 422:
+		return nil, memoryInvalid
 	case 401, 403:
 		return nil, memoryDenied
 	case 409:
 		if strings.HasSuffix(path, "/context") {
 			return nil, errors.New("409: resolve published instruction conflict")
 		}
-		return nil, errors.New("409: repeat memory search for a current snapshot")
+		return nil, memoryChanged
 	case 503:
 		if res.Header.Get("WuMode-Memory-State") == "index_lag" {
 			return nil, memoryLag
