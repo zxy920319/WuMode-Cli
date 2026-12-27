@@ -283,9 +283,11 @@ project flags precede the command. Modes are pointer and preview. Purpose
 defaults to handoff and may also be review, resume or recovery. Audience
 is self. Format is markdown or json. budget_units counts rendered Unicode
 code points from 512 to 128000 and defaults to 32000. The envelope is capped
-at 2 MiB. No model is invoked. Full, delta and mandatory Memory retrieval
-are unavailable at this stage. Optional topics and include_shared never
-expand access or cause a Memory request.
+at 2 MiB. No model is invoked. Full and delta are unavailable at this stage.
+Linked Ideas and [Memory recall](docs/context-recall.md) are read-only.
+Memory defaults to optional. Use off to skip Memory, or required to fail
+if it is unavailable. Shared content requires include_shared and an
+independently authorized Memory profile on the current device.
 
 The adapter reuses remote v1 status, advertised capabilities and context,
 including immutable publication pages. It pins the ticket UUID and rechecks
@@ -302,8 +304,9 @@ too small, 6 unavailable source, 7 partial preview and 8 unsupported mode,
 version or invalid data. Errors contain no ticket text. An older client can
 still use context. No exit code confirms a write, execution or delivery.
 
-The pure compiler and portable fixtures match WuMode-Hub 437a60a. To check
-the snapshot compare internal/core/contextpack in both repositories and run
+The portable fixtures originate at WuMode-Hub 437a60a. The basis also
+supports optional idea_versions, memory_commit and memory_snapshot. To
+check compatibility compare internal/core/contextpack in both repositories and run
 go test ./internal/core/contextpack ./cmd/wumode. The Windows journey uses
 a disposable TLS test service and temporary profile. Set WUMODE_TEST_CLIENT_EXE
 to the absolute test executable to exercise the process exit codes.

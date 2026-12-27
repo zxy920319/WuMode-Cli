@@ -88,8 +88,9 @@ $view.payload
 $view.missing
 ```
 
-Exit 7 returns a usable partial preview. The CLI has not verified progress
-or loaded the shared charter from Memory. Check the original requirements
+Exit 7 returns a usable partial preview. Check `missing` for evidence gaps.
+The [recall guide](docs/context-recall.md) explains linked Ideas, Memory
+access and the shared charter. Check the original requirements
 and evidence before acting. For a minimal handoff, set `"mode":"pointer"`.
 For structured blocks, set `"format":"json"`. See [the read contract](PROTOCOL.md#context-preview).
 
