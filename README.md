@@ -216,7 +216,8 @@ Read every entry under `products` even on exit 0. The CLI profile is saved first
 
 - `verified_preview`, `applied` and `unchanged` refer to the profile. For retries use the original order of addresses and specify `memory` or `vault`. Resolve a lock or changed file before retrying. For `retry_compatibility`, retry Vault and check the legacy link.
 - `not_configured` only describes this slot. `unauthorized` requires an owner check. For `verification_unavailable`, check TLS, Hub version and connectivity. Leave other bindings and incompatible paths untouched.
-- Deck clients can consume this JSON and refresh with `projects --access-read-only` plus explicit `status`. `refresh_required` does not confirm the installed Deck build or its running process. Check the actual connection after refresh and restart.
+- If you use Deck, start in **Change Hub address** in Deck. A compatible build calls the same preview, asks once, updates its own receiver, then checks the project and reports each result. Retry only the failed connection. Running the CLI alone leaves Deck at `refresh_required`. Verify with `projects --access-read-only` and explicit `status` after refresh and restart.
+- `deck_inventory` reports the current Windows user's MSI registration and the matching host in this session. `registered_version` comes from matching manifest and worker entries. A running process is no proof of connectivity. `not_installed` means no per-user MSI registration, with portable copies untracked. Incomplete metadata or denied process queries stay explicit. This check never launches a registered path or returns local paths. Memory and Vault use the reported client version and their own product grants.
 - To return to the original address, stop writes and reconcile both sides first. Reverse the addresses and preview again. The original must still pass identity and authorization checks.
 
 ## Read-only diagnostics by project

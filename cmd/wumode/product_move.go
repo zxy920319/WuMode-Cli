@@ -15,6 +15,12 @@ import (
 	"github.com/zxy920319/WuMode-Cli/internal/remote"
 )
 
+type deckStatus struct {
+	Installation string `json:"installation"`
+	Version      string `json:"registered_version,omitempty"`
+	Process      string `json:"process"`
+}
+
 // hub products OLD NEW [memory|vault|cli] [--confirm]
 // A partial retry can only follow the recorded source of this exact slot.
 func productMove(base, dir, slot, native string, device uuid.UUID, project uuid.UUID, args []string, out io.Writer) error {
@@ -69,7 +75,7 @@ func productMove(base, dir, slot, native string, device uuid.UUID, project uuid.
 		}
 	}
 	states := map[string]string{"cli": "verified_preview", "deck": "refresh_required"}
-	result := map[string]any{"project_id": project, "device_id": anchor.Device, "source": old, "target": next, "confirmed": apply, "products": states, "client_version": version, "deck_next": "refresh projects --access-read-only and compare status with this project and device"}
+	result := map[string]any{"project_id": project, "device_id": anchor.Device, "source": old, "target": next, "confirmed": apply, "products": states, "client_version": version, "deck_inventory": deckInventory(), "deck_next": "For Deck connections, confirm in Deck > Change Hub address. Verify projects --access-read-only and status for this project and device."}
 	if p.Origin == next {
 		states["cli"] = "unchanged"
 	}
