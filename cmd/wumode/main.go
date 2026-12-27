@@ -21,12 +21,13 @@ import (
 )
 
 type profile struct {
-	Anchor  *hubAnchor `json:",omitempty"`
-	Origin  string
-	Project uuid.UUID
-	Native  string
-	Roots   []byte
-	Token   string
+	Discovery bool       `json:",omitempty"`
+	Anchor    *hubAnchor `json:",omitempty"`
+	Origin    string
+	Project   uuid.UUID
+	Native    string
+	Roots     []byte
+	Token     string
 }
 
 var invalid = errors.New("invalid input or profile")
@@ -634,6 +635,7 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 		p.Token = strings.TrimSpace(string(b))
 		if previousToken != p.Token {
 			p.Anchor = nil
+			p.Discovery = false
 		}
 		if len(p.Token) != 68 || !strings.HasPrefix(p.Token, "wu2_") {
 			return invalid
@@ -680,7 +682,9 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 		return json.NewEncoder(stdout).Encode(result)
 	}
 	var out remote.Response
-	if action == "manage" && in.Kind == "create_project" {
+	if args[0] == "status" && p.Discovery {
+		out, err = p.readMoveNotice(device)
+	} else if action == "manage" && in.Kind == "create_project" {
 		out, err = p.createWithRecovery(in, device)
 	} else {
 		out, err = p.call(action, in)

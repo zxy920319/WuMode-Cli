@@ -35,6 +35,19 @@ Vault separately. Execution records and pending writes stay in place. Check the
 original ticket context and history before syncing unresolved requests. Keep
 the original request IDs.
 
+### Find candidate addresses
+
+With the original device and project prefix, `hub discovery on` enables
+notifications on explicit status checks. Use `hub discovery off` to disable
+them again. The default is off. No background loop runs. `hub discover`
+requests a single notice on demand from the trusted origin. The list is
+informational and never contacted automatically. If that service is offline,
+use `hub discover https://stable.example https://new.example` for anonymous
+identity probes at up to five explicitly supplied addresses. Each result
+distinguishes verified identity, unavailable transport and unverified identity.
+No addresses are saved by discovery. Choose one and use the manual relocation
+flow to verify the current grant and confirm.
+
 ## Compatibility
 
 - Source baseline: Hub `9c8e3e49552c03516951942dc24854ec65a93a10`.

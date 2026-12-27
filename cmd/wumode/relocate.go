@@ -38,6 +38,10 @@ func currentAnchor(p profile, device uuid.UUID, client *http.Client) (hubAnchor,
 	if err != nil {
 		return a, err
 	}
+	return checkedAnchor(p, device, r)
+}
+func checkedAnchor(p profile, device uuid.UUID, r remote.Response) (hubAnchor, error) {
+	var a hubAnchor
 	var live struct {
 		Expires time.Time `json:"expires_at"`
 	}
@@ -130,11 +134,26 @@ func hubCommand(dir, native string, device, project uuid.UUID, args []string, ou
 		}
 	}
 	result["pending_writes"] = pending
+	result["discovery"] = p.Discovery
 	if pending > 0 {
 		result["next"] = "reconcile context and history before sync with original request IDs"
 	}
 	finish := func(state string) error { result["state"] = state; return json.NewEncoder(out).Encode(result) }
 	switch args[0] {
+	case "discover":
+		return p.discover(device, args[1:], out)
+	case "discovery":
+		if len(args) != 2 || (args[1] != "on" && args[1] != "off") {
+			return invalid
+		}
+		if args[1] == "on" && p.Anchor == nil {
+			return errTrust
+		}
+		p.Discovery = args[1] == "on"
+		result["discovery"] = p.Discovery
+		if before.Discovery == p.Discovery {
+			return finish("unchanged")
+		}
 	case "location":
 		if len(args) != 1 {
 			return invalid
@@ -203,7 +222,10 @@ func hubCommand(dir, native string, device, project uuid.UUID, args []string, ou
 		return errors.New("result unknown; inspect hub location before retrying")
 	}
 	result["origin"] = p.Origin
-	result["remembered"] = true
+	result["remembered"] = p.Anchor != nil
+	if args[0] == "discovery" {
+		return finish("updated")
+	}
 	if args[0] == "remember" {
 		return finish("remembered")
 	}
