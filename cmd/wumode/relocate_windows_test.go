@@ -65,7 +65,15 @@ func TestHubRelocate(t *testing.T) {
 			if mode == "wrong-grant" {
 				a.Grant = uuid.New()
 			}
-			ctx, _ := json.Marshal(map[string]any{"instance_key": a.Key, "grant_id": a.Grant, "workspace_id": a.Workspace, "project_id": a.Project, "expires_at": time.Now().Add(time.Hour)})
+			data := map[string]any{"instance_key": a.Key, "grant_id": a.Grant, "workspace_id": a.Workspace, "project_id": a.Project, "expires_at": time.Now().Add(time.Hour)}
+			var in remote.Request
+			if json.NewDecoder(r.Body).Decode(&in) != nil {
+				t.Error("bad status")
+			}
+			if in.Kind == "move_candidates" {
+				data["move_notice"] = moveNotice{Source: "https://" + r.Host, Request: in.Key, Until: time.Now().Add(time.Hour), Origins: []string{"https://first.example", "https://second.example"}}
+			}
+			ctx, _ := json.Marshal(data)
 			json.NewEncoder(w).Encode(remote.Response{Device: a.Device, Session: uuid.MustParse(native), Context: ctx})
 		}))
 		t.Cleanup(s.Close)
@@ -101,7 +109,23 @@ func TestHubRelocate(t *testing.T) {
 	}
 	runHub("", "relocate", original.URL, next.URL, "--confirm")
 	runHub("remembered", "remember", original.URL)
+	runHub("updated", "discovery", "on")
+	runHub("second.example", "discover")
+	var live bytes.Buffer
+	if err := run([]string{"--project", pin.Project.String(), "status"}, dir, native, nil, &live); err != nil || !strings.Contains(live.String(), "first.example") {
+		t.Fatal("missing active notice")
+	}
+	runHub("updated", "discovery", "off")
+	live.Reset()
+	if err := run([]string{"--project", pin.Project.String(), "status"}, dir, native, nil, &live); err != nil || strings.Contains(live.String(), "first.example") {
+		t.Fatal("discovery off")
+	}
 	original.Close()
+	startCount := credentials.Load()
+	runHub("verified_identity", "discover", next.URL, endpoint("fake").URL)
+	if credentials.Load() != startCount {
+		t.Fatal("secret sent to discovery candidate")
+	}
 	saved := snapshot(path)
 	// A valid challenge cannot substitute for normal TLS trust.
 	untrusted, _ := load(path)
