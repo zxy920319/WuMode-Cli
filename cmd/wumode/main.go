@@ -495,6 +495,13 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 				return invalid
 			}
 		}
+		if args[0] == "requirements" {
+			p, e := threadProfile(slot, native)
+			if e != nil || p.Project != id {
+				return invalid
+			}
+			return p.requirements(device, args[1:], stdout)
+		}
 		if args[0] == "hub" {
 			if len(args) > 1 && args[1] == "products" {
 				return productMove(localBase, dir, slot, native, device, id, args[2:], stdout)

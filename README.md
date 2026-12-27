@@ -200,3 +200,7 @@ Read every entry under `products` even on exit 0. The CLI profile is saved first
 Run `wumode doctor --json` in your agent session. Inspect `projects` for current, verified routes and granted scopes, then follow the matching `checks[].next_action`. Use `wumode --project <UUID> doctor --json` to check a single binding, keeping the original device prefix when required. For Cursor retain `--session cursor:<current-session>` before project flags. The PowerShell commands refer to the original full session value as WUMODE_SESSION_ID so shared output contains no conversation ID. Check that value before use or keep your original prefix.
 
 No route is chosen on ambiguity. A denied or expired grant requires checking the device in Hub Access. Offline and incompatible protocol results have separate remedies. No host event receipt means hook health is unknown. A working manual query remains usable. This mode does not pick up credentials, launch an agent, run init or change the default project.
+
+## Check requirement changes
+
+Run `wumode --project <UUID> requirements <ticket-UUID>` after creating a ticket or revising a decision. Keep the original device and session flags. Check `effective`, `history`, `review`, `candidates` and `blockers` before proposing any change. An older Hub returns unknown. The command only reads. Partial overlap and a similar title leave the original requirement in effect. Use the Hub requirement history contract for explicitly authorized decisions.
