@@ -21,13 +21,14 @@ import (
 )
 
 type profile struct {
-	Discovery bool       `json:",omitempty"`
-	Anchor    *hubAnchor `json:",omitempty"`
-	Origin    string
-	Project   uuid.UUID
-	Native    string
-	Roots     []byte
-	Token     string
+	PreviousOrigin string     `json:",omitempty"`
+	Discovery      bool       `json:",omitempty"`
+	Anchor         *hubAnchor `json:",omitempty"`
+	Origin         string
+	Project        uuid.UUID
+	Native         string
+	Roots          []byte
+	Token          string
 }
 
 var invalid = errors.New("invalid input or profile")
@@ -489,6 +490,9 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 			}
 		}
 		if args[0] == "hub" {
+			if len(args) > 1 && args[1] == "products" {
+				return productMove(localBase, dir, slot, native, device, id, args[2:], stdout)
+			}
 			return hubCommand(slot, native, device, id, args[1:], stdout)
 		}
 		if args[0] == "sync-access" && len(args) == 1 {

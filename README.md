@@ -30,7 +30,7 @@ Exit 0 reports local, remembered, verified_preview, applied or unchanged in JSON
 On error the CLI exits 1. Check location after any interruption, preview again
 after a conflict and resolve certificate or authorization errors before retry.
 An unchanged result means the binding already points to the verified target.
-Only the selected CLI profile moves. Check other projects, Deck, Memory and
+With `hub relocate`, only the selected CLI profile moves. Check other projects, Deck, Memory and
 Vault separately. Execution records and pending writes stay in place. Check the
 original ticket context and history before syncing unresolved requests. Keep
 the original request IDs.
@@ -176,3 +176,21 @@ preview where required. For `automation invoke` supply `definition_id`,
 Only the assigned session can submit the current step. Owner confirmation
 and external delivery policy still apply. The generic `manage` form remains
 available for existing integrations.
+
+### Move the associated local product profiles
+
+Use the same explicit device and project prefix as above. Save the original Hub identity with `hub remember` before the outage. Preview first, review the project, device, CLI build and product results, then confirm once.
+
+```text
+wumode --project <UUID> hub products https://old.example https://new.example
+wumode --project <UUID> hub products https://old.example https://new.example --confirm
+wumode --project <UUID> hub products https://old.example https://new.example memory --confirm
+wumode --project <UUID> memory status
+```
+
+Read every entry under `products` even on exit 0. The CLI profile is saved first. Memory uses this project. Vault uses this device across projects. Both require their own credential checks against the verified target. No job, pairing or delivery is dispatched. A linked Vault 0.0.8 profile must remain the same file. A conflicting independent configuration is preserved.
+
+- `verified_preview`, `applied` and `unchanged` refer to the profile. For retries use the original order of addresses and specify `memory` or `vault`. Resolve a lock or changed file before retrying. For `retry_compatibility`, retry Vault and check the legacy link.
+- `not_configured` only describes this slot. `unauthorized` requires an owner check. For `verification_unavailable`, check TLS, Hub version and connectivity. Leave other bindings and incompatible paths untouched.
+- Deck clients can consume this JSON and refresh with `projects --access-read-only` plus explicit `status`. `refresh_required` does not confirm the installed Deck build or its running process. Check the actual connection after refresh and restart.
+- To return to the original address, stop writes and reconcile both sides first. Reverse the addresses and preview again. The original must still pass identity and authorization checks.

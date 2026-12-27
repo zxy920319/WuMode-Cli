@@ -30,6 +30,13 @@ func TestMemoryFixtureProfiles(t *testing.T) {
 	if json.NewDecoder(os.Stdin).Decode(&cfg) != nil || !strings.HasPrefix(cfg.Origin, "https://127.0.0.1:") || len(cfg.Roots) == 0 {
 		t.Fatal("invalid fixture")
 	}
+	if cfg.Bundle.Vault != "" {
+		id := cfg.Bundle.Device.String()
+		p := profile{Origin: cfg.Origin, Native: id, Token: cfg.Bundle.Vault, Roots: cfg.Roots}
+		if err := save(productJoin(root, "products", "vault", id+".dpapi"), p); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for id, token := range cfg.Bundle.Hub {
 		slot := filepath.Join(productRoot(root), "projects", id.String())
 		p := profile{Origin: cfg.Origin, Project: id, Token: token, Roots: cfg.Roots}

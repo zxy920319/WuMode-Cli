@@ -58,6 +58,18 @@ func TestHubRelocate(t *testing.T) {
 				w.WriteHeader(401)
 				return
 			}
+			if r.URL.Path == remote.Prefix+"memory-check" || r.URL.Path == remote.Prefix+"vault-check" {
+				if r.Header.Get("Authorization") == "Bearer denied" {
+					w.WriteHeader(403)
+					return
+				}
+				scope := "memory:read"
+				if r.URL.Path == remote.Prefix+"vault-check" {
+					scope = "vault:manage"
+				}
+				json.NewEncoder(w).Encode(map[string]string{"scope": scope})
+				return
+			}
 			a := pin
 			if mode == "wrong-device" {
 				a.Device = uuid.New()
@@ -165,11 +177,75 @@ func TestHubRelocate(t *testing.T) {
 	if snapshot(path) != saved {
 		t.Fatal("lock conflict changed profile")
 	}
+	memory := productJoin(dir, "products", "memory", pin.Project.String()+".dpapi")
+	vault := productJoin(dir, "products", "vault", pin.Device.String()+".dpapi")
+	compat := legacyJoin(dir, "products", "vault", pin.Device.String()+".dpapi")
+	product := p
+	product.Native = pin.Device.String()
+	product.Token = "denied"
+	if save(memory, product) != nil {
+		t.Fatal("setup memory")
+	}
+	product.Token = uuid.NewString()
+	product.Project = uuid.Nil
+	if save(vault, product) != nil || os.MkdirAll(filepath.Dir(compat), 0700) != nil || os.Link(vault, compat) != nil {
+		t.Fatal("setup vault")
+	}
+	a, b := snapshot(memory), snapshot(vault)
+	runHub("unauthorized", "products", original.URL, next.URL)
+	if snapshot(memory) != a || snapshot(vault) != b || snapshot(path) != saved {
+		t.Fatal("preview mutated profiles")
+	}
 	runHub("applied", "relocate", original.URL, next.URL, "--confirm")
 	moved := snapshot(path)
 	runHub("unchanged", "relocate", original.URL, next.URL, "--confirm")
 	runHub(next.URL, "location")
 	if moved == saved || moved != snapshot(path) || strings.Contains(moved, p.Token) || snapshot(other) != untouched {
 		t.Fatal("unexpected persisted change")
+	}
+	runHub("", "products", "https://unrelated.invalid", next.URL, "--confirm")
+	runHub("unauthorized", "products", original.URL, next.URL, "--confirm")
+	same := func() {
+		v, e := os.Stat(vault)
+		l, err := os.Stat(compat)
+		if e != nil || err != nil || !os.SameFile(v, l) {
+			t.Fatal("lost legacy hardlink")
+		}
+	}
+	same()
+	if snapshot(memory) != a || snapshot(vault) == b {
+		t.Fatal("partial failure")
+	}
+	b = snapshot(vault)
+	retry, _ := load(memory)
+	retry.Token = "authorized"
+	if save(memory, retry) != nil {
+		t.Fatal("memory setup")
+	}
+	release, e := relocationLock(filepath.Dir(memory), filepath.Base(memory))
+	if e != nil {
+		t.Fatal(e)
+	}
+	runHub("busy", "products", original.URL, next.URL, "memory", "--confirm")
+	release()
+	runHub("applied", "products", original.URL, next.URL, "memory", "--confirm")
+	after, _ := load(memory)
+	if after.Origin != next.URL || after.Token != retry.Token || snapshot(vault) != b || snapshot(path) != moved {
+		t.Fatal("retry changed other profiles")
+	}
+	a = snapshot(memory)
+	runHub("unchanged", "products", original.URL, next.URL, "--confirm")
+	same()
+	if snapshot(memory) != a || snapshot(vault) != b || snapshot(other) != untouched {
+		t.Fatal("not idempotent")
+	}
+	product.Token = "other"
+	if save(compat, product) != nil {
+		t.Fatal("setup conflict")
+	}
+	conflict := snapshot(compat)
+	runHub("compatibility_conflict", "products", original.URL, next.URL, "--confirm")
+	if snapshot(compat) != conflict || snapshot(vault) != b {
+		t.Fatal("overwrote unrelated alias")
 	}
 }
