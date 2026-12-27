@@ -74,25 +74,30 @@ func memoryReason(err error) string {
 	}
 }
 
+func (req packRequest) readsCharter(v packView) bool {
+	return len(v.Principles) > 0 && req.Memory != "off" && (req.Shared || req.AutoCharter)
+}
+
 func (r packReader) knowledge(req packRequest, v packView, in *pack.Input) error {
-	needsCharter := len(v.Principles) > 0
-	if needsCharter && !req.Shared {
+	charter := req.readsCharter(v)
+	if len(v.Principles) > 0 && !req.Shared {
 		in.Blocks = slices.DeleteFunc(in.Blocks, func(b pack.Block) bool { return strings.HasPrefix(b.ID, "charter/") })
 		in.Missing = slices.DeleteFunc(in.Missing, func(g pack.Gap) bool { return g.Kind == "charter" })
-		gap(in, "requirements", "restricted")
+		if !charter {
+			gap(in, "requirements", "restricted")
+		} else {
+			gap(in, "charter", "not_loaded")
+		}
 	}
 	if req.Memory == "off" {
 		return nil
 	}
 	plan := planRecall(req, v)
-	if len(plan.Queries) == 0 {
-		if req.Shared && needsCharter {
-			plan.Queries = []string{charterID}
-		} else if req.Memory == "required" {
+	if len(plan.Queries) == 0 && !charter {
+		if req.Memory == "required" {
 			return pack.Fail("required_unavailable")
-		} else {
-			return nil
 		}
+		return nil
 	}
 	if r.memory == nil || !r.identity.Memory {
 		if req.Memory == "required" {
@@ -127,7 +132,7 @@ func (r packReader) knowledge(req packRequest, v packView, in *pack.Input) error
 		gap(in, "memory", why)
 		return nil
 	}
-	if needsCharter && req.Shared && slices.ContainsFunc(staged.Blocks, func(b pack.Block) bool { return b.Kind == "charter" }) {
+	if charter && slices.ContainsFunc(staged.Blocks, func(b pack.Block) bool { return b.Kind == "charter" }) {
 		in.Blocks = slices.DeleteFunc(in.Blocks, func(b pack.Block) bool { return strings.HasPrefix(b.ID, "charter/") })
 		in.Missing = slices.DeleteFunc(in.Missing, func(g pack.Gap) bool { return g.Kind == "charter" && g.Reason == "not_loaded" })
 	}
@@ -161,6 +166,17 @@ func (r packReader) retrieve(c *memoryReadClient, req packRequest, p QueryPlan, 
 	if spaces.Commit != "" && spaces.Commit != head.Head {
 		return memoryChanged
 	}
+	charterOnly := len(p.Queries) == 0 && req.readsCharter(v)
+	if spaces.Snapshot != "" || spaces.Commit != "" {
+		// Pin the first authorized view before expanding any result.
+		if err = (memoryReply{Snapshot: spaces.Snapshot, Commit: spaces.Commit}).check(in, head, v); err != nil {
+			return err
+		}
+	} else if charterOnly {
+		// Older preview endpoints omit snapshot from spaces. Only use
+		// the result envelope as a snapshot, never expand its hits.
+		p.Queries = []string{charterID}
+	}
 	var lists [][]memoryHit
 	for _, q := range p.Queries {
 		raw, err := c.read("search", map[string]any{"query": q, "limit": 8, "include_shared": req.Shared})
@@ -177,6 +193,9 @@ func (r packReader) retrieve(c *memoryReadClient, req packRequest, p QueryPlan, 
 		if err = res.check(in, head, v); err != nil {
 			return err
 		}
+		if charterOnly {
+			continue
+		}
 		var hits []memoryHit
 		for _, h := range res.Hits {
 			if !spaces.visible(h.Origin, req.Shared) || h.Document == charterID || h.Document == legacyCharterID {
@@ -189,7 +208,7 @@ func (r packReader) retrieve(c *memoryReadClient, req packRequest, p QueryPlan, 
 		}
 		lists = append(lists, hits)
 	}
-	if req.Shared && len(v.Principles) > 0 {
+	if req.readsCharter(v) {
 		if err := readPrinciples(c, head, v, spaces, req, in); err != nil {
 			return err
 		}
@@ -198,7 +217,7 @@ func (r packReader) retrieve(c *memoryReadClient, req packRequest, p QueryPlan, 
 	if err != nil {
 		return err
 	}
-	if len(hits) == 0 && p.Queries[0] != charterID {
+	if len(hits) == 0 && !charterOnly {
 		gap(in, "memory", "no_hits")
 	}
 	type dedup struct {
@@ -263,7 +282,7 @@ func (r packReader) retrieve(c *memoryReadClient, req packRequest, p QueryPlan, 
 	if json.Unmarshal(raw, &live) != nil || live.Project != spaces.Project {
 		return memoryDenied
 	}
-	if req.Shared {
+	if req.Shared || req.readsCharter(v) {
 		slices.Sort(spaces.Spaces)
 		slices.Sort(live.Spaces)
 		slices.Sort(spaces.Includes)
@@ -312,7 +331,7 @@ func readPrinciples(c *memoryReadClient, head branchHead, v packView, spaces mem
 		Markdown string
 		Origin   memoryOrigin
 	}
-	if json.Unmarshal(raw, &doc) != nil || !spaces.visible(doc.Origin, true) {
+	if json.Unmarshal(raw, &doc) != nil || !spaces.visible(doc.Origin, true) || !slices.Contains(spaces.Spaces, doc.Origin.Space) {
 		return memoryDenied
 	}
 	if err = doc.check(in, head, v); err != nil {

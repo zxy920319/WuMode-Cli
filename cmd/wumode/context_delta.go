@@ -16,6 +16,15 @@ func bindingDigest(parts ...any) string {
 	return fmt.Sprintf("%x", sha256.Sum256(raw))
 }
 
+// Keep explicit boolean scopes compatible with the original binding,
+// and distinguish the new charter-only permission from both of them.
+func (req packRequest) sharedBinding() any {
+	if req.AutoCharter {
+		return "project-charter"
+	}
+	return req.Shared
+}
+
 // Compile against the current identity before opening any stored baseline.
 // Only the explicit save command can reach SaveManifest.
 func baselineOperation(dir, native string, p profile, route projectAccess, req packRequest, call packCall, mem memoryOpener, out io.Writer) error {
@@ -34,7 +43,7 @@ func baselineOperation(dir, native string, p profile, route projectAccess, req p
 		}
 		b := full.Basis
 		ticket := bindingDigest(p.Origin, who.Workspace, who.Project, b.TicketID)
-		binding := bindingDigest("wumode/context-baseline/1", ticket, native, who, req.Purpose, req.Memory, req.Shared, b.CompilerVersion, b.PolicyVersion)
+		binding := bindingDigest("wumode/context-baseline/1", ticket, native, who, req.Purpose, req.Memory, req.sharedBinding(), b.CompilerVersion, b.PolicyVersion)
 		if delta {
 			m, err := ReadManifest(dir, req.Baseline, binding)
 			if err != nil || m.Ticket != ticket {

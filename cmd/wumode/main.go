@@ -281,12 +281,16 @@ func ticketLifecycle(args []string) bool {
 const compileContextHelp = `wumode [--device UUID] [--project UUID] compile-context
 
 Read one JSON object from stdin with ticket_key or ticket_id. Example (PowerShell)
-  '{"ticket_key":"OLD-17","mode":"full","purpose":"handoff"}' | wumode --project $project compile-context
+  '{"ticket_key":"OLD-17"}' | wumode --project $project compile-context
 
   preview  Default. Check missing, conflicts and omitted. Exit 7 means partial.
-  full     Requires current sources. If unavailable, request preview explicitly.
+  full     Seven answers with current sources. Default budget 64000 units.
   pointer  Minimal reference for the recipient to read with their own access.
   delta    Use baseline_id and context_present=true only in the same context.
+
+With Memory available, required charter text is checked automatically.
+Use include_shared=false to restrict it. Check evidence for the original
+receipts. Historical and reported results do not prove current deployment.
 
 After explicit confirmation, send the same full request and viewed_content_id
 to context-baseline save. Use context-baseline forget with only baseline_id

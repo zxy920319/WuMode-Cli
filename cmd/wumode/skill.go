@@ -111,6 +111,8 @@ func previousSkill(data []byte) bool {
 		return true
 	}
 	switch fmt.Sprintf("%x", sha256.Sum256(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n")))) {
+	case "90a68dba3c065803b18ab003c5b32761052adcd9af87eae7ffbbb2c4829c48e0": // 7a784ba before compact preview guidance
+		return true
 	case "751fb96ade5dfc77aa28a32a2638f2e2904bab59f5ace12c2cd5bd4559298d73": // before compile-context handoff
 		return true
 	case "40062c48706137ee080079546bf30a8fbbdb83e50b717038f75c5884e636479c": // before read-only decision status
@@ -185,7 +187,8 @@ func previousSkillFile(name, file string, data []byte) bool {
 	}
 	if name == "wumode-tasks" && file == "guide.md" {
 		sum := fmt.Sprintf("%x", sha256.Sum256(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))))
-		return sum == "de1640de47feb920df62c30cc97bd259572f9d3197cc8b0ec5859d54ea2c2d9b" || // before compile-context handoff
+		return sum == "b0f630aeab5599f0d72b73d099c5cc086d289aed322dbf614da2e48bdb38e744" || // 7a784ba before compact preview guidance
+			sum == "de1640de47feb920df62c30cc97bd259572f9d3197cc8b0ec5859d54ea2c2d9b" || // before compile-context handoff
 			sum == "90a31dd987d66f4f2e67f5bad1141ecf342eed2dd745d983fb6e149b3ecf7dac" ||
 			sum == "820ace4aab60510cf379f366b9a188b4508d073a93bdb1dcd3d6b4177c59a799"
 	}

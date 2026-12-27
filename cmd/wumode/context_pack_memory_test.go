@@ -21,14 +21,14 @@ const sampleHead = "0123456789012345678901234567890123456789"
 const sampleSnapshot = "00000000-0000-4000-8000-000000000022"
 
 type recallLab struct {
-	owner                 uuid.UUID
-	lists                 map[string][]memoryHit
-	body                  map[string]string
-	queries, expanded     []string
-	checks, heads, opened int
-	fail                  error
-	scenario              string
-	shared                bool
+	owner                        uuid.UUID
+	lists                        map[string][]memoryHit
+	body                         map[string]string
+	queries, expanded, documents []string
+	checks, heads, opened        int
+	fail                         error
+	scenario                     string
+	shared, charter              bool
 }
 
 func (l *recallLab) hit(doc string, line int, body string) memoryHit {
@@ -64,7 +64,7 @@ func memoryLab(t *testing.T) (*recallLab, packReader, packView) {
 			}
 			return nil
 		}, read: func(action string, q map[string]any) ([]byte, error) {
-			if action != "spaces" && q["include_shared"] != l.shared {
+			if action != "spaces" && q["include_shared"] != (l.shared || action == "document" && l.charter) {
 				t.Fatal("scope widened")
 			}
 			out := map[string]any{"commit": sampleHead, "snapshot": sampleSnapshot}
@@ -73,6 +73,9 @@ func memoryLab(t *testing.T) (*recallLab, packReader, packView) {
 				s := memorySpaces{Project: l.owner, Spaces: []string{"wumode"}, Snapshot: sampleSnapshot, Commit: sampleHead}
 				if l.scenario == "active-drift" && l.heads > 1 {
 					s.Snapshot = uuid.NewString()
+				}
+				if l.scenario == "lost-membership" && l.heads > 1 {
+					s.Spaces = nil
 				}
 				if l.scenario == "legacy" {
 					s.Snapshot = ""
@@ -125,8 +128,15 @@ func memoryLab(t *testing.T) (*recallLab, packReader, packView) {
 					out["document_id"] = "reference:hidden"
 				}
 			case "document":
-				if !l.shared || q["snapshot"] != sampleSnapshot || q["document_id"] != charterID {
+				if (!l.shared && !l.charter) || q["snapshot"] != sampleSnapshot || q["document_id"] != charterID && q["document_id"] != legacyCharterID {
 					t.Fatal("unapproved document")
+				}
+				l.documents = append(l.documents, q["document_id"].(string))
+				switch l.scenario {
+				case "charter-denied":
+					return nil, memoryDenied
+				case "charter-missing":
+					return nil, memoryMissing
 				}
 				out["origin"] = memoryOrigin{Scope: "space", Space: "wumode"}
 				out["markdown"] = "verified principles"

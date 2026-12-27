@@ -257,7 +257,7 @@ func readChecked(req packRequest, project uuid.UUID, id *uuid.UUID, tickets Tick
 	}
 	in := pack.Input{TicketKey: r.TicketKey, Basis: pack.Basis{ProjectID: project.String(), TicketID: id.String(), SnapshotID: r.Snapshot.String(), State: r.State, RowVersion: r.Version}}
 	reader, live := tickets.(packReader)
-	var facts *pack.Facts
+	var facts *checkedFacts
 	if req.Mode != "pointer" {
 		legacy := !live || !reader.identity.Facts || !reader.identity.Ledger
 		if legacy && req.Mode == "full" {

@@ -109,7 +109,13 @@ func (v packView) projectMode(in *pack.Input, r remote.Response, pages Publicati
 	}
 	definition := func(prefix string, d packDefinition, id uuid.UUID, version string) error {
 		put := func(key, kind, text string) { add(prefix+key, kind, text, "requirement", id.String(), version) }
-		put("goal", "goal", d.Goal)
+		if prefix == "" && strings.TrimSpace(d.Goal) == "" {
+			// A legacy title is a reading aid, never an approved goal.
+			add("goal", "goal", "未填写独立目标，以下仅为标题线索："+t.Title, "background", id.String(), version)
+			in.Blocks[len(in.Blocks)-1].Refs[0].Locator = "ticket/title"
+		} else {
+			put("goal", "goal", d.Goal)
+		}
 		put("scope", "scope", strings.Join(d.Scope, " · "))
 		put("excluded", "out_of_scope", strings.Join(d.Exclusions, " · "))
 		put("description", "description", d.Description)

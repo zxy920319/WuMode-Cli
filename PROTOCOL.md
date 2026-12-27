@@ -283,12 +283,17 @@ project flags precede the command. Modes are pointer, preview (default),
 full and [delta](#local-context-baselines). Purpose
 defaults to handoff and may also be review, resume or recovery. Audience
 is self. Format is markdown or json. budget_units counts rendered Unicode
-code points from 512 to 128000 and defaults to 32000. The envelope is capped
+code points from 512 to 128000. The default is 64000 for full and 32000
+for preview, pointer and delta output. Preserve explicit limits. The envelope is capped
 at 2 MiB. No model is invoked.
 Linked Ideas and [Memory recall](docs/context-recall.md) are read-only.
 Memory defaults to optional. Use off to skip Memory, or required to fail
-if it is unavailable. Shared content requires include_shared and an
-independently authorized Memory profile on the current device.
+if it is unavailable. All Memory reads require independent access on the
+current device. When `include_shared` is absent, only the applicable charter
+can be read from shared Memory. Ordinary search and expansion stay scoped
+to the project. Explicit false excludes even that charter. Explicit true
+allows authorized shared retrieval. Memory off takes precedence. Missing
+mandatory policy limits the reader to preview.
 
 Run `wumode compile-context --help` without a profile. Example stdin for
 `wumode --project PROJECT_UUID compile-context` follows.
@@ -297,12 +302,35 @@ Run `wumode compile-context --help` without a profile. Example stdin for
 {"ticket_key":"OLD-17","mode":"full","purpose":"handoff","format":"json"}
 ```
 
+Omit `mode` for a compact preview. Inspect gaps before relying on any
+report. With no separate Goal the compiler labels the title as background
+and cites `ticket/title`. This does not fill the ticket's Goal field or
+remove a requirement for parent acceptance criteria.
+
 Full mode requires current evidence access and versioned Hub facts. The
 adapter checks `context_facts_v1` and the advertised operations. It reads
 `context-facts` against the requested ticket, snapshot and row version,
 then verifies `basis.facts_revision` again. Progress may change that revision
-without changing the snapshot. Full mode fails if required current sources
-are missing or conflicting. There is no automatic downgrade. A successful
+without changing the snapshot. For a done ticket the reader checks the
+authorized `evidence.Outcomes` separately. The facts revision alone does
+not cover all receipts or additional repository references. A change to
+either source invalidates the combined read.
+
+For active or blocked work, an omitted current progress report can be
+expanded from `context.latest_progress` only when its digest and snapshot
+match the current fact. The reader keeps one filtered `facts/progress`
+block. A completed ticket can include a filtered `receipt/0` from the
+latest `evidence.Outcomes[0]` when its ID matches a recorded completion.
+If that match fails, the reader does not substitute an older receipt.
+
+Read progress and completion summaries as reports. Keep historical outcomes
+separate. Trace each additional repository's PR and commit, and any basis
+for closing a parent, back to its receipt. A receipt cannot establish a
+current deployment. Use the original `context` and `evidence` commands to
+inspect details within the same authorization.
+
+Full mode fails if required current sources are missing or conflicting.
+There is no automatic downgrade. A successful
 Memory query with no hits records that gap and can still yield a full package.
 
 Blocks `handoff/1` through `handoff/7` cover the goal, motivation, decisions,
@@ -375,6 +403,13 @@ when the reader still has the original context. An absent, expired, forgotten
 or mismatched baseline, or missing confirmation of the original context,
 requires a full read (`baseline_required`, exit 8). Access denial (exit 3)
 stops the read. Never switch profiles to retrieve lost material.
+
+With Memory enabled, automatic charter access is a distinct baseline scope
+from explicit true or false. A baseline saved with an earlier client's
+default of false cannot be reused under the new automatic setting. Read
+the current full handoff, obtain explicit confirmation that the user has
+viewed it and save a new baseline. Explicit true, explicit false and
+`"memory":"off"` retain their previous bindings.
 
 Delta first recompiles authorized full input with a ceiling of 128000 Unicode
 code points. The caller's `budget_units` applies separately to the rendered

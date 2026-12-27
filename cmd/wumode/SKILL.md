@@ -80,11 +80,18 @@ the registration. Keep disconnected products disconnected.
 
 ## Read a handoff
 
-Run `wumode compile-context --help` locally. On the verified project prefix,
-pipe `{"ticket_key":"OLD-17","mode":"full","purpose":"handoff"}` to
-`compile-context`, replacing the key. Use wumode-tasks/guide.md to trace the
-seven answers through citations and sources. Reading a package never sends
-`ack`, claims a ticket or resumes work. Keep the package private.
+Use `wumode compile-context --help` locally. With the verified project and
+device prefix, pipe `{"ticket_key":"OLD-17"}` to `compile-context` using
+the requested key. This defaults to a compact `"mode":"preview"`. Check gaps
+and citations. Treat a title clue as provisional and a progress report or
+historical receipt as a claim. A merge alone cannot establish deployment.
+
+To read the seven answers and current requirements, request `"mode":"full"`
+(64000 code points by default). Omit `include_shared` to check a required
+charter without widening ordinary search. Keep explicit `include_shared:false`
+or `"memory":"off"` restrictions. Follow wumode-tasks/guide.md for sources,
+Delta and recovery. No read sends `ack`, claims a ticket or resumes work.
+Keep the package private.
 
 If a required source is missing, restore it or explicitly request
 `"mode":"preview"` to inspect gaps. On source_changed refresh context.
