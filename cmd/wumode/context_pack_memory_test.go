@@ -70,7 +70,15 @@ func memoryLab(t *testing.T) (*recallLab, packReader, packView) {
 			out := map[string]any{"commit": sampleHead, "snapshot": sampleSnapshot}
 			switch action {
 			case "spaces":
-				return wireJSON(memorySpaces{Project: l.owner, Spaces: []string{"wumode"}}), nil
+				s := memorySpaces{Project: l.owner, Spaces: []string{"wumode"}, Snapshot: sampleSnapshot, Commit: sampleHead}
+				if l.scenario == "active-drift" && l.heads > 1 {
+					s.Snapshot = uuid.NewString()
+				}
+				if l.scenario == "legacy" {
+					s.Snapshot = ""
+					s.Commit = ""
+				}
+				return wireJSON(s), nil
 			case "search":
 				query := q["query"].(string)
 				l.queries = append(l.queries, query)
@@ -225,7 +233,7 @@ func TestPackA12(t *testing.T) {
 	}
 }
 func TestPackA13(t *testing.T) {
-	for _, scenario := range []string{"snapshot", "lag", "moved", "chunk", "line", "document", "conflicting_rule"} {
+	for _, scenario := range []string{"snapshot", "lag", "moved", "chunk", "line", "document", "conflicting_rule", "active-drift"} {
 		t.Run(scenario, func(t *testing.T) {
 			l, r, v := memoryLab(t)
 			l.scenario = scenario

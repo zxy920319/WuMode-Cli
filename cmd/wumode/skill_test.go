@@ -111,6 +111,17 @@ func TestSyncSkill(t *testing.T) {
 	if string(b) != skillCurrent {
 		t.Fatal("missing unified skill")
 	}
+	for _, file := range []string{"wumode/SKILL.md", "wumode-tasks/guide.md"} {
+		body, err := os.ReadFile(filepath.Join(base, file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, required := range []string{"compile-context", `"mode":"full"`, `"mode":"preview"`, "citations", "sources", "ack", "history"} {
+			if !bytes.Contains(body, []byte(required)) {
+				t.Errorf("%s missing handoff guidance for %s", file, required)
+			}
+		}
+	}
 }
 
 func TestOptionalSkills(t *testing.T) {

@@ -77,22 +77,45 @@ Copied protocol packages:
 
 When Hub changes the remote or Desktop wire format, update these copies from Hub and keep the compatibility tests.
 
-## Read a ticket preview
+## Read a ticket handoff
 
-Use the authorized project UUID and an existing ticket. In PowerShell, with
-`$project` set to that UUID, replace the example ticket key before running:
+Run `wumode compile-context --help` without signing in. For a live read, set
+`$project` to an authorized project UUID and replace OLD-17 with the ticket key.
+If the route requires a device, keep `--device $device` before `--project`.
 
 ```powershell
-$view = '{"ticket_key":"OLD-17"}' | wumode --project $project compile-context | ConvertFrom-Json
-$view.payload
-$view.missing
+$view = '{"ticket_key":"OLD-17","mode":"full","purpose":"handoff"}' | wumode --project $project compile-context | ConvertFrom-Json
+if ($LASTEXITCODE -eq 0) {
+    $view.payload
+    foreach ($index in $view.citations.'handoff/5') {
+        $view.sources[$index]
+    }
+} else {
+    $view
+}
 ```
 
-Exit 7 returns a usable partial preview. Check `missing` for evidence gaps.
-The [recall guide](docs/context-recall.md) explains linked Ideas, Memory
-access and the shared charter. Check the original requirements
-and evidence before acting. For a minimal handoff, set `"mode":"pointer"`.
-For structured blocks, set `"format":"json"`. See [the read contract](PROTOCOL.md#context-preview).
+The full handoff covers the goal, motivation, decisions, rejected options and
+reasons, verified results, open work and next step. The example also shows the
+sources for question 5. Check the cited records, including failures. Leave
+unknowns open where evidence is missing.
+
+If current required sources are unavailable, `full` fails. To inspect gaps,
+explicitly request a preview. This is also the default when you omit `mode`.
+
+```powershell
+$preview = '{"ticket_key":"OLD-17","mode":"preview"}' | wumode --project $project compile-context | ConvertFrom-Json
+$preview.missing
+$preview.conflicts
+$preview.omitted
+```
+
+Exit 7 returns a partial preview. Refresh `context` after source changes.
+For older versions without the compiler, use `context` and `history` directly.
+Reading never sends `ack` or authorizes execution. Keep the package private.
+Use `"mode":"pointer"` for a minimal reference and `"format":"json"` for
+structured blocks. See the [read contract](PROTOCOL.md#context-preview)
+and [recall guide](docs/context-recall.md).
 
 ## Build and test
 

@@ -78,6 +78,19 @@ re-pair because a session changed. Only use `wumode connect https://<hub-host> <
 for requested onboarding. The owner verifies the fingerprint and approves
 the registration. Keep disconnected products disconnected.
 
+## Read a handoff
+
+Run `wumode compile-context --help` locally. On the verified project prefix,
+pipe `{"ticket_key":"OLD-17","mode":"full","purpose":"handoff"}` to
+`compile-context`, replacing the key. Use wumode-tasks/guide.md to trace the
+seven answers through citations and sources. Reading a package never sends
+`ack`, claims a ticket or resumes work. Keep the package private.
+
+If a required source is missing, restore it or explicitly request
+`"mode":"preview"` to inspect gaps. On source_changed refresh context.
+On older versions use context and history with the same access. Stop on
+denial. Keep unknown answers visible.
+
 ## Help and recovery
 
 Run `wumode skill list` for bundled paths, digests and local status. Use

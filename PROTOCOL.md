@@ -279,30 +279,67 @@ access with a cached profile or a different identity.
 
 The local compile-context command accepts one UTF-8 JSON object at most
 16 KiB, with exactly one ticket_key or ticket_id. Optional device and
-project flags precede the command. Modes are pointer and preview. Purpose
+project flags precede the command. Modes are pointer, preview (default)
+and full. Purpose
 defaults to handoff and may also be review, resume or recovery. Audience
 is self. Format is markdown or json. budget_units counts rendered Unicode
 code points from 512 to 128000 and defaults to 32000. The envelope is capped
-at 2 MiB. No model is invoked. Full and delta are unavailable at this stage.
+at 2 MiB. No model is invoked. Delta is unavailable.
 Linked Ideas and [Memory recall](docs/context-recall.md) are read-only.
 Memory defaults to optional. Use off to skip Memory, or required to fail
 if it is unavailable. Shared content requires include_shared and an
 independently authorized Memory profile on the current device.
 
+Run `wumode compile-context --help` without a profile. Example stdin for
+`wumode --project PROJECT_UUID compile-context` follows.
+
+```json
+{"ticket_key":"OLD-17","mode":"full","purpose":"handoff","format":"json"}
+```
+
+Full mode requires current evidence access and versioned Hub facts. The
+adapter checks `context_facts_v1` and the advertised operations. It reads
+`context-facts` against the requested ticket, snapshot and row version,
+then verifies `basis.facts_revision` again. Progress may change that revision
+without changing the snapshot. Full mode fails if required current sources
+are missing or conflicting. There is no automatic downgrade. A successful
+Memory query with no hits records that gap and can still yield a full package.
+
+Blocks `handoff/1` through `handoff/7` cover the goal, motivation, decisions,
+rejected options and reasons, verified results, open work and next step.
+For each block, resolve `citations[block_id]` as zero-based indices into
+`sources`. Each entry identifies a source, object_id, version and locator.
+Keep failures and historical evidence distinct. An unknown answer names
+the evidence gap. Package completeness does not imply ticket completion.
+
 The adapter reuses remote v1 status, advertised capabilities and context,
 including immutable publication pages. It pins the ticket UUID and rechecks
 versions and access before returning. One whole retry is allowed on drift.
-No compiler action is sent to Hub. No execution journal, grant pickup or
+Compilation is local. No execution journal, grant pickup or
 configuration update is performed. Prefer an explicit project when multiple
 registrations exist. Do not forward the package. Recipients resolve the
 minimal pointer under their own permissions.
 
-Read status, missing, restrictions and sources in the JSON envelope. The
-citations object maps block IDs to zero-based source indices. Exit codes
-are 0 for a pointer, 2 invalid request, 3 denied, 4 source drift, 5 budget
-too small, 6 unavailable source, 7 partial preview and 8 unsupported mode,
-version or invalid data. Errors contain no ticket text. An older client can
-still use context. No exit code confirms a write, execution or delivery.
+Read status, missing, conflicts, omitted, restrictions and sources in the
+JSON envelope. Errors contain no ticket text. Reading never sends `ack`,
+transfers ownership or authorizes work. Recheck live context before acting.
+
+| Exit | Result | Recovery |
+|---|---|---|
+| 0 | Complete response | Check mode and restrictions, including preview_only. |
+| 2 | Invalid input | Check the JSON object and supply exactly one ticket identifier. |
+| 3 | Access denied | Stop and check the same device, session and project. |
+| 4 | Source changed | Refresh context, compare versions and compile again. |
+| 5 | Required blocks exceed budget | Increase budget_units within the limit. |
+| 6 | Source unavailable | Restore the source. For diagnostics, explicitly request `"mode":"preview"`. |
+| 7 | Partial response | Inspect gaps before relying on any answer. |
+| 8 | Unsupported mode, version or invalid data | Check versions and input, then reread original records. |
+
+On a Hub without the facts capability, explicitly request preview when
+supported. If the CLI or Hub lacks the required read protocol, use the
+existing `context` and `history` commands under the same authorization.
+Identify any unavailable evidence. A legacy preview cannot establish a full
+handoff.
 
 The portable fixtures originate at WuMode-Hub 437a60a. The basis also
 supports optional idea_versions, memory_commit and memory_snapshot. To
