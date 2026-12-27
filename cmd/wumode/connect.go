@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 )
 
@@ -84,28 +85,50 @@ func installConnected(dir, origin string, b bundle) (bool, error) {
 	return false, installBundle(dir, origin, b)
 }
 
-func connect(dir, native, origin, branch string, out io.Writer) error {
-	id, err := uuid.Parse(native)
-	if err != nil || id == uuid.Nil || id.String() != native || dir == "" || branch == "" || !validOrigin(origin) {
-		return invalid
+// Pairing has its own identity and never reads a checkout or agent session.
+func connect(dir string, args []string, in io.Reader, out io.Writer) error {
+	return pairDevice(dir, args, in, out, openConsent)
+}
+func pairDevice(dir string, args []string, in io.Reader, out io.Writer, open func(string) error) error {
+	if len(args) < 1 || len(args) > 2 || dir == "" || !validOrigin(args[0]) {
+		return errors.New("usage: wumode connect https://hub-host[:port] [branch]")
 	}
-	path, err := os.Getwd()
-	if err != nil {
-		return invalid
-	}
+	origin := args[0]
 	var raw [32]byte
-	rand.Read(raw[:])
-	challenge := sha256.Sum256(raw[:])
-	link := origin + "/owner/#connect=" + hex.EncodeToString(challenge[:])
-	fmt.Fprintf(out, "Codex · %s · %x\n", origin, challenge[:6])
-	fmt.Fprintln(out, "Verify this fingerprint in Hub. Only the owner can authorize this device and agent for shared resources and all current and future projects. Cancel if the fingerprint differs.")
-	if err = openConsent(link); err != nil {
-		return errors.New("could not open consent page")
+	path, branch := "wumode://unbound", "unbound"
+	once := len(args) == 2 && args[1] == "--deck-poll"
+	if once {
+		// Only native Deck holds the verifier. Never expose it to argv or the browser.
+		data, err := io.ReadAll(io.LimitReader(in, 33))
+		if err != nil || len(data) != 32 {
+			return invalid
+		}
+		copy(raw[:], data)
+	} else {
+		if len(args) == 2 {
+			branch = args[1]
+			if branch == "" || strings.ContainsAny(branch, "\\\r\n") || strings.HasPrefix(branch, "-") {
+				return invalid
+			}
+			var err error
+			path, err = os.Getwd()
+			if err != nil {
+				return invalid
+			}
+		}
+		rand.Read(raw[:])
+		challenge := sha256.Sum256(raw[:])
+		link := origin + "/owner/#connect=" + hex.EncodeToString(challenge[:])
+		fmt.Fprintf(out, "Codex · %s · %x\n", origin, challenge[:6])
+		fmt.Fprintln(out, "Compare the fingerprint in Hub before authorizing access to shared resources and all current and future projects. Cancel if it differs.")
+		if err := open(link); err != nil {
+			fmt.Fprintln(out, "Open this link in your browser:", link)
+		}
 	}
+	native := uuid.NewString()
 	body, _ := json.Marshal(map[string]string{"Native": native, "Path": path, "Branch": branch})
 	client := http.Client{Timeout: 12 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	for deadline := time.Now().Add(5 * time.Minute); time.Now().Before(deadline); {
-		time.Sleep(2 * time.Second)
 		req, e := http.NewRequest("POST", origin+remote.Prefix+"connect", bytes.NewReader(body))
 		if e != nil {
 			return invalid
@@ -120,6 +143,10 @@ func connect(dir, native, origin, branch string, out io.Writer) error {
 		}
 		if res.StatusCode == 404 {
 			res.Body.Close()
+			if once {
+				return json.NewEncoder(out).Encode(map[string]bool{"pending": true})
+			}
+			time.Sleep(2 * time.Second)
 			continue
 		}
 		var b bundle
