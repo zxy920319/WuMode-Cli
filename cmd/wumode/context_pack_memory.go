@@ -13,6 +13,7 @@ import (
 )
 
 type memorySpaces struct {
+	Snapshot, Commit string
 	Project          uuid.UUID `json:"project_id"`
 	Spaces, Includes []string
 }
@@ -154,6 +155,12 @@ func (r packReader) retrieve(c *memoryReadClient, req packRequest, p QueryPlan, 
 	if json.Unmarshal(data, &spaces) != nil || spaces.Project != r.identity.Project {
 		return memoryDenied
 	}
+	if req.Mode == "full" && (spaces.Snapshot == "" || spaces.Commit == "") {
+		return memoryMissing
+	}
+	if spaces.Commit != "" && spaces.Commit != head.Head {
+		return memoryChanged
+	}
 	var lists [][]memoryHit
 	for _, q := range p.Queries {
 		raw, err := c.read("search", map[string]any{"query": q, "limit": 8, "include_shared": req.Shared})
@@ -239,7 +246,7 @@ func (r packReader) retrieve(c *memoryReadClient, req packRequest, p QueryPlan, 
 				break
 			}
 		}
-		addRecall(in, b)
+		addMemoryBlock(in, b)
 	}
 	after, err := r.activeHead()
 	if err != nil {
@@ -248,7 +255,36 @@ func (r packReader) retrieve(c *memoryReadClient, req packRequest, p QueryPlan, 
 	if after != head {
 		return memoryChanged
 	}
+	raw, err := c.read("spaces", nil)
+	if err != nil {
+		return err
+	}
+	var live memorySpaces
+	if json.Unmarshal(raw, &live) != nil || live.Project != spaces.Project {
+		return memoryDenied
+	}
+	if req.Shared {
+		slices.Sort(spaces.Spaces)
+		slices.Sort(live.Spaces)
+		slices.Sort(spaces.Includes)
+		slices.Sort(live.Includes)
+		if !slices.Equal(spaces.Spaces, live.Spaces) || !slices.Equal(spaces.Includes, live.Includes) {
+			return memoryDenied
+		}
+	}
+	if spaces.Snapshot != "" || spaces.Commit != "" || live.Snapshot != "" || live.Commit != "" {
+		if live.Snapshot != in.Basis.MemorySnapshot || live.Commit != head.Head || live.Snapshot != spaces.Snapshot || spaces.Commit != live.Commit {
+			return memoryChanged
+		}
+	}
 	return c.check()
+}
+
+func addMemoryBlock(in *pack.Input, b pack.Block) {
+	if !privateLine.MatchString(b.Text) {
+		b.Text = safePackLinks(b.Text)
+	}
+	addRecall(in, b)
 }
 
 func readPrinciples(c *memoryReadClient, head branchHead, v packView, spaces memorySpaces, req packRequest, in *pack.Input) error {
@@ -287,12 +323,12 @@ func readPrinciples(c *memoryReadClient, head branchHead, v packView, spaces mem
 		if req.Mode == "full" {
 			text = p.Body
 		}
-		addRecall(in, pack.Block{ID: "charter/" + p.ID.String(), Kind: "charter", Authority: "policy", Required: true, Text: text, Refs: []pack.SourceRef{{Source: "hub", ObjectID: p.ID.String(), Version: fmt.Sprint(p.Revision), Locator: "space_principles"}}})
+		addMemoryBlock(in, pack.Block{ID: "charter/" + p.ID.String(), Kind: "charter", Authority: "policy", Required: true, Text: text, Refs: []pack.SourceRef{{Source: "hub", ObjectID: p.ID.String(), Version: fmt.Sprint(p.Revision), Locator: "space_principles"}}})
 	}
 	text := "已核对共享正文和 Memory 主分支"
 	if req.Mode == "full" {
 		text = doc.Markdown
 	}
-	addRecall(in, pack.Block{ID: "charter/memory", Kind: "charter", Authority: "verified", Required: true, Text: text, Refs: []pack.SourceRef{{Source: "memory", ObjectID: id, Version: head.Head, Locator: "document"}}})
+	addMemoryBlock(in, pack.Block{ID: "charter/memory", Kind: "charter", Authority: "verified", Required: true, Text: text, Refs: []pack.SourceRef{{Source: "memory", ObjectID: id, Version: head.Head, Locator: "document"}}})
 	return nil
 }

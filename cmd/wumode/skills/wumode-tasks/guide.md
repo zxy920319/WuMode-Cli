@@ -196,6 +196,42 @@ and --confirm. A conflict or another executor requires reconciliation,
 never another claim, profile switch or pairing.
 Never retry a denied operation under a different identity.
 
+## Read a handoff before resuming
+
+Use `wumode compile-context --help` locally. Replace OLD-17 with the exact key
+and keep the verified project and device prefix. In PowerShell, with the
+project UUID in `$project`, a default route looks like this.
+
+```powershell
+$pack = '{"ticket_key":"OLD-17","mode":"full","purpose":"handoff","format":"json"}' | wumode --project $project compile-context | ConvertFrom-Json
+$pack.status
+$pack.payload
+```
+
+For each answer, follow its block ID in `citations` to zero-based entries in
+`sources`. Cite the object, version and locator. Mark unknown answers with
+the missing evidence. Review these questions in order.
+
+1. What outcome is wanted?
+2. Why does it matter?
+3. What has been decided?
+4. Which alternatives were rejected and why?
+5. Which results are verified?
+6. What remains open?
+7. What is the next authorized step?
+
+Check `missing`, `conflicts`, `omitted` and `restrictions`. Keep historical
+reports separate from current evidence. A merge alone cannot prove deployment.
+Reading the package never sends `ack` or authorizes execution. Recheck live
+context, ownership and any stop before acting. Share only an authorized
+`"mode":"pointer"` so the recipient reads with their own access.
+
+If `full` lacks required current sources, restore them or explicitly request
+`"mode":"preview"` for diagnosis. Exit 7 is partial. On `source_changed`,
+compare fresh context and recompile. On `budget_required`, raise `budget_units`
+within the limit. Stop on denial. If an older CLI or Hub lacks support,
+read context and history directly and identify what could not be verified.
+
 ## Hub
 
 Use overview and history with {} for discovery. Prefer history with

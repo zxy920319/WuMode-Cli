@@ -278,6 +278,25 @@ func ticketLifecycle(args []string) bool {
 		(args[0] == "start" && len(args) > 1) || (args[0] == "prepare" && len(args) > 1)
 }
 
+const compileContextHelp = `wumode [--device UUID] [--project UUID] compile-context
+
+Read one JSON object from stdin with ticket_key or ticket_id. Example (PowerShell)
+  '{"ticket_key":"OLD-17","mode":"full","purpose":"handoff"}' | wumode --project $project compile-context
+
+  preview  Default. Check missing, conflicts and omitted. Exit 7 means partial.
+  full     Requires current sources. If unavailable, request preview explicitly.
+  pointer  Minimal reference for the recipient to read with their own access.
+
+Use "format":"json" for structured blocks. Review the goal, motivation,
+decisions, rejected options and reasons, verified results, open work and
+next step. Follow citations into sources. Mark unsupported answers unknown.
+This read never sends ack or starts work. Keep the package private.
+
+On source_changed, refresh context and compare versions. On budget_required,
+increase budget_units. Stop on access_denied. With older clients or Hubs,
+use context and history to verify the original records.
+`
+
 func run(args []string, dir, native string, stdin io.Reader, stdout io.Writer) error {
 	if len(args) == 3 && args[0] == "memory" && args[1] == "owner" && validOrigin(args[2]) {
 		return (profile{Origin: args[2]}).ownerMemory(stdin, stdout)
@@ -290,6 +309,10 @@ func run(args []string, dir, native string, stdin io.Reader, stdout io.Writer) e
 		return err
 	}
 	args = rest
+	if len(args) >= 2 && isPackCommand(args) && args[len(args)-2] == "compile-context" && args[len(args)-1] == "--help" {
+		_, err := io.WriteString(stdout, compileContextHelp)
+		return err
+	}
 	if len(args) > 0 && args[0] == "connect" {
 		return connect(dir, args[1:], stdin, stdout)
 	}

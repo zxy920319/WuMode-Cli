@@ -67,12 +67,22 @@ func (v packView) signature() [32]byte {
 
 var packURL = regexp.MustCompile(`(?i)https?://\S+`)
 
+// Keep punctuation and adjacent instructions outside the link. Expansion
+// is an explicit, authorized operation, never a click in the package.
+var inlinePackLink = regexp.MustCompile(`(?i)https?://[^\s<>"，。；、！？）\])]+`)
+
+func safePackLinks(text string) string { return inlinePackLink.ReplaceAllString(text, "[链接]") }
+
 // Drop the entire line when a secret or machine-specific locator could
 // extend across spaces. Only redact URLs inline in otherwise public prose.
 var privateLine = regexp.MustCompile(`(?im)^.*(?:\b[a-z]:[\\/]|\\\\|/(?:home|Users|root)/|Bearer\s+|(?:password|token|secret|api[_-]?key|native_id|session_id|device_id)["']?\s*[:=]|-----BEGIN [^\r\n]*PRIVATE KEY).*$`)
 var packLabel = regexp.MustCompile(`^[a-zA-Z0-9._-]{1,100}$`)
 
 func (v packView) project(in *pack.Input, r remote.Response, pages PublicationReader) error {
+	return v.projectMode(in, r, pages, false)
+}
+
+func (v packView) projectMode(in *pack.Input, r remote.Response, pages PublicationReader, full bool) error {
 	t := v.Ticket
 	if t.Version <= 0 || strings.TrimSpace(t.Title) == "" {
 		return pack.Fail("required_unavailable")
@@ -84,10 +94,10 @@ func (v packView) project(in *pack.Input, r remote.Response, pages PublicationRe
 			return
 		}
 		safe := privateLine.ReplaceAllString(text, "[已隐藏]")
-		safe = packURL.ReplaceAllString(safe, "[已隐藏]")
 		if safe != text {
 			gap(id, "redacted")
 		}
+		safe = safePackLinks(safe)
 		in.Blocks = append(in.Blocks, pack.Block{ID: id, Kind: kind, Required: true, Rank: len(in.Blocks),
 			Text: safe, Authority: authority, Refs: []pack.SourceRef{{Source: "hub", ObjectID: object, Version: version, Locator: id}}})
 	}
@@ -163,12 +173,23 @@ func (v packView) project(in *pack.Input, r remote.Response, pages PublicationRe
 
 	left := remote.ResponseLimit
 	doc := func(kind string, d packDocument) error {
-		if err := verifyDocument(pages, t.ID, *r.Snapshot, d, &left); err != nil {
+		var body *strings.Builder
+		if full {
+			body = &strings.Builder{}
+		}
+		if err := verifyDocument(pages, t.ID, *r.Snapshot, d, &left, body); err != nil {
 			return err
 		}
 		key := kind + "/" + d.ID.String()
 		in.Basis.PublicationVersions[key] = d.Revision
-		add(key, kind, fmt.Sprintf("已核对第 %d 版摘要，预览仅列引用", d.Revision), "policy", d.ID.String(), fmt.Sprint(d.Revision))
+		text := fmt.Sprintf("已核对第 %d 版摘要，预览仅列引用", d.Revision)
+		if full {
+			text = body.String()
+			if strings.TrimSpace(text) == "" {
+				return pack.Fail("publication_invalid")
+			}
+		}
+		add(key, kind, text, "policy", d.ID.String(), fmt.Sprint(d.Revision))
 		return nil
 	}
 	if v.Instruction == nil {

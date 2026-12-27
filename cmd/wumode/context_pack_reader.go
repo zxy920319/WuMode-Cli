@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -16,6 +17,7 @@ type packCall func(string, remote.Request) (remote.Response, error)
 type readerIdentity struct {
 	Project, Workspace, Device, Session, Actor, Grant uuid.UUID
 	GetIdea, VersionIdea, Evidence, Memory            bool
+	Facts, Ledger                                     bool
 }
 type packReader struct {
 	identity readerIdentity
@@ -38,6 +40,7 @@ func checkReader(project uuid.UUID, route projectAccess, call packCall) (readerI
 		Scopes    map[string]bool `json:"project_scopes"`
 		Memory    bool            `json:"memory_read"`
 		Unified   bool            `json:"unified_device"`
+		Facts     bool            `json:"context_facts_v1"`
 	}
 	if json.Unmarshal(s.Context, &status) != nil || status.Project != project || status.Workspace == uuid.Nil ||
 		s.Device == uuid.Nil || s.Session == uuid.Nil || route.Device != uuid.Nil && s.Device != route.Device ||
@@ -63,7 +66,12 @@ func checkReader(project uuid.UUID, route projectAccess, call packCall) (readerI
 		entry := c.Operations["ideas."+kind]
 		return entry.Entry == "manage "+kind && entry.Target == "workspace" && (entry.Status == "available" || entry.Status == "conditional")
 	}
+	board := func(name string) bool {
+		entry := c.Operations["board."+name]
+		return entry.Entry == name && entry.Target == "project" && (entry.Status == "available" || entry.Status == "conditional")
+	}
 	return readerIdentity{Project: project, Workspace: status.Workspace, Device: s.Device, Session: s.Session, Actor: c.Actor, Grant: status.Grant,
+		Facts: status.Facts && board("context-facts"), Ledger: board("evidence"),
 		GetIdea: allowed("idea_get"), VersionIdea: allowed("idea_version"), Evidence: allowed("idea_evidence"), Memory: status.Memory && status.Unified}, nil
 }
 
@@ -106,18 +114,24 @@ type packDocument struct {
 
 // Verify pages as a stream. The preview cites the verified version, never
 // a concatenation of unchecked or partially loaded policy text.
-func verifyDocument(reader PublicationReader, ticket, snapshot uuid.UUID, d packDocument, left *int) error {
+func verifyDocument(reader PublicationReader, ticket, snapshot uuid.UUID, d packDocument, left *int, body *strings.Builder) error {
 	invalidDoc := pack.Fail("publication_invalid")
 	if d.ID == uuid.Nil || d.Revision < 1 || len(d.SHA) != 64 || (d.Body == nil) == (d.Bytes == nil) {
 		return invalidDoc
 	}
 	hash := sha256.New()
+	write := func(text string) {
+		hash.Write([]byte(text))
+		if body != nil {
+			body.WriteString(text)
+		}
+	}
 	if d.Body != nil {
 		if len(*d.Body) > *left {
 			return invalidDoc
 		}
 		*left -= len(*d.Body)
-		hash.Write([]byte(*d.Body))
+		write(*d.Body)
 	} else {
 		if *d.Bytes < 1 || *d.Bytes > *left {
 			return invalidDoc
@@ -148,7 +162,7 @@ func verifyDocument(reader PublicationReader, ticket, snapshot uuid.UUID, d pack
 			if count > 16384 || total > *d.Bytes {
 				return invalidDoc
 			}
-			hash.Write([]byte(p.Body))
+			write(p.Body)
 			if string(p.Next) == "null" {
 				if total != *d.Bytes {
 					return invalidDoc
@@ -205,7 +219,7 @@ func readPack(req packRequest, project uuid.UUID, route projectAccess, call pack
 		if after != who {
 			return pack.Result{}, errDenied
 		}
-		if req.Mode == "full" || req.Mode != "pointer" && req.Memory == "required" && input.Basis.MemorySnapshot == "" {
+		if req.Mode != "pointer" && req.Memory == "required" && input.Basis.MemorySnapshot == "" {
 			return pack.Result{}, pack.Fail("required_unavailable")
 		}
 		return pack.Compile(input, pack.Options{Mode: req.Mode, Purpose: req.Purpose, Format: req.Format, Budget: req.Budget})
@@ -232,11 +246,27 @@ func readChecked(req packRequest, project uuid.UUID, id *uuid.UUID, tickets Tick
 		return zero, errDenied
 	}
 	in := pack.Input{TicketKey: r.TicketKey, Basis: pack.Basis{ProjectID: project.String(), TicketID: id.String(), SnapshotID: r.Snapshot.String(), State: r.State, RowVersion: r.Version}}
+	reader, live := tickets.(packReader)
+	var facts *pack.Facts
 	if req.Mode != "pointer" {
-		if err = v.project(&in, r, pages); err != nil {
+		legacy := !live || !reader.identity.Facts || !reader.identity.Ledger
+		if legacy && req.Mode == "full" {
+			return zero, pack.Fail("required_unavailable")
+		}
+		context := r
+		if !legacy {
+			context.LatestProgress = ""
+		}
+		if err = v.projectMode(&in, context, pages, req.Mode == "full"); err != nil {
 			return zero, err
 		}
-		if reader, ok := tickets.(packReader); ok {
+		if !legacy {
+			facts, err = reader.projectFacts(req, r, v, &in)
+			if err != nil {
+				return zero, err
+			}
+		}
+		if live {
 			if err = reader.recall(req, r, v, &in); err != nil {
 				return zero, err
 			}
@@ -254,6 +284,11 @@ func readChecked(req packRequest, project uuid.UUID, id *uuid.UUID, tickets Tick
 		fresh.LatestProgress != r.LatestProgress || fresh.ContextChanged != r.ContextChanged ||
 		v.signature() != again.signature() {
 		return zero, pack.Fail("source_changed")
+	}
+	if facts != nil {
+		if err = reader.confirmFacts(fresh, *facts); err != nil {
+			return zero, err
+		}
 	}
 	return in, nil
 }
