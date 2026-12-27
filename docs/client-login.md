@@ -6,4 +6,4 @@ Ordinary commands identify a stable session from `--session`, then `WUMODE_SESSI
 
 `wumode dsh` and the `dsh:session-<uuid>` path remain available for existing per-project DSH profiles.
 
-Only connect when the owner asks: `wumode connect <HTTPS origin> <branch>`. Confirm the fingerprint, then let the owner select projects and scopes in Hub. Never put a token on the command line.
+In Deck choose Connect Hub and paste the HTTPS origin. Alternatively run `wumode connect <HTTPS origin>` in any directory without an agent session. Compare fingerprints before the owner approves workspace access. Select a project and bind a folder separately. The optional legacy branch argument sends the current directory and branch. Never put a token on the command line.

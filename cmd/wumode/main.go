@@ -277,6 +277,9 @@ func run(args []string, dir, native string, stdin io.Reader, stdout io.Writer) e
 		return err
 	}
 	args = rest
+	if len(args) > 0 && args[0] == "connect" {
+		return connect(dir, args[1:], stdin, stdout)
+	}
 	// Observation hooks are opt-in per device/project. Codex may provide
 	// session_id only on stdin. Never infer identity from the working directory.
 	if len(args) >= 2 && args[len(args)-2] == "activity" && args[len(args)-1] == "codex" {
@@ -432,9 +435,6 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 		device = id
 		dir = deviceDir(dir, id)
 		args = args[2:]
-	}
-	if len(args) == 3 && args[0] == "connect" {
-		return connect(dir, native, args[1], args[2], stdout)
 	}
 	if len(args) > 0 && args[0] == "projects" && (len(args) == 1 || len(args) == 2 && (args[1] == "--access" || args[1] == "--access-read-only" || args[1] == "--diagnostics")) {
 		return projects(dir, native, stdout, device, args[len(args)-1])
