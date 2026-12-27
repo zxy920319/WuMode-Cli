@@ -279,12 +279,12 @@ access with a cached profile or a different identity.
 
 The local compile-context command accepts one UTF-8 JSON object at most
 16 KiB, with exactly one ticket_key or ticket_id. Optional device and
-project flags precede the command. Modes are pointer, preview (default)
-and full. Purpose
+project flags precede the command. Modes are pointer, preview (default),
+full and [delta](#local-context-baselines). Purpose
 defaults to handoff and may also be review, resume or recovery. Audience
 is self. Format is markdown or json. budget_units counts rendered Unicode
 code points from 512 to 128000 and defaults to 32000. The envelope is capped
-at 2 MiB. No model is invoked. Delta is unavailable.
+at 2 MiB. No model is invoked.
 Linked Ideas and [Memory recall](docs/context-recall.md) are read-only.
 Memory defaults to optional. Use off to skip Memory, or required to fail
 if it is unavailable. Shared content requires include_shared and an
@@ -333,7 +333,7 @@ transfers ownership or authorizes work. Recheck live context before acting.
 | 5 | Required blocks exceed budget | Increase budget_units within the limit. |
 | 6 | Source unavailable | Restore the source. For diagnostics, explicitly request `"mode":"preview"`. |
 | 7 | Partial response | Inspect gaps before relying on any answer. |
-| 8 | Unsupported mode, version or invalid data | Check versions and input, then reread original records. |
+| 8 | Unsupported mode, version, invalid data or baseline_required | Check versions and input. For baseline_required, read a fresh full handoff. |
 
 On a Hub without the facts capability, explicitly request preview when
 supported. If the CLI or Hub lacks the required read protocol, use the
@@ -347,3 +347,58 @@ check compatibility compare internal/core/contextpack in both repositories and r
 go test ./internal/core/contextpack ./cmd/wumode. The Windows journey uses
 a disposable TLS test service and temporary profile. Set WUMODE_TEST_CLIENT_EXE
 to the absolute test executable to exercise the process exit codes.
+
+## Local context baselines
+
+A baseline is a local reference to a full result the user explicitly marked
+as viewed. `compile-context` never creates or advances one. The two
+`context-baseline` operations affect only the local manifest store. There
+is no corresponding Hub write or acknowledgement.
+
+| Command | Standard input | Success |
+|---|---|---|
+| `wumode --project PROJECT_UUID context-baseline save` | Repeat the full request, adding `viewed_content_id` from the viewed result's `content_id`. | `{"baseline_id":"<UUID>"}` |
+| `wumode --project PROJECT_UUID compile-context` | Use `"mode":"delta"`, the saved `baseline_id` and `"context_present":true`. | Package with `mode` equal to `delta` and changes visible under current authorization. |
+| `wumode context-baseline forget` | Only `{"baseline_id":"<UUID>"}`. No connection required. | `{"forgotten":true}` |
+
+Use the same device prefix when required for online reads. Save recompiles
+the full request and checks the content ID. A mismatch returns
+`source_changed` (exit 4). Have the user review the current handoff before
+marking it viewed. A failed or partial read cannot replace a baseline.
+If Windows denies directory creation or local protection is unavailable,
+save returns `baseline_required` (exit 8) without a baseline ID. No plaintext
+fallback is allowed. Full reads remain available with current authorization.
+
+Delta requires the same ticket, project, device, identity, session, purpose,
+policy, `include_shared` and `memory` settings. Only assert `context_present`
+when the reader still has the original context. An absent, expired, forgotten
+or mismatched baseline, or missing confirmation of the original context,
+requires a full read (`baseline_required`, exit 8). Access denial (exit 3)
+stops the read. Never switch profiles to retrieve lost material.
+
+Delta first recompiles authorized full input with a ceiling of 128000 Unicode
+code points. The caller's `budget_units` applies separately to the rendered
+delta. A budget shortfall returns exit 5. The comparison uses stable logical
+keys for the current authorized material. It cannot recover original text or
+pointer content from the stored digests.
+
+| Block state | Meaning |
+|---|---|
+| `added` | Newly visible in this comparison. It might have existed before. |
+| `changed` | The same logical item has changed. Check its current references and related evidence. |
+| `withdrawn` | A currently visible source explicitly records withdrawal. Stop relying on the item. |
+| `unknown` | The old selection cannot be matched or a retrieved passage changed. Read the current full context. |
+
+Unmatched old items and changed Memory selections yield `"status":"partial"`,
+exit 7 and a comparison gap. A missing match does not reveal the former
+identifier or text. Ranking, budget omissions and chunk boundaries alone
+cannot establish withdrawal. A change to one acceptance criterion does
+not invalidate unrelated criteria or authorize repeating work.
+
+Windows protects local manifests with DPAPI. Keep up to three per ticket.
+Each expires after seven days. Expired records are rejected on read and
+pruned on a subsequent save. The manifest contains a random ID, time, binding
+digest, hashed keys and digests. It stores no source text or prompts. If
+protection is unavailable, persistence is disabled. See the [PowerShell
+walkthrough](README.md#check-what-changed-in-the-same-session) for an
+explicit save, comparison and offline removal.

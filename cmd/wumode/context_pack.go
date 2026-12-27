@@ -29,9 +29,15 @@ type packRequest struct {
 	Shared   bool     `json:"include_shared"`
 	Topics   []string `json:"topics"`
 	Baseline string   `json:"baseline_id"`
+	Present  bool     `json:"context_present"`
+	Viewed   string   `json:"viewed_content_id"`
 }
 
 func parsePackRequest(src io.Reader) (packRequest, error) {
+	return parseContextOperation(src, "compile-context")
+}
+
+func parseContextOperation(src io.Reader, op string) (packRequest, error) {
 	const limit = 16 << 10
 	var req packRequest
 	data, err := io.ReadAll(io.LimitReader(src, limit+1))
@@ -45,7 +51,7 @@ func parsePackRequest(src io.Reader) (packRequest, error) {
 	}
 	for k, v := range fields {
 		switch k {
-		case "ticket_key", "ticket_id", "mode", "purpose", "audience", "format", "budget_units", "memory", "include_shared", "topics", "baseline_id":
+		case "ticket_key", "ticket_id", "mode", "purpose", "audience", "format", "budget_units", "memory", "include_shared", "topics", "baseline_id", "context_present", "viewed_content_id":
 			if v == nil {
 				return req, invalid
 			}
@@ -54,7 +60,23 @@ func parsePackRequest(src io.Reader) (packRequest, error) {
 		}
 	}
 	req = packRequest{Mode: "preview", Purpose: "handoff", Audience: "self", Format: "markdown", Budget: 32000, Memory: "optional"}
-	if json.Unmarshal(data, &req) != nil || (fields["ticket_key"] == nil) == (fields["ticket_id"] == nil) {
+	if json.Unmarshal(data, &req) != nil {
+		return req, invalid
+	}
+	if op == "forget" {
+		if len(fields) != 1 || !validBaselineID(req.Baseline) {
+			return req, invalid
+		}
+		return req, nil
+	}
+	if op == "save" {
+		if req.Mode != "full" || !validChunk.MatchString(req.Viewed) {
+			return req, invalid
+		}
+	} else if fields["viewed_content_id"] != nil {
+		return req, invalid
+	}
+	if (fields["ticket_key"] == nil) == (fields["ticket_id"] == nil) {
 		return req, invalid
 	}
 	if fields["ticket_key"] != nil {
@@ -65,7 +87,7 @@ func parsePackRequest(src io.Reader) (packRequest, error) {
 	} else if id, err := uuid.Parse(req.ID); err != nil || id == uuid.Nil || id.String() != req.ID {
 		return req, invalid
 	}
-	if req.Baseline != "" && !packLabel.MatchString(req.Baseline) {
+	if req.Baseline != "" && !validBaselineID(req.Baseline) {
 		return req, invalid
 	}
 	if req.Audience != "self" || req.Budget < 512 || req.Budget > 128000 || len(req.Topics) > 4 ||
@@ -73,7 +95,7 @@ func parsePackRequest(src io.Reader) (packRequest, error) {
 		!slices.Contains([]string{"markdown", "json"}, req.Format) ||
 		!slices.Contains([]string{"off", "optional", "required"}, req.Memory) ||
 		!slices.Contains([]string{"pointer", "preview", "full", "delta"}, req.Mode) ||
-		(fields["baseline_id"] != nil && req.Mode != "delta") {
+		((fields["baseline_id"] != nil || fields["context_present"] != nil) && req.Mode != "delta") {
 		return req, invalid
 	}
 	for _, topic := range req.Topics {
@@ -142,13 +164,18 @@ func writePack(out io.Writer, r pack.Result, err error) error {
 }
 
 func isPackCommand(args []string) bool {
+	args = packArgs(args)
+	return len(args) > 0 && (args[0] == "compile-context" || args[0] == "context-baseline")
+}
+
+func packArgs(args []string) []string {
 	if len(args) >= 2 && args[0] == "--device" {
 		args = args[2:]
 	}
 	if len(args) >= 2 && args[0] == "--project" {
 		args = args[2:]
 	}
-	return len(args) > 0 && args[0] == "compile-context"
+	return args
 }
 
 // Resolve only the requested registration. Do not call init, persist a
@@ -203,15 +230,25 @@ func packProfile(args []string, dir, native string) (profile, projectAccess, err
 
 func contextPackCommand(args []string, dir, native string, src io.Reader, out io.Writer) error {
 	fail := func(err error) error { return writePack(out, pack.Result{}, err) }
-	req, err := parsePackRequest(src)
-	if err != nil || args[len(args)-1] != "compile-context" || slices.Index(args, "compile-context") != len(args)-1 {
+	cmd := packArgs(args)
+	op := "compile-context"
+	if len(cmd) == 2 && cmd[0] == "context-baseline" && (cmd[1] == "save" || cmd[1] == "forget") {
+		op = cmd[1]
+	} else if len(cmd) != 1 || cmd[0] != op {
 		return fail(pack.Fail("invalid_input"))
 	}
-	if req.Mode == "delta" {
-		if req.Baseline == "" {
+	req, err := parseContextOperation(src, op)
+	if err != nil {
+		return fail(pack.Fail("invalid_input"))
+	}
+	if op == "forget" {
+		if dir == "" || ForgetManifest(dir, req.Baseline) != nil {
 			return fail(pack.Fail("baseline_required"))
 		}
-		return fail(pack.Fail("unsupported_mode"))
+		return json.NewEncoder(out).Encode(map[string]bool{"forgotten": true})
+	}
+	if req.Mode == "delta" && (!req.Present || req.Baseline == "") {
+		return fail(pack.Fail("baseline_required"))
 	}
 	p, route, err := packProfile(args, dir, native)
 	if err != nil {
@@ -233,6 +270,10 @@ func contextPackCommand(args []string, dir, native string, src io.Reader, out io
 		}
 		return p.callWithClient(client, action, in)
 	}
-	r, err := readPack(req, p.Project, route, call, p.openPackMemory(dir, route, deadline))
+	mem := p.openPackMemory(dir, route, deadline)
+	if req.Mode == "delta" || op == "save" {
+		return baselineOperation(dir, native, p, route, req, call, mem, out)
+	}
+	r, err := readPack(req, p.Project, route, call, mem)
 	return writePack(out, r, err)
 }

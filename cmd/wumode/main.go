@@ -286,6 +286,11 @@ Read one JSON object from stdin with ticket_key or ticket_id. Example (PowerShel
   preview  Default. Check missing, conflicts and omitted. Exit 7 means partial.
   full     Requires current sources. If unavailable, request preview explicitly.
   pointer  Minimal reference for the recipient to read with their own access.
+  delta    Use baseline_id and context_present=true only in the same context.
+
+After explicit confirmation, send the same full request and viewed_content_id
+to context-baseline save. Use context-baseline forget with only baseline_id
+to clear a local record. On baseline_required request a new full note.
 
 Use "format":"json" for structured blocks. Review the goal, motivation,
 decisions, rejected options and reasons, verified results, open work and
