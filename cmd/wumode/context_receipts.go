@@ -18,7 +18,7 @@ var (
 	receiptCommit  = regexp.MustCompile(`^https://github\.com/[\w.-]+/[\w.-]+/commit/([a-f0-9]{7,40})(?:[/?#.]|$)`)
 	receiptSHA     = regexp.MustCompile(`^[a-f0-9]{40}$`)
 	receiptAC      = regexp.MustCompile(`^AC-[0-9]+$`)
-	receiptPrivate = regexp.MustCompile(`(?i)(?:[a-z]:[\\/]|(?:^|[\s"'\x60(=：])(?:/|~[/\\])|@|gh[pousr]_|github_pat_|\bsk-[A-Za-z0-9]|` +
+	receiptPrivate = regexp.MustCompile(`(?i)(?:[a-z]:[\\/]|(?:^|[\s"'\x60(=：])(?:/|~[/\\])|@|gh[pousr]_|github[_-]pat[_-]|\bsk-[A-Za-z0-9]|` +
 		`[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}|(?:session|device|native|actor|account|user)(?:[_ -]?(?:id|name))?["'\s]*[:=：]|` +
 		`(?:authorization|credential|cookie|secret|password|token|api[_-]?key|账号|账户|设备|会话|密码|凭据|令牌)["'\s]*[:=：]|--(?:user|password|token|api-key)\s)`)
 )

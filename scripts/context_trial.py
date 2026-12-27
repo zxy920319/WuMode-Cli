@@ -22,7 +22,7 @@ HIDDEN_FIELD = re.compile(
 )
 MASK = re.compile(
     r"\b[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}\b|"
-    r"\b(?:[\w.+-]+@[\w.-]+\.[a-z]+|(?:ghp_|github_pat_|sk-)[\w-]{12,}|Bearer [\w.-]{10,})\b|"
+    r"\b(?:[\w.+-]+@[\w.-]+\.[a-z]+|(?:gh[pousr]_|github[_-]pat[_-]|sk-)[\w-]{12,}|Bearer [\w.-]{10,})\b|"
     r'https?://(?!github\.com/)[^\s"<>]+|'
     r"(?m:^.*(?:\b[a-z]:[\\/]|/(?:home|Users|root)/|-----BEGIN .*PRIVATE KEY|"
     r"(?:password|secret|api[_-]?key|token|cookie)\s*[:=]).*$)", re.I
