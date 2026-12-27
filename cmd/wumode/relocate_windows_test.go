@@ -1,0 +1,151 @@
+package main
+
+import (
+	"bytes"
+	"crypto/ed25519"
+	"crypto/rand"
+	"encoding/json"
+	"encoding/pem"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/zxy920319/WuMode-Cli/internal/remote"
+)
+
+func TestHubRelocate(t *testing.T) {
+	dir := t.TempDir()
+	native := uuid.NewString()
+	pub, priv, _ := ed25519.GenerateKey(rand.Reader)
+	pin := hubAnchor{Key: pub, Project: uuid.New(), Device: uuid.New(), Workspace: uuid.New(), Grant: uuid.New()}
+	var credentials atomic.Int32
+	endpoint := func(mode string) *httptest.Server {
+		s := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			setVersionHeader(w.Header(), remote.Version)
+			if r.Header.Get("Authorization") != "" {
+				credentials.Add(1)
+			}
+			if r.URL.Path == remote.Prefix+"origin-proof" {
+				if len(r.Header.Values("Authorization")) != 0 || len(r.Header.Values("Cookie")) != 0 {
+					t.Error("secret in probe")
+				}
+				var in struct{ Challenge []byte }
+				if json.NewDecoder(r.Body).Decode(&in) != nil || len(in.Challenge) != 32 {
+					t.Error("bad challenge")
+				}
+				if mode == "redirect" {
+					http.Redirect(w, r, "https://localhost/", 307)
+					return
+				}
+				if mode == "replay" {
+					in.Challenge[0] ^= 1
+				}
+				k := priv
+				if mode == "fake" {
+					_, k, _ = ed25519.GenerateKey(rand.Reader)
+				}
+				sig := ed25519.Sign(k, append([]byte("wumode/origin/v1\x00https://"+r.Host+"\x00"), in.Challenge...))
+				json.NewEncoder(w).Encode(map[string]any{"signature": sig})
+				return
+			}
+			if mode == "denied" {
+				w.WriteHeader(401)
+				return
+			}
+			a := pin
+			if mode == "wrong-device" {
+				a.Device = uuid.New()
+			}
+			if mode == "wrong-grant" {
+				a.Grant = uuid.New()
+			}
+			ctx, _ := json.Marshal(map[string]any{"instance_key": a.Key, "grant_id": a.Grant, "workspace_id": a.Workspace, "project_id": a.Project, "expires_at": time.Now().Add(time.Hour)})
+			json.NewEncoder(w).Encode(remote.Response{Device: a.Device, Session: uuid.MustParse(native), Context: ctx})
+		}))
+		t.Cleanup(s.Close)
+		return s
+	}
+	original := endpoint("original")
+	next := endpoint("target")
+	slot := writeJoin(dir, "projects", pin.Project.String())
+	path := writeDevicePath(slot)
+	p := profile{Token: uuid.NewString(), Project: pin.Project, Origin: original.URL, Roots: pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: original.Certificate().Raw})}
+	if err := save(path, p); err != nil {
+		t.Fatal(err)
+	}
+	other := writeDevicePath(writeJoin(writeDeviceDir(dir, uuid.New()), "projects", pin.Project.String()))
+	if err := save(other, p); err != nil {
+		t.Fatal(err)
+	}
+	snapshot := func(name string) string {
+		b, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+	untouched := snapshot(other)
+	runHub := func(expect string, args ...string) {
+		t.Helper()
+		var buf bytes.Buffer
+		err := run(append([]string{"--project", pin.Project.String(), "hub"}, args...), dir, native, nil, &buf)
+		if (expect == "") != (err != nil) || !strings.Contains(buf.String(), expect) || strings.Contains(buf.String(), p.Token) {
+			t.Fatalf("unexpected result for %s: %v", args[0], err)
+		}
+	}
+	runHub("", "relocate", original.URL, next.URL, "--confirm")
+	runHub("remembered", "remember", original.URL)
+	original.Close()
+	saved := snapshot(path)
+	// A valid challenge cannot substitute for normal TLS trust.
+	untrusted, _ := load(path)
+	untrusted.Origin = next.URL
+	untrusted.Roots = nil
+	if _, e := verifyCandidate(untrusted); e == nil {
+		t.Fatal("untrusted certificate accepted")
+	}
+	closed := endpoint("closed")
+	closed.Close()
+	runHub("", "relocate", original.URL, closed.URL, "--confirm")
+	if snapshot(path) != saved {
+		t.Fatal("transport error changed binding")
+	}
+	for _, mode := range []string{"fake", "replay", "redirect", "denied", "wrong-device", "wrong-grant"} {
+		start := credentials.Load()
+		runHub("", "relocate", original.URL, endpoint(mode).URL, "--confirm")
+		if mode == "fake" || mode == "replay" || mode == "redirect" {
+			if credentials.Load() != start {
+				t.Fatal("unverified credential forwarding")
+			}
+		}
+		if snapshot(path) != saved {
+			t.Fatal("refusal changed binding")
+		}
+	}
+	runHub("verified_preview", "relocate", original.URL, next.URL)
+	if snapshot(path) != saved {
+		t.Fatal("preview wrote the profile")
+	}
+	unlock, err := relocationLock(filepath.Dir(path), filepath.Base(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	runHub("", "relocate", original.URL, next.URL, "--confirm")
+	unlock()
+	if snapshot(path) != saved {
+		t.Fatal("lock conflict changed profile")
+	}
+	runHub("applied", "relocate", original.URL, next.URL, "--confirm")
+	moved := snapshot(path)
+	runHub("unchanged", "relocate", original.URL, next.URL, "--confirm")
+	runHub(next.URL, "location")
+	if moved == saved || moved != snapshot(path) || strings.Contains(moved, p.Token) || snapshot(other) != untouched {
+		t.Fatal("unexpected persisted change")
+	}
+}

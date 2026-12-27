@@ -21,6 +21,7 @@ import (
 )
 
 type profile struct {
+	Anchor  *hubAnchor `json:",omitempty"`
 	Origin  string
 	Project uuid.UUID
 	Native  string
@@ -194,6 +195,9 @@ func save(path string, p profile) error {
 	}
 	defer os.Remove(f.Name())
 	_, err = f.Write(sealed)
+	if err == nil {
+		err = f.Sync()
+	}
 	if f.Close() != nil || err != nil || os.Rename(f.Name(), path) != nil {
 		return errors.New("cannot save profile")
 	}
@@ -229,6 +233,25 @@ func threadProfile(dir, native string) (profile, error) {
 	if native == "" || dir == "" {
 		return profile{}, invalid
 	}
+	path := selectedProfilePath(dir, native)
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		p, e := load(path)
+		if e != nil {
+			return profile{}, invalid
+		}
+		if path == devicePath(dir) {
+			if id, err := uuid.Parse(native); err != nil || id == uuid.Nil || id.String() != native || p.Native != "" || p.Token == "" {
+				return profile{}, invalid
+			}
+			p.Native = native
+		} else if p.Native != native {
+			return profile{}, invalid
+		}
+		return p, nil
+	}
+	return profile{}, invalid
+}
+func selectedProfilePath(dir, native string) string {
 	path := profilePath(dir, native)
 	// An obsolete thread file cannot override a current device decision.
 	// Preserve explicit per-thread choices made in the current installation.
@@ -238,21 +261,9 @@ func threadProfile(dir, native string) (profile, error) {
 		}
 	}
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
-		p, e := load(path)
-		if e != nil || p.Native != native {
-			return profile{}, invalid
-		}
-		return p, nil
+		return path
 	}
-	if id, err := uuid.Parse(native); err != nil || id == uuid.Nil || id.String() != native {
-		return profile{}, invalid
-	}
-	p, err := load(devicePath(dir))
-	if err != nil || p.Native != "" || p.Token == "" {
-		return profile{}, invalid
-	}
-	p.Native = native
-	return p, nil
+	return devicePath(dir)
 }
 
 // ticketLifecycle reports whether args belong to ticket start/take/note/done.
@@ -476,6 +487,9 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 				return invalid
 			}
 		}
+		if args[0] == "hub" {
+			return hubCommand(slot, native, device, id, args[1:], stdout)
+		}
 		if args[0] == "sync-access" && len(args) == 1 {
 			hub, err := threadProfile(slot, native)
 			if err != nil || hub.Project != id {
@@ -618,6 +632,9 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 			return invalid
 		}
 		p.Token = strings.TrimSpace(string(b))
+		if previousToken != p.Token {
+			p.Anchor = nil
+		}
 		if len(p.Token) != 68 || !strings.HasPrefix(p.Token, "wu2_") {
 			return invalid
 		}
