@@ -1,0 +1,240 @@
+package main
+
+import (
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"time"
+	"unicode/utf8"
+
+	"github.com/google/uuid"
+	pack "github.com/zxy920319/WuMode-Cli/internal/core/contextpack"
+	"github.com/zxy920319/WuMode-Cli/internal/remote"
+)
+
+type packCall func(string, remote.Request) (remote.Response, error)
+type readerIdentity struct{ Project, Workspace, Device, Session, Actor, Grant uuid.UUID }
+type packReader struct {
+	identity readerIdentity
+	call     packCall
+}
+
+func checkReader(project uuid.UUID, route projectAccess, call packCall) (readerIdentity, error) {
+	var zero readerIdentity
+	s, err := call("status", remote.Request{})
+	if err != nil {
+		return zero, err
+	}
+	var status struct {
+		Workspace uuid.UUID       `json:"workspace_id"`
+		Project   uuid.UUID       `json:"project_id"`
+		Grant     uuid.UUID       `json:"grant_id"`
+		Version   int             `json:"capabilities_version"`
+		Expires   time.Time       `json:"expires_at"`
+		Scopes    map[string]bool `json:"project_scopes"`
+	}
+	if json.Unmarshal(s.Context, &status) != nil || status.Project != project || status.Workspace == uuid.Nil ||
+		s.Device == uuid.Nil || s.Session == uuid.Nil || route.Device != uuid.Nil && s.Device != route.Device ||
+		route.Workspace != uuid.Nil && status.Workspace != route.Workspace ||
+		!status.Scopes["read"] || !time.Now().Before(status.Expires) {
+		return zero, errDenied
+	}
+	if status.Version != 1 {
+		return zero, pack.Fail("unsupported_version")
+	}
+	c, err := validateCatalog(call, project, s, status.Workspace)
+	if err != nil {
+		return zero, err
+	}
+	op, ok := c.Operations["board.context"]
+	if !ok || op.Status == "unsupported" {
+		return zero, pack.Fail("unsupported_version")
+	}
+	if op.Target != "project" || op.Entry != "context" || op.Status != "available" && op.Status != "conditional" {
+		return zero, errDenied
+	}
+	return readerIdentity{project, status.Workspace, s.Device, s.Session, c.Actor, status.Grant}, nil
+}
+
+// Keep the only transport available to the projection limited to reads.
+type TicketReader interface {
+	Ticket(string, uuid.UUID) (remote.Response, error)
+}
+type PublicationReader interface {
+	Page(uuid.UUID, uuid.UUID, uuid.UUID, int) (remote.Response, error)
+}
+
+func (r packReader) read(q remote.Request) (remote.Response, error) {
+	v, err := r.call("context", q)
+	if err != nil {
+		return remote.Response{}, err
+	}
+	if v.Device != r.identity.Device || v.Session != r.identity.Session || v.Ticket == nil || *v.Ticket == uuid.Nil ||
+		q.Ticket != uuid.Nil && *v.Ticket != q.Ticket {
+		return remote.Response{}, errDenied
+	}
+	if v.Snapshot == nil || *v.Snapshot == uuid.Nil || q.Snapshot != uuid.Nil && *v.Snapshot != q.Snapshot {
+		return remote.Response{}, pack.Fail("source_changed")
+	}
+	return v, nil
+}
+func (r packReader) Ticket(key string, id uuid.UUID) (remote.Response, error) {
+	return r.read(remote.Request{TicketKey: key, Ticket: id})
+}
+func (r packReader) Page(ticket, snapshot, doc uuid.UUID, offset int) (remote.Response, error) {
+	return r.read(remote.Request{Kind: "publication", Ticket: ticket, Snapshot: snapshot, Object: doc, Offset: offset})
+}
+
+type packDocument struct {
+	ID       uuid.UUID `json:"id"`
+	Revision int64     `json:"revision"`
+	SHA      string    `json:"sha256"`
+	Body     *string   `json:"body"`
+	Bytes    *int      `json:"body_bytes"`
+}
+
+// Verify pages as a stream. The preview cites the verified version, never
+// a concatenation of unchecked or partially loaded policy text.
+func verifyDocument(reader PublicationReader, ticket, snapshot uuid.UUID, d packDocument, left *int) error {
+	invalidDoc := pack.Fail("publication_invalid")
+	if d.ID == uuid.Nil || d.Revision < 1 || len(d.SHA) != 64 || (d.Body == nil) == (d.Bytes == nil) {
+		return invalidDoc
+	}
+	hash := sha256.New()
+	if d.Body != nil {
+		if len(*d.Body) > *left {
+			return invalidDoc
+		}
+		*left -= len(*d.Body)
+		hash.Write([]byte(*d.Body))
+	} else {
+		if *d.Bytes < 1 || *d.Bytes > *left {
+			return invalidDoc
+		}
+		*left -= *d.Bytes
+		total, offset := 0, 0
+		for page := 0; ; page++ {
+			if page >= 65 || offset > 1048576 {
+				return invalidDoc
+			}
+			reply, err := reader.Page(ticket, snapshot, d.ID, offset)
+			if err != nil {
+				return err
+			}
+			var p struct {
+				ID       uuid.UUID
+				Revision int64
+				SHA      string `json:"sha256"`
+				Offset   *int
+				Body     string
+				Next     json.RawMessage
+			}
+			if json.Unmarshal(reply.Context, &p) != nil || p.ID != d.ID || p.Offset == nil || *p.Offset != offset || p.Body == "" || p.SHA != d.SHA || p.Revision != d.Revision {
+				return invalidDoc
+			}
+			count := utf8.RuneCountInString(p.Body)
+			total += len(p.Body)
+			if count > 16384 || total > *d.Bytes {
+				return invalidDoc
+			}
+			hash.Write([]byte(p.Body))
+			if string(p.Next) == "null" {
+				if total != *d.Bytes {
+					return invalidDoc
+				}
+				break
+			}
+			var next int
+			if json.Unmarshal(p.Next, &next) != nil || next != offset+count || total == *d.Bytes {
+				return invalidDoc
+			}
+			offset = next
+		}
+	}
+	if fmt.Sprintf("%x", hash.Sum(nil)) != d.SHA {
+		return invalidDoc
+	}
+	return nil
+}
+
+func readPack(req packRequest, project uuid.UUID, route projectAccess, call packCall) (pack.Result, error) {
+	var pinned readerIdentity
+	var id uuid.UUID
+	if req.ID != "" {
+		parsed, err := uuid.Parse(req.ID)
+		if err != nil || parsed == uuid.Nil {
+			return pack.Result{}, pack.Fail("invalid_input")
+		}
+		id = parsed
+	}
+	for attempt := 0; attempt < 2; attempt++ {
+		who, err := checkReader(project, route, call)
+		if err != nil {
+			return pack.Result{}, err
+		}
+		if attempt > 0 && who != pinned {
+			return pack.Result{}, errDenied
+		}
+		pinned = who
+		reader := packReader{who, call}
+		input, err := readChecked(req, project, &id, reader, reader)
+		if err != nil {
+			if packFailure(err).Code == "source_changed" {
+				continue
+			}
+			return pack.Result{}, err
+		}
+		after, err := checkReader(project, route, call)
+		if err != nil {
+			return pack.Result{}, err
+		}
+		if after != who {
+			return pack.Result{}, errDenied
+		}
+		if req.Mode == "full" || req.Mode != "pointer" && req.Memory == "required" {
+			return pack.Result{}, pack.Fail("required_unavailable")
+		}
+		return pack.Compile(input, pack.Options{Mode: req.Mode, Purpose: req.Purpose, Format: req.Format, Budget: req.Budget})
+	}
+	return pack.Result{}, pack.Fail("source_changed")
+}
+
+func readChecked(req packRequest, project uuid.UUID, id *uuid.UUID, tickets TicketReader, pages PublicationReader) (pack.Input, error) {
+	var zero pack.Input
+	key := req.Key
+	if *id != uuid.Nil {
+		key = ""
+	}
+	r, err := tickets.Ticket(key, *id)
+	if err != nil {
+		return zero, err
+	}
+	if !ticketKeyPattern.MatchString(r.TicketKey) || req.Key != "" && req.Key != r.TicketKey {
+		return zero, errDenied
+	}
+	*id = *r.Ticket
+	var v packView
+	if json.Unmarshal(r.Context, &v) != nil || v.Ticket.Project != project || v.Ticket.ID != *id {
+		return zero, errDenied
+	}
+	in := pack.Input{TicketKey: r.TicketKey, Basis: pack.Basis{ProjectID: project.String(), TicketID: id.String(), SnapshotID: r.Snapshot.String(), State: r.State, RowVersion: r.Version}}
+	if req.Mode != "pointer" {
+		if err = v.project(&in, r, pages); err != nil {
+			return zero, err
+		}
+	}
+	fresh, err := tickets.Ticket("", *id)
+	if err != nil {
+		return zero, err
+	}
+	var again packView
+	if json.Unmarshal(fresh.Context, &again) != nil || again.Ticket.Project != project || again.Ticket.ID != *id {
+		return zero, errDenied
+	}
+	if *fresh.Snapshot != *r.Snapshot || fresh.Version != r.Version || fresh.State != r.State || fresh.TicketKey != r.TicketKey ||
+		fresh.LatestProgress != r.LatestProgress || fresh.ContextChanged != r.ContextChanged ||
+		v.signature() != again.signature() {
+		return zero, pack.Fail("source_changed")
+	}
+	return in, nil
+}

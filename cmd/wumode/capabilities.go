@@ -120,7 +120,11 @@ func (e capabilityError) Error() string { return "capabilities: " + string(e) }
 
 // Use the same identity and protocol validation for explicit reads and pickup.
 func (p profile) readCatalog(s remote.Response, workspace uuid.UUID) (capabilityCatalog, error) {
-	r, err := p.call("manage", remote.Request{Kind: "capabilities"})
+	return validateCatalog(p.call, p.Project, s, workspace)
+}
+
+func validateCatalog(call func(string, remote.Request) (remote.Response, error), project uuid.UUID, s remote.Response, workspace uuid.UUID) (capabilityCatalog, error) {
+	r, err := call("manage", remote.Request{Kind: "capabilities"})
 	if err != nil {
 		return capabilityCatalog{}, err
 	}
@@ -128,7 +132,7 @@ func (p profile) readCatalog(s remote.Response, workspace uuid.UUID) (capability
 	if json.Unmarshal(r.Context, &c) != nil {
 		return capabilityCatalog{}, capabilityError("invalid_response")
 	}
-	if r.Device != s.Device || r.Session != s.Session || c.Project != p.Project || c.Workspace != workspace {
+	if r.Device != s.Device || r.Session != s.Session || c.Project != project || c.Workspace != workspace {
 		return capabilityCatalog{}, capabilityError("target_mismatch")
 	}
 	if c.Protocol != 1 {
