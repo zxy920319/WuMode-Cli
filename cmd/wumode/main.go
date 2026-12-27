@@ -455,6 +455,9 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 	if len(args) > 0 && args[0] == "projects" && (len(args) == 1 || len(args) == 2 && (args[1] == "--access" || args[1] == "--access-read-only" || args[1] == "--diagnostics")) {
 		return projects(dir, native, stdout, device, args[len(args)-1])
 	}
+	if len(args) == 2 && args[0] == "doctor" && args[1] == "--json" {
+		return doctorJSON(dir, native, device, uuid.Nil, stdout)
+	}
 	profileRoot := dir
 	if len(args) >= 3 && args[0] == "--project" {
 		id, e := uuid.Parse(args[1])
@@ -462,6 +465,9 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 			return invalid
 		}
 		args = args[2:]
+		if len(args) == 2 && args[0] == "doctor" && args[1] == "--json" {
+			return doctorJSON(dir, native, device, id, stdout)
+		}
 		if len(args) > 0 && args[0] == "init" {
 			return initCommand(localBase, native, "", device, id, args[1:], stdout)
 		}

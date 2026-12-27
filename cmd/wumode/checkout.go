@@ -15,13 +15,14 @@ import (
 var errNoCheckout = errors.New("no project checkout")
 
 type checkoutFile struct {
-	Root    string
-	Path    string
-	ID      uuid.UUID
-	Slug    string
-	HubURL  string
-	Remote  string
-	WorkDir string
+	diagnostic bool
+	Root       string
+	Path       string
+	ID         uuid.UUID
+	Slug       string
+	HubURL     string
+	Remote     string
+	WorkDir    string
 }
 
 func findCheckout(start string) (checkoutFile, error) {

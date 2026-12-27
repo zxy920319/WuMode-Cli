@@ -194,3 +194,9 @@ Read every entry under `products` even on exit 0. The CLI profile is saved first
 - `not_configured` only describes this slot. `unauthorized` requires an owner check. For `verification_unavailable`, check TLS, Hub version and connectivity. Leave other bindings and incompatible paths untouched.
 - Deck clients can consume this JSON and refresh with `projects --access-read-only` plus explicit `status`. `refresh_required` does not confirm the installed Deck build or its running process. Check the actual connection after refresh and restart.
 - To return to the original address, stop writes and reconcile both sides first. Reverse the addresses and preview again. The original must still pass identity and authorization checks.
+
+## Read-only diagnostics by project
+
+Run `wumode doctor --json` in your agent session. Inspect `projects` for current, verified routes and granted scopes, then follow the matching `checks[].next_action`. Use `wumode --project <UUID> doctor --json` to check a single binding, keeping the original device prefix when required. For Cursor retain `--session cursor:<current-session>` before project flags. The PowerShell commands refer to the original full session value as WUMODE_SESSION_ID so shared output contains no conversation ID. Check that value before use or keep your original prefix.
+
+No route is chosen on ambiguity. A denied or expired grant requires checking the device in Hub Access. Offline and incompatible protocol results have separate remedies. No host event receipt means hook health is unknown. A working manual query remains usable. This mode does not pick up credentials, launch an agent, run init or change the default project.
