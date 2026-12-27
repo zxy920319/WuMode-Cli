@@ -12,6 +12,19 @@ decision covers future projects. A legacy unified_device or all project scopes
 alone cannot establish that decision. Respect missing routes, owner decisions
 and business prerequisites. Do not retry refusals under another identity.
 
+### When the user requests a Hub address change
+
+Keep the explicit project and original device prefix. Use `hub location` to
+inspect this CLI profile locally. Before the old service leaves, save its
+authenticated identity with `hub remember <old-origin>` only on a trusted
+connection. Preview `hub relocate <old-origin> <new-origin>` and verify the
+scope. Apply the same command with `--confirm` only for an authorized move.
+Check location, status, projects --access-read-only and the original execution.
+Never send credentials to an unverified candidate. Missing trust requires
+verification at the original address or fresh owner pairing. No fallback to
+another device. Preserve unknown requests and reconcile via context and history
+before replay with the original ID. Other products must be verified separately.
+
 ### Explain access in the user's language
 
 Use the same verified registration, Hub and workspace for both reads. Compare

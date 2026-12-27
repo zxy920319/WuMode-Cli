@@ -4,6 +4,37 @@ WuMode client is the command-line client for WuMode. It ships the `wumode` execu
 
 Hub remains the authority for the HTTPS protocol, permissions, and server-side checks. This repository copies the client-facing contract so the CLI can build and test without Hub source.
 
+## Move a Windows CLI binding
+
+Keep the exact project and, if required, its original `--device <UUID>` prefix.
+Replace both HTTPS origins with canonical addresses without a trailing slash.
+The selected profile may be shared by multiple conversations on that device.
+
+```text
+wumode --project <UUID> hub location
+wumode --project <UUID> hub remember https://old.example
+wumode --project <UUID> hub relocate https://old.example https://new.example
+wumode --project <UUID> hub relocate https://old.example https://new.example --confirm
+wumode --project <UUID> status
+wumode projects --access-read-only
+```
+
+Run remember while the original Hub is trusted and reachable. It stores the
+verified instance key and binding in the encrypted profile. If the original is
+already offline and no key was saved, verify the new installation with the owner
+and pair again. Never copy a token or take a key from the candidate itself.
+
+The preview and confirmation each check TLS and a fresh signed challenge before
+sending the original grant for live validation. Trust roots stay unchanged.
+Exit 0 reports local, remembered, verified_preview, applied or unchanged in JSON.
+On error the CLI exits 1. Check location after any interruption, preview again
+after a conflict and resolve certificate or authorization errors before retry.
+An unchanged result means the binding already points to the verified target.
+Only the selected CLI profile moves. Check other projects, Deck, Memory and
+Vault separately. Execution records and pending writes stay in place. Check the
+original ticket context and history before syncing unresolved requests. Keep
+the original request IDs.
+
 ## Compatibility
 
 - Source baseline: Hub `9c8e3e49552c03516951942dc24854ec65a93a10`.

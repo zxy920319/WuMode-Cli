@@ -182,8 +182,8 @@ func previousSkillFile(name, file string, data []byte) bool {
 		}
 	}
 	if name == "wumode-tasks" && file == "guide.md" {
-		return fmt.Sprintf("%x", sha256.Sum256(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n")))) ==
-			"820ace4aab60510cf379f366b9a188b4508d073a93bdb1dcd3d6b4177c59a799"
+		sum := fmt.Sprintf("%x", sha256.Sum256(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))))
+		return sum == "90a31dd987d66f4f2e67f5bad1141ecf342eed2dd745d983fb6e149b3ecf7dac" || sum == "820ace4aab60510cf379f366b9a188b4508d073a93bdb1dcd3d6b4177c59a799"
 	}
 	return false
 }
