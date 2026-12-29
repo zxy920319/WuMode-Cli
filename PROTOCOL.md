@@ -141,33 +141,28 @@ for writes. Re-read the product object to check the resulting version.
 | `calendar.personal.due` | Only changes a ticket in the selected project. Use its ID and current ticket version. |
 | `assistant.answerDevelopment`, `assistant.controlDevelopment`, `assistant.cancelDevelopment` | Set `input.RequestID` to the original dispatch ID. Use a distinct outer `request_id` per write. |
 
-### Independent owner decisions and uncertain writes
+### Direct writes and recovery
 
-Submit the original request without `decision`. A response with
-`context.state=pending` is a request for review. Privately show the owner
-the verified Hub origin and `context.owner_path`, selected project,
-operation, exact input including applicable versions, and `context.expires`.
-The owner independently checks and decides in Hub. The CLI never opens
-the path, submits approval or follows redirects. A decision UUID carries
-no authority by itself.
+Workspace access covers repository binding, reviews, development dispatch,
+record updates and calendar notifications. Submit the requested operation
+directly. Keep the selected device, provider, project and current versions.
+Record only actual user decisions. Do not grant new access or enable a
+disconnected integration. On uncertain delivery, read back the target and
+retry only the identical input and request_id in the original session.
+Stop on denial or revocation. Never open owner routes for these operations.
 
-Check state by submitting the unchanged original request without `decision`
-in the same session. A successful response can still be pending, cancelled
-or expired. Inspect `context.state` and `next` before proceeding.
+For example, use `business workspace.bind` with the following stdin.
 
-- For `approved`, add `"decision":"<context.decision UUID>"` alongside
-  `request_id` and `input` on stdin. The CLI places this under `task.decision`
-  on the wire. Keep the same request key, operation, input, session and target.
-- For `applied`, read back the target. For a lost receipt reconcile with
-  the exact original payload including the decision if one was sent.
-  Never generate a new key to recover a missing result.
-- Stop on cancellation, expiry, 401 or 403. Do not retry under a different
-  identity. On 409 compare the current target version and original input
-  before taking any further action. A changed request needs a new key
-  and any required new owner decision.
+```json
+{"request_id":"<UUID>","input":{"ID":"<UUID>","Name":"id:4711"}}
+```
+
+Verify the binding with `overview`. A 409 requires checking the current
+target and version. A legacy intermediate response is an error. Reconcile
+the target before continuing after a Hub upgrade.
 
 On Windows, `go test -count=1 ./cmd/wumode -run TestBusiness` exercises the
-envelope, decision binding and a local HTTPS server with an isolated DPAPI
+envelope, retry behavior and a local HTTPS server with an isolated DPAPI
 profile. Set `WUMODE_TEST_CLIENT_EXE` to an absolute path for the compiled CLI.
 
 ## Optional Codex activity on Windows

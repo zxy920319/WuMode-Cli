@@ -254,10 +254,9 @@ Pass filters as a single JSON object on stdin, for example in PowerShell
 ```
 
 Writes also require an outer `request_id` UUID. Keep it with the original input.
-If `context.state` is `pending`, the owner reviews the exact request on the
-selected Hub. The command displays the path and expiry without opening it.
-Follow the [business protocol](PROTOCOL.md#business-operations) to check the
-decision, continue after approval or reconcile a lost response.
+The Hub uses existing workspace access for daily operations, including binding
+an accessible GitHub repository. Verify the resulting object. For an interrupted
+write, follow the [recovery steps](PROTOCOL.md#direct-writes-and-recovery).
 
 ## Interactive automation
 

@@ -22,26 +22,20 @@ import (
 func TestBusinessCommand(t *testing.T) {
 	t.Chdir(t.TempDir())
 	dir, native := t.TempDir(), uuid.NewString()
-	project, device, session, decision, key := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	project, device, session, key := uuid.New(), uuid.New(), uuid.New(), uuid.New()
 	input := `{"Kind":"approved","Version":8,"ID":"` + uuid.NewString() + `"}`
 	original := `{"request_id":"` + key.String() + `","input":` + input + `}`
-	resume := strings.TrimSuffix(original, "}") + `,"decision":"` + decision.String() + `"}`
 	cases := []struct {
 		operation, body, state string
 		code                   int
 		want                   string
 	}{
 		{"workspace.records", "{}", "", 200, `"context":[]`},
-		{"workspace.record", original, "pending", 200, "Await owner review"},
-		{"workspace.record", resume, "pending", 200, "Await owner review"},
-		{"workspace.record", resume, "approved", 200, "context.decision"},
-		{"workspace.record", resume, "unsupported", 400, "Never fall back"},
-		{"workspace.record", resume, "wrong-chat", 403, "original session"},
-		{"workspace.record", resume, "", 0, key.String()},
-		{"workspace.record", resume, "", 200, `"ok":true`},
-		{"workspace.record", resume, "applied", 200, "Already applied"},
-		{"workspace.record", resume, "", 409, "current version"},
-		{"workspace.record", resume, "", 403, "Do not switch"},
+		{"workspace.record", original, "pending", 200, "incompatible Hub"},
+		{"workspace.record", original, "", 0, key.String()},
+		{"workspace.record", original, "", 200, `"ok":true`},
+		{"workspace.record", original, "", 409, "current version"},
+		{"workspace.record", original, "", 403, "Do not switch"},
 		{"workspace.records", "{}", "", 401, "stop"},
 	}
 	var calls atomic.Int32
@@ -55,26 +49,18 @@ func TestBusinessCommand(t *testing.T) {
 		c := cases[index]
 		var req remote.Request
 		var task struct {
-			Operation     string
-			Input         json.RawMessage
-			Decision      uuid.UUID
-			CheckDecision uuid.UUID `json:"check_decision"`
+			Operation string
+			Input     json.RawMessage
 		}
 		if json.NewDecoder(r.Body).Decode(&req) != nil || req.Kind != "business" || req.Project != project || req.Native != native || json.Unmarshal(req.Task, &task) != nil || task.Operation != c.operation {
 			t.Error("wrong operation or session")
 		}
 		if c.body == "{}" {
-			if req.Key != uuid.Nil || string(task.Input) != "{}" || task.Decision != uuid.Nil {
+			if req.Key != uuid.Nil || string(task.Input) != "{}" {
 				t.Error("wrong read envelope")
 			}
 		} else if req.Key != key || string(task.Input) != input {
-			t.Error("client changed key, input or decision")
-		} else if c.body == resume && c.state != "" {
-			if task.CheckDecision != decision || task.Decision != uuid.Nil {
-				t.Error("status check can execute")
-			}
-		} else if task.CheckDecision != uuid.Nil || (c.body == resume && task.Decision != decision) || (c.body == original && task.Decision != uuid.Nil) {
-			t.Error("wrong decision binding")
+			t.Error("client changed key or input")
 		}
 		w.Header().Set("WuMode-Version", remote.Version)
 		if c.code == 0 {
@@ -89,7 +75,7 @@ func TestBusinessCommand(t *testing.T) {
 			raw = json.RawMessage("[]")
 		}
 		if c.state != "" && c.code == 200 {
-			raw, _ = json.Marshal(map[string]any{"project": project, "operation": c.operation, "input": task.Input, "decision": decision, "state": c.state, "expires": "2030-01-02T03:04:05Z", "owner_path": "/owner/#decision=" + decision.String()})
+			raw = json.RawMessage(`{"state":"pending","owner_path":"obsolete"}`)
 		}
 		json.NewEncoder(w).Encode(remote.Response{Session: session, Device: device, Context: raw, LocalPath: "private details"})
 	}))
@@ -101,9 +87,6 @@ func TestBusinessCommand(t *testing.T) {
 	}
 	for index, c := range cases {
 		args := []string{"--device", device.String(), "--project", project.String(), "business", c.operation}
-		if c.body == resume && c.state != "" {
-			args = append(args, "--check")
-		}
 		var stdout, stderr bytes.Buffer
 		var err error
 		stdin := strings.NewReader(c.body)
@@ -122,18 +105,11 @@ func TestBusinessCommand(t *testing.T) {
 			}
 		}
 		output := stdout.String() + stderr.String()
-		if int(calls.Load()) != index+1 || (c.code == 200) != (err == nil) || !strings.Contains(output, c.want) || strings.Contains(output, "test-business") || strings.Contains(output, "private details") {
+		if int(calls.Load()) != index+1 || (c.code == 200 && c.state == "") != (err == nil) || !strings.Contains(output, c.want) || strings.Contains(output, "test-business") || strings.Contains(output, "private details") {
 			t.Fatalf("step %d: unexpected status, call count or output: %v %s", index, err, output)
 		}
-		if c.code != 200 && stdout.Len() != 0 {
+		if (c.code != 200 || c.state != "") && stdout.Len() != 0 {
 			t.Fatal("returned content after failure")
-		}
-		if c.state != "" && c.code == 200 {
-			for _, want := range []string{`"state":"` + c.state + `"`, key.String(), decision.String(), `"Version":8`, "2030-01-02", "/owner/#decision=", c.operation} {
-				if !strings.Contains(output, want) {
-					t.Fatal("incomplete decision", want)
-				}
-			}
 		}
 	}
 }
