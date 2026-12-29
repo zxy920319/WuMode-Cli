@@ -432,3 +432,29 @@ digest, hashed keys and digests. It stores no source text or prompts. If
 protection is unavailable, persistence is disabled. See the [PowerShell
 walkthrough](README.md#check-what-changed-in-the-same-session) for an
 explicit save, comparison and offline removal.
+
+## Context Mode v1
+
+Check `business assistant.list` for a `context_modes` entry such as
+`review.local.clean` or `develop.codex.native`. A missing key means
+unavailable. Never retry by dropping the mode. Omission retains legacy behavior.
+
+Send `context_mode` inside `input` to `business assistant.review` or
+`business assistant.develop`. Keep the existing lease, snapshot, project,
+provider confirmation and write ID rules. Example for local text review
+
+```json
+{"request_id":"<new UUID>","input":{"DeviceID":"<device>","LeaseID":"<lease>","TicketID":"<ticket>","SnapshotID":"<snapshot>","context_mode":"clean","clean_brief":"Review the user goal and success criteria for exporting a monthly report."}}
+```
+
+Clean takes a separate neutral brief. Normal compiles the allowed fields
+for the destination. Native starts with a locator or title and lets the
+agent choose what to read. The latter two omit `clean_brief`.
+For development also include the current `TicketVersion` and `Agent`.
+
+Read `business assistant.history` with `{"input":{"TicketID":"<ticket>"}}`.
+Match the request ID and snapshot. `context_binding.mode` records the request,
+`effective_mode` requires a Deck receipt. A missing effective mode is
+unconfirmed. Reuse the same request ID and input after a lost response.
+The existing `compile-context` modes preview, pointer, full and delta
+remain separate from execution modes.
