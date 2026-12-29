@@ -318,6 +318,19 @@ block. A completed ticket can include a filtered `receipt/0` from the
 latest `evidence.Outcomes[0]` when its ID matches a recorded completion.
 If that match fails, the reader does not substitute an older receipt.
 
+For an omitted historical agent report on active or blocked work, the reader
+may retain a leading PR, main or master branch and commit as a historical
+hint in the same optional block. This requires a matching digest, no
+conflicting snapshot and a reference that survives redaction. The rest of
+the report stays omitted. The hint cannot fill a missing current source.
+
+When a parent closure lacks structured merges, the reader can highlight
+the last pair in each ordered acceptance list such as
+`Core #39/21 依次为 aaaaaaa、bbbbbbb。` It preserves the original
+receipt, including any earlier pilot versions. A repeated repository or
+unequal pair counts in recognized lists suppress the highlight. List order
+alone does not establish a repository's current head or deployment.
+
 Read progress and completion summaries as reports. Keep historical outcomes
 separate. Trace each additional repository's PR and commit, and any basis
 for closing a parent, back to its receipt. A receipt cannot establish a
