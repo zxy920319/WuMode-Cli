@@ -64,3 +64,31 @@ func TestBusinessResourceInputs(t *testing.T) {
 		}
 	}
 }
+
+func TestBusinessContextModes(t *testing.T) {
+	for _, op := range []string{"assistant.review", "assistant.develop"} {
+		for _, mode := range []string{"clean", "normal", "native", ""} {
+			if mode == "clean" && op == "assistant.develop" {
+				continue
+			}
+			input := map[string]any{"TicketID": uuid.NewString(), "LeaseID": uuid.NewString(), "SnapshotID": uuid.NewString(), "DeviceID": uuid.NewString()}
+			if mode != "" {
+				input["context_mode"] = mode
+			}
+			if mode == "clean" {
+				input["clean_brief"] = "Independent test"
+			}
+			key := uuid.New()
+			wire, _ := json.Marshal(map[string]any{"request_id": key, "input": input})
+			req, err := businessRequest([]string{op}, strings.NewReader(string(wire)))
+			var out struct {
+				Input     json.RawMessage
+				Operation string
+			}
+			expected, _ := json.Marshal(input)
+			if err != nil || req.Key != key || json.Unmarshal(req.Task, &out) != nil || out.Operation != op || string(out.Input) != string(expected) {
+				t.Fatalf("changed %s %s context: %v", op, mode, err)
+			}
+		}
+	}
+}

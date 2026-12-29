@@ -196,6 +196,24 @@ and --confirm. A conflict or another executor requires reconciliation,
 never another claim, profile switch or pairing.
 Never retry a denied operation under a different identity.
 
+## Delegated context modes
+
+Check capabilities and `business assistant.list` on the same project.
+Use only the selected device's advertised `context_modes` key for the
+purpose and tool. For a requested dispatch, pass `input.context_mode`
+as `clean`, `normal` or `native` to `business assistant.review` or
+`business assistant.develop`. Clean review requires `input.clean_brief`
+with just the independent goal, test object and success criteria. Never
+copy the development ticket or substitute a Memory-off preview. Preserve
+provider confirmations. On uncertainty, reconcile `business assistant.history`
+by request ID and compare `context_binding.mode` with `effective_mode`.
+Do not downgrade or infer a completed run from a request.
+
+When Deck coordinates the execution, leave ticket writes and delivery to
+Deck. Native may read authorized context, search Memory or explicitly ask
+for compilation as needed. Do not claim or start the job again. Autonomous
+external agents keep their usual workflow.
+
 ## Read a handoff before resuming
 
 Use `wumode compile-context --help` locally. Replace OLD-17 with the exact key
