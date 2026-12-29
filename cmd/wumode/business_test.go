@@ -15,16 +15,15 @@ func TestBusinessEnvelope(t *testing.T) {
 			t.Fatal(req, err)
 		}
 	}
-	raw := `{"input":{"Project":true,"Version":9007199254740993},"request_id":"` + key.String() + `","decision":"` + decision.String() + `"}`
+	raw := `{"input":{"Project":true,"Version":9007199254740993},"request_id":"` + key.String() + `"}`
 	req, err := businessRequest([]string{"calendar.personal.notify"}, strings.NewReader(raw))
 	var task struct {
-		Decision uuid.UUID
-		Input    struct {
+		Input struct {
 			Project bool
 			Version int64
 		}
 	}
-	if err != nil || req.Key != key || json.Unmarshal(req.Task, &task) != nil || task.Decision != decision || !task.Input.Project || task.Input.Version != 9007199254740993 {
+	if err != nil || req.Key != key || json.Unmarshal(req.Task, &task) != nil || !task.Input.Project || task.Input.Version != 9007199254740993 {
 		t.Fatal("lost request binding or precision", err)
 	}
 	for _, in := range []string{"null", "[]", "{}{}", `{"project_id":"x"}`, `{"decision":"bad"}`, `{"request_id":null}`, `{"request_id":"` + uuid.Nil.String() + `"}`, `{"decision":"` + decision.String() + `"}`, `{"input":42}`, `{"input":{},"Input":{}}`, `{"input":{"Version":3,"version":2}}`, `{"input":{"ActorID":"x"}}`, `{"input":{"project":"x"}}`, `{"input":{"ConfirmDevelopment":true}}`, `{"input":{"approve":true}}`, raw, strings.Repeat(" ", (2<<20)+1)} {
@@ -38,44 +37,15 @@ func TestBusinessEnvelope(t *testing.T) {
 		}
 	}
 }
-func TestBusinessDecisionBinding(t *testing.T) {
-	project, id := uuid.New(), uuid.NewString()
-	task := json.RawMessage(`{"operation":"workspace.record","input":{"Version":9007199254740993,"Kind":"approved"}}`)
-	raw := `{"operation":"workspace.record","input":{"Kind":"approved","Version":9007199254740993},"state":"pending","decision":"` + id + `","project":"` + project.String() + `","owner_path":"/owner/#decision=` + id + `","expires":"2030-01-01T10:00:00Z"}`
-	for state, hint := range map[string]string{"pending": "owner_path", "approved": "context.decision", "cancelled": "Stop", "expired": "Stop", "applied": "Already applied"} {
-		next, err := businessDecisionNext(json.RawMessage(strings.Replace(raw, "pending", state, 1)), project, task)
-		if err != nil || !strings.Contains(next, hint) {
-			t.Fatalf("%s: %v %s", state, err, next)
-		}
+func TestBusinessDirectWrite(t *testing.T) {
+	key := uuid.NewString()
+	body := `{"request_id":"` + key + `","input":{"Name":"id:4711"}}`
+	req, err := businessRequest([]string{"workspace.bind"}, strings.NewReader(body))
+	if err != nil || req.Key.String() != key || string(req.Task) != `{"operation":"workspace.bind","input":{"Name":"id:4711"}}` {
+		t.Fatal(req, err)
 	}
-	for from, to := range map[string]string{project.String(): uuid.NewString(), "workspace.record": "workspace.bind", "pending": "unknown", "/owner/": "https://other.invalid/", "9007199254740993": "9007199254740992", "2030-01-01": "bad"} {
-		if _, err := businessDecisionNext(json.RawMessage(strings.Replace(raw, from, to, 1)), project, task); err == nil {
-			t.Fatal("accepted mismatched decision", from)
-		}
-	}
-}
-
-func TestBusinessDecisionCheck(t *testing.T) {
-	project, key, id := uuid.New(), uuid.NewString(), uuid.NewString()
-	args := []string{"workspace.record", "--check"}
-	input := `{"Kind":"approved","Version":9007199254740993}`
-	body := `{"request_id":"` + key + `","input":` + input + `,"decision":"` + id + `"}`
-	req, err := businessRequest(args, strings.NewReader(body))
-	if err != nil || req.Key.String() != key ||
-		string(req.Task) != `{"operation":"workspace.record","input":`+input+`,"check_decision":"`+id+`"}` {
-		t.Fatal("lookup must never include execution field", err)
-	}
-	for _, invalidBody := range []string{"{}", `{"request_id":"` + key + `"}`, `{"decision":"` + id + `"}`} {
-		if _, err := businessRequest(args, strings.NewReader(invalidBody)); err == nil {
-			t.Fatal("unbound check")
-		}
-	}
-	raw := `{"operation":"workspace.record","input":` + input + `,"state":"approved","decision":"` + id + `","project":"` + project.String() + `","owner_path":"/owner/#decision=` + id + `","expires":"2030-01-01T10:00:00Z"}`
-	if _, err := businessDecisionNext([]byte(raw), project, req.Task); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := businessDecisionNext([]byte(strings.ReplaceAll(raw, id, uuid.NewString())), project, req.Task); err == nil {
-		t.Fatal("accepted another decision")
+	if _, err := businessRequest([]string{"workspace.bind", "--check"}, strings.NewReader(body)); err == nil {
+		t.Fatal("obsolete read must never send a write")
 	}
 }
 

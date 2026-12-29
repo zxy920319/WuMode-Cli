@@ -119,23 +119,13 @@ prefix and `business <operation>`. Pass one object on stdin. Reads such as
 include a fresh outer `request_id` UUID and current versions in `input`.
 Never supply an actor or project ID. Read back the target after a write.
 
-For `context.state=pending`, show the owner the selected Hub, project,
-operation, exact input, versions, `owner_path` and `expires` privately.
-Only the owner can decide. Never call owner routes. This is one action,
-not a change to workspace access. Keep the original request_id, operation
-and exact input (including key order and versions). Add context.decision
-as `decision` on stdin for `business <operation> --check`. This read-only
-check never creates a request or executes it. If unsupported, stop. Never
-fall back to a write to check status.
-
-Use the original session, registration and project throughout the ten-minute
-window. In another chat, direct the user back to the original conversation;
-do not copy its identity or resubmit. Stop on cancellation, expiry, denial,
-revocation or any mismatch. An approved request has not yet run. Recheck
-status, capabilities, target and version before submitting the identical
-envelope without `--check` in the original session. For a lost receipt check
-first. If applied, read back the result. Recover the receipt only with the
-same approved request including decision. Never mint a replacement key.
+Workspace access covers repository binding, reviews, development dispatch,
+record updates and calendar notifications. Submit the requested operation
+directly. Keep the selected device, provider, project and current versions.
+Record only actual user decisions. Do not grant new access or enable a
+disconnected integration. On uncertain delivery, read back the target and
+retry only the identical input and request_id in the original session.
+Stop on denial or revocation. Never open owner routes for these operations.
 
 `board.stream` takes no `After`. Compare `row_version` per ticket in each
 full project snapshot of `{ticket_key,id,state,row_version}`.
