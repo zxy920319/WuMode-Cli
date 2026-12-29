@@ -2,6 +2,7 @@ package main
 
 import (
 	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -121,5 +122,120 @@ func TestReceiptPrivacy(t *testing.T) {
 		if strings.Contains(text, "private-needle") || !strings.Contains(text, "隐藏") || !strings.HasPrefix(text, "safe\n") || !strings.HasSuffix(text, "\nkeep") {
 			t.Fatal("unsafe or unmarked redaction")
 		}
+	}
+}
+
+func TestHistoricalProgressMergeReference(t *testing.T) {
+	row := fixtureHub(t).reply
+	row.State = "blocked"
+	sha := strings.Repeat("a", 40)
+	row.LatestProgress = "https://github.com/private-needle/repo/pull/42 → main " + sha + "。private-needle"
+	p := &pack.Fact{ID: uuid.NewString(), Kind: "progress", Source: "agent_report", Outcome: "unknown", Historical: true, Omitted: true}
+	f := pack.Facts{TicketID: row.Ticket.String(), State: row.State, SnapshotID: row.Snapshot.String(), Progress: p}
+	read := func() []pack.Block {
+		t.Helper()
+		b, err := projectReceipts(row, remote.Response{}, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return b
+	}
+	bind := func() { p.Version = fmt.Sprintf("%x", sha256.Sum256([]byte(row.LatestProgress))) }
+	bind()
+	blocks := read()
+	if len(blocks) != 1 {
+		t.Fatal("missing historical PR and commit")
+	}
+	b := blocks[0]
+	if b.ID != "facts/progress" || b.Authority != "background" || b.State != "historical" || b.Required || !strings.Contains(b.Text, "PR #42") || !strings.Contains(b.Text, sha) || strings.Contains(string(wireJSON(b)), "private-needle") || len(b.Refs) != 2 || b.Refs[0].ObjectID != p.ID || b.Refs[1].Version != p.Version {
+		t.Fatal("wrong authority, attribution or redaction")
+	}
+	row.LatestProgress += " changed"
+	if len(read()) != 0 {
+		t.Fatal("stale digest")
+	}
+	bind()
+	p.Snapshot = uuid.NewString()
+	if len(read()) != 0 {
+		t.Fatal("conflicting snapshot")
+	}
+	p.Snapshot = ""
+	for _, text := range []string{"PR #1 → main " + sha + "z", "PR #22 → main " + sha + " token=private-needle", "PR #91 pending", "不应合并 PR #99 → main " + sha, "PR #7 → main arbitrary"} {
+		row.LatestProgress = text
+		bind()
+		if len(read()) != 0 {
+			t.Fatal("projected an unsafe or ambiguous hint")
+		}
+	}
+}
+
+func TestClosureMergeOrder(t *testing.T) {
+	row := fixtureHub(t).reply
+	row.State = "done"
+	f := pack.Facts{TicketID: row.Ticket.String(), State: row.State, Records: []pack.Fact{{ID: "r", Kind: "completion", Source: "receipt", Outcome: "recorded", Historical: true}}}
+	read := func(text string, merges []remote.Merge) string {
+		t.Helper()
+		out := map[string]any{"ID": "r", "Summary": "Parent closure · status only", "Evidence": map[string]string{"AC-1": text, "AC-2": "试点 Core aaaaaaa、App ccccccc。未部署。"}, "Merges": merges}
+		b, err := projectReceipts(row, remote.Response{Evidence: wireJSON(map[string]any{"Outcomes": []any{out}})}, f)
+		if err != nil || len(b) != 1 || b[0].Authority != "reported" || b[0].State != "historical" {
+			t.Fatal("receipt lost attribution")
+		}
+		return b[0].Text
+	}
+	pairs := "Core #39/21 依次为 aaaaaaa、bbbbbbb。App #55/77 依次为 ccccccc、ddddddd。"
+	got := read("逐项核对。"+pairs, nil)
+	for _, s := range []string{"Core PR #21 → bbbbbbb", "App PR #77 → ddddddd", pairs, "试点 Core aaaaaaa、App ccccccc。未部署。"} {
+		if !strings.Contains(got, s) {
+			t.Fatal("missing", s)
+		}
+	}
+	for _, s := range []string{"Core #5/7 依次为 aaaaaaa。", "Core #5/7 依次为 aaaaaaa、zzzzzzz。", "试点 Core #5/7 依次为 aaaaaaa、bbbbbbb。", pairs + " token=private-needle", pairs + pairs} {
+		if strings.Contains(read(s, nil), "清单末项") {
+			t.Fatal("ambiguous receipt promoted")
+		}
+	}
+	if strings.Contains(read(pairs, []remote.Merge{{PR: 91, Result: strings.Repeat("e", 40)}}), "清单末项") {
+		t.Fatal("free text competing with structured merges")
+	}
+}
+
+func TestHistoricalProgressPreviewKeepsBlockGap(t *testing.T) {
+	fixture := handoffFixture(t)
+	progress := "PR #52 → main a1b2c3d。Do not expose private-needle"
+	call := func(action string, q remote.Request) (remote.Response, error) {
+		row, err := fixture(action, q)
+		switch action {
+		case "context":
+			row.State = "blocked"
+			row.LatestProgress = progress
+		case "context-facts":
+			var f pack.Facts
+			if json.Unmarshal(row.Context, &f) != nil {
+				t.Fatal("fixture")
+			}
+			f.State = "blocked"
+			f.Next = "check_block"
+			f.Progress.Snapshot = ""
+			f.Progress.Historical = true
+			f.Progress.Omitted = true
+			f.Progress.Summary = ""
+			f.Progress.Version = fmt.Sprintf("%x", sha256.Sum256([]byte(progress)))
+			f.Availability["progress"] = "unknown"
+			row.Context = wireJSON(f)
+		}
+		return row, err
+	}
+	req := packRequest{Key: "OLD-17", Mode: "preview", Format: "markdown", Memory: "off"}
+	view, err := readPack(req, fixtureHub(t).project, projectAccess{}, call)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := view.Payload.(string)
+	if view.Status != "partial" || len(view.Citations["facts/progress"]) != 2 || strings.Count(text, "PR #52") != 1 || !strings.Contains(text, "a1b2c3d") || strings.Contains(text, "private-needle") {
+		t.Fatal("missing or unsafe historical hint, or lost block gap")
+	}
+	req.Mode = "full"
+	if _, err := readPack(req, fixtureHub(t).project, projectAccess{}, call); err == nil || packFailure(err).Code != "required_unavailable" {
+		t.Fatal("history cannot satisfy a missing current block", err)
 	}
 }
