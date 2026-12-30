@@ -17,7 +17,7 @@ const instructionStart = "<!-- wumode:workflow:start -->"
 const instructionEnd = "<!-- wumode:workflow:end -->"
 const workflowHint = `## WuMode project workflow
 - For project kickoff or unresolved tradeoffs use wumode guide clarify. Ask only what changes the plan.
-- For questions, read only. Confirm the project and run wumode brief --intent overview (older CLI: overview). Without access use the matching Hub project or ask for its entry, never credentials.
+- For questions, read only. Confirm the project and run wumode brief --intent overview. Without access use the matching Hub project or ask for its entry, never credentials.
 - Before changes recheck published Instructions and source versions. Follow brief guidance and verify shared terms via memory local-charter when needed. Resolve conflicts first. Keep the same session and project prefix.
 - Only for requested changes, use wumode next or Hub Board to match the goal. Check current context, ownership and dependencies. Never start the first item by default. Leave Deck-managed ticket operations and delivery to Deck.
 - Use a work branch and a PR against the configured target. After rejection keep commits, push a work branch and link the PR in Hub. Record late associations.
@@ -91,11 +91,18 @@ func workflowHintCommand(cwd string, args []string, out io.Writer) error {
 		return err
 	}
 	updated, change, err := planEntry(old, hint)
-	if err == nil && change.Baseline == "hub-local" && project != hubProjectID {
-		return errors.New("AGENTS.md: Hub-specific block without matching Hub identity")
-	}
-	if err == nil && change.Action == "append" && trackedEntry(root, path) {
-		err = errors.New("previously tracked markers missing, review the Git diff before setup")
+	if err == nil && change.Action != "unchanged" {
+		committed := trackedEntry(root, path)
+		if change.Action == "append" {
+			if entryMarker.Match(committed) {
+				err = errors.New("previously tracked markers missing, review the Git diff before setup")
+			}
+		} else {
+			_, base, e := planEntry(committed, hint)
+			if e != nil || base.Local != change.Local || base.Baseline != change.Baseline {
+				err = fmt.Errorf("line %d: managed section differs from Git HEAD, inspect the local diff", change.Line)
+			}
+		}
 	}
 	if err != nil {
 		return fmt.Errorf("%s: %w (local SHA256 %x, proposed block %s)", path, err, sha256.Sum256(old), change.Proposed)

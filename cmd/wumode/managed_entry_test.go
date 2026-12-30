@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-func TestSetupAliasAndBaseline(t *testing.T) {
+func TestSetupIdentityAndBaseline(t *testing.T) {
 	dir := t.TempDir()
 	git := func(args ...string) {
 		t.Helper()
@@ -31,7 +31,6 @@ func TestSetupAliasAndBaseline(t *testing.T) {
 		}
 	}
 	write(".wumode/project.yaml", "project_slug: wumode-hub\n")
-	write(".witchup/project.yaml", "project_slug: witchup-hub\n")
 	const outside = "\ufeffPersonal private words\r\nLocal test instructions\n"
 	write("AGENTS.md", outside)
 	command := func(args ...string) (string, error) {
@@ -106,22 +105,20 @@ func TestSetupAliasAndBaseline(t *testing.T) {
 	}
 	write(".wumode/project.yaml", "project_id: "+hubProjectID+"\nproject_slug: wumode-hub")
 	plan(false)
-	write(".witchup/project.yaml", "project_id: "+uuid.NewString()+"\nproject_slug: witchup-hub")
-	plan(false) // Retired files never supply identity or grants.
 	write(".wumode/config.json", `{"schema_version":1,"hub_url":"https://hub.example","project_id":"`+uuid.NewString()+`"}`)
 	if e := workflowHintCommand(dir, []string{"--plan"}, io.Discard); e == nil {
 		t.Fatal("mixed projects")
 	}
 }
-func TestSetupKnownUpgradeAndPrivacy(t *testing.T) {
+func TestSetupGeneratedDiffAndPrivacy(t *testing.T) {
 	prefix, suffix := "owner\r\n", "\r\nLocal build\n"
-	previous, _, ok := strings.Cut(workflowHint, "\n- Offline,")
-	if !ok {
-		t.Fatal("fixture")
+	_, generated, err := planEntry([]byte(prefix), "## WuMode project workflow\n- Local test.")
+	if err != nil {
+		t.Fatal(err)
 	}
-	block := strings.ReplaceAll(instructionStart+"\n"+previous+"\n"+instructionEnd, "\n", "\r\n")
+	block := generated.Addition
 	next, d, e := planEntry([]byte(prefix+block+suffix), workflowHint)
-	if e != nil || d.Action != "replace" || d.Baseline != "cli-clarify" || string(next) != prefix+d.Addition+suffix {
+	if e != nil || d.Action != "replace" || d.Baseline != "v1" || string(next) != prefix+d.Addition+suffix {
 		t.Fatal(e, d)
 	}
 	if again, _, e := planEntry(next, workflowHint); e != nil || !bytes.Equal(again, next) {

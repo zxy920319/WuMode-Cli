@@ -224,7 +224,7 @@ func (v packView) projectMode(in *pack.Input, r remote.Response, pages Publicati
 		}
 	}
 	for _, p := range v.Principles {
-		if v.Rules != nil && !acceptedCharterSpace(p.Space) {
+		if !acceptedCharterSpace(p.Space) {
 			continue
 		}
 		if p.ID == uuid.Nil || p.Revision <= 0 {

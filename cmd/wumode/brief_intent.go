@@ -164,15 +164,17 @@ func (b *briefResult) addFoundations(w readerIdentity, call packCall, intent, de
 			return invalid
 		}
 		switch s.Kind {
-		case "instruction":
-			if s.Source != w.Project || instruction != "" {
+		case "spec", "instruction":
+			if s.Source != w.Project || s.Kind == "spec" && ticket == uuid.Nil || s.Kind == "instruction" && instruction != "" {
 				return errDenied
 			}
-			instruction = strconv.FormatInt(s.Revision, 10)
+			if s.Kind == "instruction" {
+				instruction = strconv.FormatInt(s.Revision, 10)
+			}
 			if ticket != uuid.Nil {
 				found := false
 				for _, ref := range fields["requirements"].([]summaryFields) {
-					if ref["kind"] == "instruction" && ref["id"] == s.ID && ref["version"] == s.Revision {
+					if ref["kind"] == s.Kind && ref["id"] == s.ID && ref["version"] == s.Revision {
 						found = true
 					}
 				}

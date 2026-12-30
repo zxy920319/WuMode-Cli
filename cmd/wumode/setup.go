@@ -37,7 +37,7 @@ type setupResult struct {
 	RepositoryID                int64
 }
 
-// Optional legacy scaffolding is deliberately generic. Project goals and
+// Optional scaffolding is deliberately generic. Project goals and
 // source titles may contain restricted material, even in a private checkout.
 func templates(_ projectSetup) map[string]string {
 	return map[string]string{
