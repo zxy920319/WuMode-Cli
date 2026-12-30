@@ -108,6 +108,9 @@ func renderView(mode, cmd string, raw []byte, runErr error, out io.Writer) error
 			obj["projection"], _ = json.Marshal(map[string]any{"omitted": omitted, "expand": "--format json overview"})
 		}
 	case "next":
+		if obj["candidates"] != nil {
+			return writeCompactSuggestion(raw, out)
+		}
 		var tickets []json.RawMessage
 		if json.Unmarshal(obj["tickets"], &tickets) != nil {
 			return invalid
