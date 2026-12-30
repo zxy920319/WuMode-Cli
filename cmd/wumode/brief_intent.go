@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"strconv"
 	"strings"
@@ -49,6 +50,7 @@ type briefObjective struct {
 	}
 }
 type briefGuidance struct {
+	Shared              *sharedRef `json:"shared_charter"`
 	Version             int
 	Project             uuid.UUID `json:"project_id"`
 	Revision            int64     `json:"project_revision"`
@@ -73,6 +75,24 @@ type briefGuidance struct {
 		Comparison, Goal string
 		Revision         int64 `json:"task_version"`
 	}
+}
+
+// Project the identity only. A preview never retrieves or caches Memory text.
+type sharedRef struct {
+	Status   string `json:"status"`
+	Document string `json:"document_id,omitempty"`
+	Commit   string `json:"commit,omitempty"`
+}
+
+func (r sharedRef) valid() bool {
+	switch r.Status {
+	case "verified":
+		_, err := hex.DecodeString(r.Commit)
+		return (r.Document == charterID || r.Document == legacyCharterID) && len(r.Commit) == 40 && err == nil
+	case "not_visible", "index_changed", "unavailable", "unconfigured":
+		return r.Document == "" && r.Commit == ""
+	}
+	return false
 }
 
 func (b *briefResult) addFoundations(w readerIdentity, call packCall, intent, description string) error {
@@ -135,7 +155,7 @@ func (b *briefResult) addFoundations(w readerIdentity, call packCall, intent, de
 	omitted := 0
 	instruction := ""
 	for i, s := range v.Sources {
-		if s.Source == uuid.Nil || s.ID == uuid.Nil || s.Revision < 1 {
+		if s.Source == uuid.Nil || s.ID == uuid.Nil || s.Revision < 1 || !s.validScope() {
 			return invalid
 		}
 		switch s.Kind {
@@ -201,6 +221,15 @@ func (b *briefResult) addFoundations(w readerIdentity, call packCall, intent, de
 		}
 	}
 	guidance := summaryFields{"status": v.Status, "project_revision": v.Revision, "sources": refs, "rules": rules}
+	if r := v.Shared; r != nil {
+		if !r.valid() {
+			return invalid
+		}
+		guidance["shared_charter"] = *r
+		if r.Status != "verified" && r.Status != "unconfigured" {
+			b.Gaps = append(b.Gaps, "Shared charter "+r.Status+". Check memory local-charter before relying on it.")
+		}
+	}
 	if omitted > 0 {
 		guidance["omitted_rules"] = omitted
 		b.Gaps = append(b.Gaps, "Read the complete sources before relying on this rule selection.")
