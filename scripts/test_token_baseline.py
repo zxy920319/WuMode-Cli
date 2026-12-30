@@ -11,6 +11,10 @@ class TokenBaselineTests(unittest.TestCase):
 
     def test_repeatable(self):
         first = bench.measure(self.replies)
+        self.assertEqual(len(first["entries"]), 10)
+        self.assertLessEqual(sum(first["metadata"].values()), 271)
+        for scenario in ("handoff", "interrupted"):
+            self.assertLess(first["focused"][scenario], first["scenarios"][scenario])
         self.assertEqual(first, bench.measure(bench.samples()))
         self.assertEqual(first["scenarios"]["locate"], first["entries"]["wumode"] +
                          first["responses"]["capabilities"] + first["responses"]["next"])
