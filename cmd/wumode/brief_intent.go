@@ -12,12 +12,13 @@ import (
 )
 
 var briefFocus = map[string]string{
+	"clarify":   "Consult guide clarify. Review published sources before asking about one consequential choice.",
 	"overview":  "Confirm the current outcome, audience and applicable exceptions.",
-	"idea":      "Compare expected user outcomes and counterevidence before proposing a trial.",
+	"idea":      "Use guide design-principles to compare options against the same constraint.",
 	"implement": "Check the required behaviour and authorization boundary before editing.",
 	"debug":     "Reproduce the failure. Compare reported progress with the current evidence.",
-	"review":    "Test the acceptance criteria and check exceptions against the published revision.",
-	"retro":     "Trace a repeatable correction to its source. Keep proposals separate from adopted rules.",
+	"review":    "Use guide project-goals to check acceptance against published goals and exceptions.",
+	"retro":     "Use guide empirical-research to check outcomes. Keep proposals separate from adopted rules.",
 }
 
 func briefOptions(a []string) (string, string, error) {
@@ -41,7 +42,11 @@ func briefOptions(a []string) (string, string, error) {
 	return key, intent, nil
 }
 
-type briefRule struct{ Scope, Decision, Value, Exception string }
+type briefRule struct {
+	Scope, Decision, Value, Exception string
+	Overridable                       bool
+	OverrideReason                    string `json:"override_reason"`
+}
 type briefObjective struct {
 	Outcome, Phase, Period string
 	Contributions          []struct {
@@ -207,6 +212,12 @@ func (b *briefResult) addFoundations(w readerIdentity, call packCall, intent, de
 			if r.Exception != "" {
 				rule["exception"] = b.text("exception", r.Exception)
 			}
+			if r.Overridable {
+				rule["overridable"] = true
+			}
+			if r.OverrideReason != "" {
+				rule["override_reason"] = b.text("override_reason", r.OverrideReason)
+			}
 			rules = append(rules, rule)
 		}
 	}
@@ -272,7 +283,7 @@ func relevantRule(intent, decision string) bool {
 	case "verification":
 		return intent != "overview"
 	case "review":
-		return intent == "review" || intent == "retro"
+		return intent == "review" || intent == "retro" || intent == "clarify"
 	case "research":
 		return intent == "idea" || intent == "debug" || intent == "retro"
 	}

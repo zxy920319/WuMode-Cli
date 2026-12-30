@@ -16,15 +16,17 @@ import (
 )
 
 type repairItem struct {
-	Operation string             `json:"operation"`
-	Key       uuid.UUID          `json:"request_id"`
-	State     string             `json:"state"`
-	Executor  string             `json:"executor"`
-	Impact    string             `json:"impact"`
-	Before    *doctorObservation `json:"before,omitempty"`
-	After     *doctorObservation `json:"after,omitempty"`
-	Reason    string             `json:"reason,omitempty"`
-	Rollback  string             `json:"rollback"`
+	ProgramResult string             `json:"program_result,omitempty"`
+	Agent         *agentReceipt      `json:"agent,omitempty"`
+	Operation     string             `json:"operation"`
+	Key           uuid.UUID          `json:"request_id"`
+	State         string             `json:"state"`
+	Executor      string             `json:"executor"`
+	Impact        string             `json:"impact"`
+	Before        *doctorObservation `json:"before,omitempty"`
+	After         *doctorObservation `json:"after,omitempty"`
+	Reason        string             `json:"reason,omitempty"`
+	Rollback      string             `json:"rollback"`
 }
 type repairRun struct {
 	ID              uuid.UUID    `json:"run_id"`
@@ -49,6 +51,7 @@ type repairJournal struct {
 type repairPlan struct {
 	Resource, Before, Expected string
 	Snapshot                   json.RawMessage
+	Grant                      *agentBinding
 }
 type repairDriver interface {
 	Plan(doctorObservation) (repairPlan, error)
@@ -61,11 +64,14 @@ type repairEngine struct {
 	target doctorTarget
 	check  func(string) doctorObservation
 	driver func(string) repairDriver
+	ask    agentTransport
 }
 
 func (t doctorTarget) engine() repairEngine {
-	return repairEngine{t, t.probe, func(op string) repairDriver {
+	return repairEngine{target: t, check: t.probe, ask: t.askDeck, driver: func(op string) repairDriver {
 		switch op {
+		case "workspace.open":
+			return workspaceRepair{t}
 		case "skills":
 			return skillInstall{t.home}
 		case "memory.status", "memory.local-charter":
@@ -166,11 +172,11 @@ func (t doctorTarget) runCommand(args []string, out io.Writer) error {
 		}
 		switch {
 		case slices.Equal(args, []string{"--all"}):
-			ops = []string{"skills", "hook", "cli", "deck.capabilities"}
+			ops = []string{"skills", "hook", "cli", "deck.capabilities", "workspace.open"}
 			if t.scope.Project != uuid.Nil {
-				ops = append(ops, "status", "capabilities", "memory.status", "memory.local-charter")
+				ops = append(ops, "status", "capabilities", "memory.local-charter", "memory.status", "repository")
 			}
-		case len(args) == 2 && args[0] == "--for" && doctorOperations[args[1]] != "":
+		case len(args) == 2 && args[0] == "--for" && validDoctorOperation(args[1]):
 			ops = []string{args[1]}
 		default:
 			return invalid
@@ -218,6 +224,8 @@ func (t doctorTarget) runCommand(args []string, out io.Writer) error {
 				impact = "Restore missing or recognized older bundled files in the local host skill directory. Preserve custom content."
 			}
 			switch op {
+			case "workspace.open":
+				impact = "If protected, permit Deck’s authorized local agent to inspect anonymous folder matches and change one workspace reference."
 			case "deck.capabilities":
 				impact = "Connect to the previously trusted standalone service only when idle."
 			case "memory.status", "memory.local-charter":
@@ -264,6 +272,13 @@ func (e repairEngine) execute(j *repairJournal) error {
 	for i := range r.Items {
 		item := &r.Items[i]
 		switch item.State {
+		case "consulting":
+			item.State = "unverified"
+			item.Reason = "agent_interrupted_no_replay"
+			if item.Agent != nil {
+				item.Agent.Stop = "exit_unconfirmed"
+			}
+			continue
 		case "pending", "connecting", "applying", "rolling_back", "waiting", "awaiting_event":
 		default:
 			continue
@@ -272,6 +287,12 @@ func (e repairEngine) execute(j *repairJournal) error {
 			item.State = "cancelled"
 		} else if err := e.step(j, item); err != nil {
 			return err
+		} else if item.Operation == "workspace.open" && item.Agent == nil && item.ProgramResult == "" && item.State == "failed" && (item.Reason == "no_effect" || item.Rollback == "restored") && !e.target.cancelled(r.ID) {
+			item.ProgramResult = item.Reason
+			item.State = "pending"
+			if err := e.step(j, item); err != nil {
+				return err
+			}
 		}
 		if err := e.persist(j); err != nil {
 			return err
@@ -368,6 +389,12 @@ func (e repairEngine) step(j *repairJournal, item *repairItem) error {
 			return nil
 		}
 		p, err = driver.Plan(latest)
+		if op == "workspace.open" && (err != nil || item.ProgramResult != "") {
+			p, err = e.delegate(j, item, latest)
+			if err != nil || p.Resource == "" {
+				return err
+			}
+		}
 		if err != nil || p.Resource == "" || p.Expected == "" || p.Before == p.Expected {
 			item.State = "blocked"
 			item.Reason = "no_safe_plan"
@@ -401,9 +428,13 @@ func (e repairEngine) step(j *repairJournal, item *repairItem) error {
 			item.State = "cancelled"
 			return nil
 		}
-		if !driver.Allowed(p) {
+		if !driver.Allowed(p) || !e.stillAuthorized(j, p) {
 			item.State = "authorization_required"
 			item.Reason = "write_not_authorized"
+			return nil
+		}
+		if e.target.cancelled(j.Run.ID) {
+			item.State = "cancelled"
 			return nil
 		}
 		err = driver.Apply(p, item.Key)
@@ -425,6 +456,11 @@ func (e repairEngine) step(j *repairJournal, item *repairItem) error {
 	if item.State != "rolling_back" && !e.target.cancelled(j.Run.ID) && sameOriginal(*item.Before, after) && after.State == "ready" && vErr == nil && version == p.Expected {
 		item.State = "verified"
 		item.Reason = "original_operation_verified"
+		if op == "workspace.open" && p.Grant != nil && e.stillAuthorized(j, p) && !e.target.cancelled(j.Run.ID) {
+			if (workspaceRepair{e.target}).remember(p) != nil {
+				item.Reason = "verified_protection_not_updated"
+			}
+		}
 		return nil
 	}
 	item.State = "unverified"
@@ -444,7 +480,7 @@ func (e repairEngine) step(j *repairJournal, item *repairItem) error {
 		return err
 	}
 	item.State = "failed"
-	if !driver.Allowed(p) {
+	if !driver.Allowed(p) || !e.stillAuthorized(j, p) {
 		item.Rollback = "authorization_required"
 		return nil
 	}

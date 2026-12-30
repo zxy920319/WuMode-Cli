@@ -478,6 +478,13 @@ func optionalSessionNative(flag, native string, allowDSH bool) string {
 }
 
 func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.Writer) error {
+	if a := packArgs(args); len(a) == 2 && a[0] == "project" && a[1] == "save-draft" {
+		p, route, err := packProfile(args, dir, native)
+		if err != nil {
+			return err
+		}
+		return saveProjectDraft(p.Project, route, p.call, stdin, stdout)
+	}
 	if a := packArgs(args); len(a) > 1 && a[0] == "history" {
 		return dailyCommand(args, dir, native, stdin, stdout)
 	}
@@ -796,6 +803,11 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 	} else if action == "manage" && in.Kind == "create_project" {
 		out, err = p.createWithRecovery(in, device)
 	} else {
+		if action == "manage" && in.Kind == "message" {
+			// Store only a sealed lookup key for later read-only reconciliation.
+			// A local storage failure must not change existing send semantics.
+			rememberMessage(dir, p, in)
+		}
 		out, err = p.call(action, in)
 	}
 	if err != nil {

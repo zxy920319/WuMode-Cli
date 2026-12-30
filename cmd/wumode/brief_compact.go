@@ -91,9 +91,16 @@ func compactBrief(raw []byte, out io.Writer) error {
 			gaps[i] = "Check alignment; keep both goals."
 		}
 	}
+	// Keep recovery and decision instructions on explicit clarification reads.
+	if v["clarification"] != nil {
+		return json.NewEncoder(out).Encode(doc)
+	}
 	doc["next"] = "Read context before action. Expand: --format json"
 	if doc["source"] == "board.overview" {
 		doc["next"] = "Choose a ticket before action. Expand: --format json"
+	}
+	if intent, ok := v["intent"].(string); ok && (intent == "idea" || intent == "review" || intent == "retro") {
+		doc["next"] = briefFocus[intent] + " Expand: --format json"
 	}
 	return json.NewEncoder(out).Encode(doc)
 }

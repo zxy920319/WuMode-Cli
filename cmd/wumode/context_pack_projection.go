@@ -25,7 +25,8 @@ type packDefinition struct {
 	}
 }
 type packView struct {
-	Ideas  *ideaPage `json:"idea_background"`
+	Rules  *ruleBasis `json:"rule_basis,omitempty"`
+	Ideas  *ideaPage  `json:"idea_background"`
 	Ticket struct {
 		Tags       json.RawMessage `json:"tags"`
 		ID         uuid.UUID
@@ -50,6 +51,7 @@ type packView struct {
 		Result string `json:"result_commit"`
 	}
 	Principles []struct {
+		Source   uuid.UUID `json:"source_project"`
 		Space    string    `json:"space_id"`
 		Body     string    `json:"body"`
 		ID       uuid.UUID `json:"document_id"`
@@ -222,6 +224,9 @@ func (v packView) projectMode(in *pack.Input, r remote.Response, pages Publicati
 		}
 	}
 	for _, p := range v.Principles {
+		if v.Rules != nil && !acceptedCharterSpace(p.Space) {
+			continue
+		}
 		if p.ID == uuid.Nil || p.Revision <= 0 {
 			gap("charter", "invalid_reference")
 			continue

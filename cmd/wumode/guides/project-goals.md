@@ -1,7 +1,7 @@
-## Compare outcomes
+## Connect a ticket to a user outcome
 
-Read `brief --intent idea` or `brief --ticket KEY --intent implement`. Trace outcomes and inherited goals to guidance.sources. Verify relevant shared_charter commits via `memory local-charter`. Older clients use overview and context. Label proposed goals. Ask only when the answer changes the choice.
+For prioritization or acceptance, trace the current objective and inherited goal to guidance.sources in the matching Brief. Verify relevant shared_charter with `memory local-charter`. Older clients use overview and context. Keep project and ticket goals visible if they diverge.
 
-For each option show the affected user, subsystem, change, observable result, baseline with source and period, guardrail and cost. Mark missing values unknown, including denominators. Compare on the same population and time window. Finished tickets do not measure user benefit.
+Name the user, subsystem, change, measure, baseline, target, time window, evidence and guardrail. Translate these into one observable acceptance check. Use comparable populations and denominators. Label proposals and unknowns, including absent numbers. Ask only when the choice depends on them.
 
-Example only. Compare a Deck queue suggestion and a Hub reminder by time to accepted ownership. Track reassignment and interruption respectively. Baselines are unknown. Measure both before ranking.
+Example only. To reduce electricity cost without disrupting comfort, compare cost per completed wash across matched time windows using meter and tariff records. Check the scheduler never sends a heating command. Missing historical cost and savings target stay unknown. A passing boundary test verifies the guardrail, not the savings.
