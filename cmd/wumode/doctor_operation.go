@@ -2,12 +2,14 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -18,6 +20,7 @@ import (
 
 // New operations are opt-in. The v1 summary remains independent and cheap.
 var doctorOperations = map[string]string{
+	"codex.login":          "The installed Codex CLI confirms its own login.",
 	"cursor.hook":          "Verify the protected local Cursor SessionStart registration and a fresh receipt.",
 	"repository":           "Read current PR and ticket enforcement via the project's authorized health endpoint.",
 	"dispatch":             "Use dispatch/<ticket UUID>/<dispatch request UUID>/<Deck device UUID>. Confirm execution and completion from history and the evidence ledger.",
@@ -78,6 +81,24 @@ func operationCommand(t doctorTarget, args []string, out io.Writer) error {
 func (t doctorTarget) probe(op string) doctorObservation {
 	o := doctorObservation{diagnosis: diagnosis{Scope: t.scope, Operation: op, Revision: 1}, Run: uuid.New(), Condition: doctorOperations[operationName(op)], Required: op, Installed: "unknown", Running: "unknown", Expected: "unknown", Alternative: "Local CLI help and skill inventory remain independent."}
 	switch op {
+	case "codex.login":
+		o.result("CODEX_LOGIN", "codex", "unknown", "login_unverified", "Check the local Codex installation and account.")
+		if exe, err := codexBinary(); err == nil {
+			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			defer cancel()
+			if data, err := exec.CommandContext(ctx, exe, "--version").Output(); err == nil {
+				if version := regexp.MustCompile(`\b[0-9]+\.[0-9]+\.[0-9]+\b`).FindString(string(data)); version != "" {
+					o.Installed = version
+				}
+				var exit *exec.ExitError
+				err = exec.CommandContext(ctx, exe, "login", "status").Run()
+				if err == nil {
+					o.result("CODEX_LOGIN", "codex", "ready", "authenticated", "Check the required tool permission separately.")
+				} else if errors.As(err, &exit) && exit.ExitCode() == 1 {
+					o.result("ACCESS_DENIED", "codex", "blocked", "login_required", "Sign in through Codex on this computer.")
+				}
+			}
+		}
 	case "cursor.hook":
 		if !t.protectedHook(&o) {
 			o.result("HOOK_WORKING", "cursor.sessionStart", "unknown", "no_event_receipt", "Protect the working Cursor registration or start a fresh session.")

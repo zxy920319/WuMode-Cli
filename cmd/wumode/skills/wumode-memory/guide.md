@@ -41,8 +41,7 @@ is installed.
 
 After memory status, use memory work with {"Action":"capabilities"} on
 the same prefix. On a confirmed local cutover use memory local-charter
-to check the live branch against the indexed charter. Older clients need
-an independently verified current SHA. Stop dependent decisions on mismatch.
+to check the live branch against the indexed charter. Stop dependent decisions on mismatch.
 
 At start and handoff, check {"Action":"lessons","Query":"short topic"}
 and {"Action":"preferences","Scope":"personal","Query":"task context"}

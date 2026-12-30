@@ -185,21 +185,18 @@ from an omitted source.
 With Memory enabled, omitting `include_shared` now binds the baseline to
 automatic charter access. Review the full result again and save only after
 the user marks it viewed. A change to topics, shared scope, execution owner
-or session needs a new full read. Refresh baselines from older clients.
+or session needs a new full read.
 
 <!-- topic execution -->
 ## Hub
 
-For a backlog item use `ticket create` with {"object_id":"NEW_UUID","request_id":"NEW_UUID","title":"Review","state":"backlog"}. Optional parent is a same-project ticket UUID. Use `ticket edit` with object_id, current row_version, a new request_id and changed fields. Use `ticket move` with those IDs, version and parent (null for root). Check the returned parent and state. A confirmation_required response needs separate review via `guide move`. On older clients use manage task.
+For a backlog item use `ticket create` with {"object_id":"NEW_UUID","request_id":"NEW_UUID","title":"Review","state":"backlog"}. Optional parent is a same-project ticket UUID. Use `ticket edit` with object_id, current row_version, a new request_id and changed fields. Use `ticket move` with those IDs, version and parent (null for root). Check the returned parent and state. A confirmation_required response needs separate review via `guide move`.
 
 Start with brief, next and context for the selected ticket. Prefer history with
 {"object_id":"<uuid>","history_page":"index"} for revision metadata or
 "revisions" for bodies. Pass context.next_before_revision as before_revision
 until null. Use exact_revision for one version. For {"history_page":"sessions"}
-pass next_after_session as after_session until null. Omit history_page only
-for legacy full reads on small projects. On older Hubs without history_page,
-use history with object_id for a single document and check its published
-revision. Read current instructions,
+pass next_after_session as after_session until null. Check the published revision. Read current instructions,
 specs, parent constraints, dependencies and context. Respect direct work
 without inventing tickets. For planning changes verify operation-specific
 permissions, use a fresh request_id and read back the object and parent.
@@ -364,8 +361,7 @@ Commits containing only the full latest main SHA. Include the same Commits
 and CompletedMerges in the approval task. CompletedMerges maps every done
 ticket UUID to its verified main MergeVersion from Plans. Verify ancestry
 and scope first. Never reopen tickets, replace paused requests, approve
-owner-only previews or change identity on refusal. On older Hubs a refusal
-leaves the batch pending. Read back Decision before publishing. Recheck
+owner-only previews or change identity on refusal. A refusal leaves the batch pending. Read back Decision before publishing. Recheck
 main before building and switching. Rebuild and recheck scope on change.
 This exception applies only to release approval. Authorized sessions
 can continue with Action=result, Release, Stage, Scope (actual step),
@@ -438,7 +434,6 @@ For completion, use ticket-hook complete KEY with the same fields, full evidence
 and merges as required by the ticket. Inspect missing items before retrying.
 Keep exact input and key on interruptions. A matching completion receipt after
 restart is reported as reconciled. A different receipt requires investigation.
-Older Hubs without these capabilities need the existing formal workflow.
 
 <!-- topic milestone -->
 ## Milestones

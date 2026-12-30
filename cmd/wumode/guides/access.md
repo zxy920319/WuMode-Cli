@@ -4,7 +4,7 @@ true, otherwise `wumode --project <project_id>`. Keep this prefix for every
 command. For a live execution keep its original device. Reuse an approved
 device across chats and restarts, with the current chat's own session ID.
 
-Check `status` and `capabilities --for OP` on that target. Use full capabilities on older clients. Verify device_id, workspace_id,
+Check `status` and `capabilities --for OP` on that target. Verify device_id, workspace_id,
 project_id and the operation in context.operations. Only a live business_access
 decision covers future projects. A legacy unified_device or all project scopes
 alone cannot establish that decision. Respect missing routes, owner decisions

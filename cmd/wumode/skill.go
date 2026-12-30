@@ -2,10 +2,8 @@ package main
 
 import (
 	"bytes"
-	"context"
 	"crypto/sha256"
 	"embed"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -13,21 +11,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/google/uuid"
-	"github.com/zxy920319/WuMode-Cli/internal/remote"
 )
-
-type diagnostics struct {
-	Version     string `json:"codex_version"`
-	Login       string `json:"codex_login"`
-	Grant       string `json:"grant"`
-	WuModeGrant string `json:"wumode_grant"`
-}
 
 func codexBinary() (string, error) {
 	path, err := exec.LookPath("codex.exe")
@@ -35,34 +23,6 @@ func codexBinary() (string, error) {
 		return "", errors.New("Codex executable unavailable")
 	}
 	return path, nil
-}
-
-func doctor(dir, native string, w io.Writer) error {
-	info := diagnostics{Login: "unknown", Grant: "unconfigured"}
-	if exe, err := codexBinary(); err == nil {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		if data, err := exec.CommandContext(ctx, exe, "--version").Output(); err == nil {
-			info.Version = regexp.MustCompile(`\b[0-9]+\.[0-9]+\.[0-9]+\b`).FindString(string(data))
-			var exit *exec.ExitError
-			err = exec.CommandContext(ctx, exe, "login", "status").Run()
-			if err == nil {
-				info.Login = "authenticated"
-			} else if errors.As(err, &exit) && exit.ExitCode() == 1 {
-				info.Login = "login_required"
-			}
-		}
-	}
-	if dir != "" && native != "" {
-		if p, err := threadProfile(dir, native); err == nil && p.Native == native && p.Token != "" {
-			info.Grant = "unverified"
-			if _, err := p.call("status", remote.Request{}); err == nil {
-				info.Grant = "verified"
-			}
-		}
-	}
-	info.WuModeGrant = info.Grant
-	return json.NewEncoder(w).Encode(info)
 }
 
 // Retain exact shipped revisions. A writable marker or a matching header
@@ -204,12 +164,12 @@ func skillFiles(name string) ([]string, error) {
 
 func manageSelection(home, action, name string, w io.Writer) error {
 	if name == "wumode-desktop" {
-		name = "wumode-deck"
+		return invalid
 	}
 	if action != "install" && action != "update" && action != "sync" && action != "list" {
 		return invalid
 	}
-	// Keep standalone install/update compatible with the original single entry.
+	// An unnamed install targets the entry skill. Use sync for the complete set.
 	if name == "" && (action == "install" || action == "update") {
 		name = "wumode"
 	}

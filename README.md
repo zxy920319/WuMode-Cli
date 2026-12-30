@@ -182,15 +182,15 @@ distinguishes verified identity, unavailable transport and unverified identity.
 No addresses are saved by discovery. Choose one and use the manual relocation
 flow to verify the current grant and confirm.
 
-## Compatibility
+## Current interfaces
 
 - Source baseline: Hub `9c8e3e49552c03516951942dc24854ec65a93a10`.
 - Binary name is `wumode`.
-- Existing Windows device credentials remain valid. The client reads the current `WuMode` profile directory and, if that is absent, the previous profile directory. New credentials are written to `WuMode`.
-- Session identity is `--session`, then `WUMODE_SESSION_ID`, then `CODEX_THREAD_ID`, then `ANTIGRAVITY_CONVERSATION_ID`, then `CODEBUDDY_SESSION_ID`. When none is set, `DSH_SESSION_ID` is the final identity source for shared-device agent commands and maps to a deterministic UUID session. `wumode dsh` remains the explicit per-project compatibility path using its `dsh:` native.
+- Existing Windows device credentials remain valid. The client uses only the WuMode profile directory.
+- Session identity is `--session`, then `WUMODE_SESSION_ID`, then `CODEX_THREAD_ID`, then `ANTIGRAVITY_CONVERSATION_ID`, then `CODEBUDDY_SESSION_ID`. When none is set, `DSH_SESSION_ID` is the final identity source for shared-device agent commands and maps to a deterministic UUID session. `wumode dsh` remains the explicit per-project path using its `dsh:` native.
 - The CLI sends `WuMode-Version`.
 - `memory charter` reads `reference:wumode-collaboration` in Space `wumode`.
-- `doctor` writes `wumode_grant`. Readers still accept `grant`.
+- `doctor` and `doctor --json` return the same read-only report. Use `doctor --for codex.login` for a local login check.
 - From a checkout, `wumode project` resolves `.wumode/project.yaml` to a Hub project. If the YAML file is missing, `wumode` falls back to matching the Git `origin` remote against authorized Hub repositories. A slug is accepted only after Hub access and repository checks. Commands without `--project` use that binding and prefer the matching unified device. An existing local execution keeps its original device. A denial does not switch identity.
 - `wumode capabilities` checks the current checkout without updating its configuration. To select a known target, use `wumode --device DEVICE_UUID --project PROJECT_UUID capabilities` (omit `--device` for a default route). Read `context.operations` for the actual entry, target and status of each operation. A project grant alone does not guarantee an entry or the required business rights. See the [query contract](PROTOCOL.md#capability-discovery).
 - `wumode init` is the first hop for a new coding Agent in a checkout. It reuses the current agent's existing device/project authorization, verifies the scopes needed to open and finish tickets, and atomically writes `.wumode/config.json` (`schema_version`, `hub_url`, `project_id`, optional local `slug`). It never stores tokens in the repository. A successful run prints one short JSON object whose `next` is `wumode next`; a failure exits 1, prints structured stdout, and writes a `Next step:` to stderr. An existing binding to a different project requires `--relink`, and relinking fails closed while old work is active. See [docs/agent-onboarding.md](docs/agent-onboarding.md).

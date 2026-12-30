@@ -246,23 +246,23 @@ func TestSkillInventory(t *testing.T) {
 	}
 }
 
-func TestDoctorWritesWuModeGrant(t *testing.T) {
-	var out bytes.Buffer
-	if err := doctor("", "", &out); err != nil {
-		t.Fatal(err)
+func TestDoctorCurrentReport(t *testing.T) {
+	for _, args := range [][]string{{"doctor"}, {"doctor", "--json"}} {
+		var out bytes.Buffer
+		if err := run(args, "", "", nil, &out); err != nil {
+			t.Fatal(err)
+		}
+		var raw map[string]any
+		if json.Unmarshal(out.Bytes(), &raw) != nil || raw["schema_version"] != float64(1) || raw["checks"] == nil || raw["projects"] == nil || len(raw) != 3 {
+			t.Fatal(out.String())
+		}
 	}
-	var raw map[string]any
-	if err := json.Unmarshal(out.Bytes(), &raw); err != nil {
-		t.Fatal(err)
-	}
-	if raw["wumode_grant"] != "unconfigured" || raw["grant"] != "unconfigured" {
-		t.Fatal(raw)
-	}
-	if _, ok := raw["witchup_grant"]; ok {
-		t.Fatal("doctor still writes witchup_grant")
+	for _, action := range []string{"status", "install", "sync"} {
+		if err := skillCommand(t.TempDir(), []string{action, "wumode-desktop"}, io.Discard); err == nil {
+			t.Fatal(action)
+		}
 	}
 }
-
 func TestAccessFeedbackInAllManagedSkills(t *testing.T) {
 	home := t.TempDir()
 	if err := manageSkill(home, "sync", io.Discard); err != nil {

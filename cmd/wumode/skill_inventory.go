@@ -147,7 +147,7 @@ func skillCommand(home string, args []string, w io.Writer) error {
 		name = args[0]
 	}
 	if name == "wumode-desktop" {
-		name = "wumode-deck"
+		return invalid
 	}
 	switch action {
 	case "status", "diff", "verify":

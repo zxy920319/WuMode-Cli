@@ -79,6 +79,14 @@ func TestDoctorJSON(t *testing.T) {
 		}
 		return got
 	}
+	var scoped bytes.Buffer
+	if err := run([]string{"--session", session, "--project", project.String(), "doctor"}, dir, "", nil, &scoped); err != nil {
+		t.Fatal(err)
+	}
+	var report doctorResult
+	if json.Unmarshal(scoped.Bytes(), &report) != nil || len(report.Projects) != 1 || report.Projects[0].Project != project || calls.Swap(0) != 1 {
+		t.Fatal("unscoped report")
+	}
 	all := runCheck("no_event_receipt")
 	if len(all.Projects) != 2 || calls.Load() != 2 {
 		t.Fatal("missing projects")

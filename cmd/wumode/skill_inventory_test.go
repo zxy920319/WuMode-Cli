@@ -93,7 +93,11 @@ func TestOfficialMigration(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, action := range []string{"sync", "verify", "sync"} {
-				if err = skillCommand(home, []string{action, tc.name}, io.Discard); err != nil {
+				target := tc.name
+				if target == "wumode-desktop" {
+					target = "wumode-deck"
+				}
+				if err = skillCommand(home, []string{action, target}, io.Discard); err != nil {
 					t.Fatal(err)
 				}
 			}
