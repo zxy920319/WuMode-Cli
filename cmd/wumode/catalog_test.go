@@ -10,7 +10,7 @@ import (
 func TestOfflineCatalog(t *testing.T) {
 	dir := t.TempDir()
 	t.Chdir(dir)
-	for _, cmd := range []string{"--help", "help", "--version", "help context", "--project not-a-profile status --help", "commands --json"} {
+	for _, cmd := range []string{"--help", "help", "--version", "help context", "--project not-a-profile status --help", "commands --json", "--session offline commands --help"} {
 		var buf strings.Builder
 		if err := run(strings.Fields(cmd), "", "", nil, &buf); err != nil || buf.Len() == 0 {
 			t.Fatal(cmd, err)

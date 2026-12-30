@@ -62,14 +62,37 @@ func describeOperation(args []string, out io.Writer) error {
 		effect = "write: create a ticket only when requested. Generate fresh object_id and request_id for each new ticket."
 		retry = "On uncertain delivery reconcile by object_id, then reuse the identical request and request_id."
 		readback = "Read context by the returned ticket_id. Check title and state."
-		schema = objectSchema(schemaFields{"kind": schemaFields{"const": "task"}, "object_id": uuidField, "request_id": uuidField, "row_version": schemaFields{"const": 0}, "task": objectSchema(schemaFields{"Title": schemaFields{"type": "string", "minLength": 1}, "Tags": schemaFields{"type": "array", "items": schemaFields{"type": "string"}}}, "Title", "Tags")}, "kind", "object_id", "request_id", "row_version", "task")
+		task := objectSchema(schemaFields{
+			"Title": schemaFields{"type": "string", "minLength": 1, "pattern": `\S`},
+			"Tags":  schemaFields{"type": "array", "items": schemaFields{"type": "string"}},
+		}, "Title", "Tags")
+		schema = objectSchema(schemaFields{
+			"kind":      schemaFields{"const": "task"},
+			"object_id": uuidField, "request_id": uuidField,
+			"row_version": schemaFields{"const": 0}, "task": task,
+		}, "kind", "object_id", "request_id", "row_version", "task")
 		example = schemaFields{"kind": "task", "object_id": "31916f43-f4b4-412f-a74b-9000bf7a623e", "request_id": "64d540ad-5642-4338-b70b-33e9b5138400", "row_version": 0, "task": schemaFields{"Title": "Example", "Tags": []string{}}}
 	case "compile-context":
 		permission = "board.context"
 		readback = "Check status, missing, conflicts and restrictions. Delta requires a saved full view still present in this session."
 		example = schemaFields{"ticket_key": "DEMO-17", "mode": "preview"}
 		enum := func(values ...string) schemaFields { return schemaFields{"enum": values} }
-		schema = objectSchema(schemaFields{"ticket_key": key, "ticket_id": uuidField, "mode": enum("pointer", "preview", "full", "delta"), "purpose": enum("handoff", "review", "resume", "recovery"), "audience": enum("self"), "format": enum("markdown", "json"), "memory": enum("off", "optional", "required"), "include_shared": schemaFields{"type": "boolean"}, "budget_units": schemaFields{"type": "integer", "minimum": 512, "maximum": 128000}, "topics": schemaFields{"type": "array", "maxItems": 4, "items": schemaFields{"type": "string", "minLength": 1, "maxLength": 64, "pattern": `^[\p{L}\p{M}\p{Nd} _+#-]+$`}}, "baseline_id": uuidField, "context_present": schemaFields{"const": true}})
+		topic := schemaFields{
+			"type": "string", "minLength": 1, "maxLength": 64,
+			"pattern": `^[\p{L}\p{M}\p{Nd} _+#-]+$`,
+			"not":     schemaFields{"pattern": `^ +$`},
+		}
+		schema = objectSchema(schemaFields{
+			"ticket_key": key, "ticket_id": uuidField,
+			"mode":     enum("pointer", "preview", "full", "delta"),
+			"purpose":  enum("handoff", "review", "resume", "recovery"),
+			"audience": enum("self"), "format": enum("markdown", "json"),
+			"memory":         enum("off", "optional", "required"),
+			"include_shared": schemaFields{"type": "boolean"},
+			"budget_units":   schemaFields{"type": "integer", "minimum": 512, "maximum": 128000},
+			"topics":         schemaFields{"type": "array", "maxItems": 4, "items": topic},
+			"baseline_id":    uuidField, "context_present": schemaFields{"const": true},
+		})
 		schema["oneOf"] = []schemaFields{{"required": []string{"ticket_key"}}, {"required": []string{"ticket_id"}}}
 		schema["if"] = schemaFields{"required": []string{"mode"}, "properties": schemaFields{"mode": enum("delta")}}
 		schema["then"] = schemaFields{"required": []string{"baseline_id", "context_present"}}

@@ -23,17 +23,17 @@ var commands = []commandHelp{
 	{"brief", "[--ticket KEY]", "Read a project or ticket summary without claiming work"},
 	{"init", "[--list | --show-binding]", "Inspect projects or bind this checkout"},
 	{"setup", "--plan | --apply | --pr-template", "Configure checkout workflow hints"},
-	{"connect", "URL BRANCH", "Request registration with a Hub"},
-	{"config", "PROJECT URL [CA]", "Configure a local connection"},
+	{"connect", "URL [BRANCH]", "Request registration with a Hub"},
+	{"config", "URL PROJECT [CA]", "Configure a local connection"},
 	{"login", "", "Read a credential from protected stdin"},
 	{"project", "", "Inspect the current project"},
-	{"projects", "[--access-read-only | --diagnostics]", "Inspect project routes"},
+	{"projects", "[--access-read-only | --access | --diagnostics]", "Inspect project routes"},
 	{"status", "", "Check the active identity and authorization"},
 	{"capabilities", "[--for OP[,OP...]]", "Read live Hub operations and prerequisites"},
 	{"sync-access", "", "Pick up pending access for the current device"},
 	{"doctor", "[--json]", "Diagnose the local setup"},
-	{"hub", "location | remember | relocate | products", "Inspect or change the Hub address"},
-	{"skill", "list | sync [NAME]", "Inspect or synchronize bundled skills"},
+	{"hub", "location | remember | relocate | products | discover | discovery", "Inspect or change the Hub address"},
+	{"skill", "list | sync | install | update [NAME]", "Inspect or synchronize bundled skills"},
 	{"overview", "", "Read project information and published requirements"},
 	{"next", "", "List candidate tickets without claiming work"},
 	{"history", "", "Read history with JSON filters on stdin"},
@@ -65,7 +65,7 @@ var commands = []commandHelp{
 	{"complete", "", "Submit completion or milestone evidence"},
 	{"approve-delivery", "", "Record an authorized release decision"},
 	{"execution", "[UUID]", "Inspect recorded executions"},
-	{"sync", "", "Reconcile local execution state"},
+	{"sync", "[--confirm]", "Reconcile queued writes, including completion only with confirmation"},
 	{"activity", "COMMAND", "Manage optional activity reporting"},
 	{"hook", "COMMAND", "Run a session hook"},
 	{"ticket-hook", "ACTION KEY", "Run a ticket workflow hook"},
@@ -101,7 +101,11 @@ func clientVersion() string {
 }
 
 func offlineHelp(args []string, out io.Writer) (bool, error) {
-	a := packArgs(args)
+	_, rest, err := takeSessionFlag(args)
+	if err != nil {
+		return false, nil // Preserve command-specific validation.
+	}
+	a := packArgs(rest)
 	if len(a) == 0 {
 		return false, nil
 	}
@@ -109,7 +113,10 @@ func offlineHelp(args []string, out io.Writer) (bool, error) {
 	if slices.Equal(a, []string{"--version"}) {
 		return write(clientVersion())
 	}
-	if a[0] == "describe" && !slices.Equal(a, []string{"describe", "--help"}) {
+	if len(a) == 2 && a[1] == "--help" {
+		a = []string{"help", a[0]}
+	}
+	if a[0] == "describe" {
 		return true, describeOperation(a[1:], out)
 	}
 	if a[0] == "commands" {
@@ -117,9 +124,6 @@ func offlineHelp(args []string, out io.Writer) (bool, error) {
 			return true, fmt.Errorf("usage: wumode commands --json")
 		}
 		return true, json.NewEncoder(out).Encode(commands)
-	}
-	if len(a) == 2 && a[1] == "--help" {
-		a = []string{"help", a[0]}
 	}
 	if a[0] != "help" && a[0] != "--help" && a[0] != "-h" {
 		if !strings.HasPrefix(a[0], "-") && !slices.ContainsFunc(commands, func(c commandHelp) bool { return c.Name == a[0] }) {
