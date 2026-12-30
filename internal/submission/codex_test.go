@@ -31,7 +31,14 @@ func TestLocalOnly(t *testing.T) {
 		t.Fatal(why)
 	}
 	now := time.Now()
-	b := Binding{Desktop, c.session, "window-generation", now.Add(time.Minute)}
+	b := Binding{Desktop, c.session, "window-generation", now.Add(-time.Second), now.Add(time.Minute)}
+	if c.TryPublish(Desktop, b, now, now, nil) != "uncorroborated" {
+		t.Fatal("hook alone")
+	}
+	c, why = c.Corroborate(strings.NewReader(notification(now)))
+	if why != "" {
+		t.Fatal(why)
+	}
 	ch := make(chan Local, 1)
 	if c.TryPublish(Desktop, b, now, now, nil) != "receiver_unavailable" || c.TryPublish(CLI, b, now, now, ch) != "target_unverified" || c.TryPublish(Desktop, b, now, now.Add(MaxAge), ch) != "expired" {
 		t.Fatal("invalid source, age or receiver")
@@ -46,7 +53,7 @@ func TestLocalOnly(t *testing.T) {
 			t.Fatal("nonblocking delivery")
 		}
 		got := <-ch
-		if got.Text() != "synthetic\n  body" || got.Submission != c.turn || got.Session != c.session || got.Version != 1 || got.Source != Desktop || got.TargetRef != b.TargetRef || !got.SubmittedAt.Equal(now) {
+		if got.TextIfCurrent(b, now) != "synthetic\n  body" || got.Submission != c.item || got.Session != c.session || got.Version != 1 || got.Source != Desktop || got.TargetRef != b.TargetRef || got.SubmittedAt.UnixMilli() != now.UnixMilli() || !got.Current(b, now) {
 			t.Fatal("event mismatch")
 		}
 		data, err := json.Marshal(got)

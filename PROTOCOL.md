@@ -489,26 +489,64 @@ Expected result includes `valid_candidate=true`, `published=false` and
 turn and prompt before model processing. Other hooks may still reject a turn.
 Activity keeps its original heartbeat semantics.
 
-The executable host example is `go test ./internal/submission -run TestLocalOnly`.
-The fixture supplies a synthetic verified binding to an in-process receiver.
-A production bridge must independently identify the native source, current
-session and live window generation, including after navigation. A title,
-PID, foreground window or a field from hook JSON cannot establish this.
-Never take a target from the Hub. Never forward the event to activity.
+The executable host examples are `TestLocalOnly` and `TestDesktopJoin` in
+`internal/submission`. They use synthetic trusted host bindings. The Windows
+diagnostic below cannot create one. A production host must prove the native
+source, manual origin, active thread and unique window activation. A title,
+PID, foreground window or field from hook JSON cannot establish this.
+Never take a target from the Hub or forward the event to activity.
+
+For desktop, correlate one hook with a live
+[App Server](https://developers.openai.com/codex/app-server/) `item/started`
+from the owning host. `Candidate.Corroborate` checks the native thread and
+turn, a user message with one text part equal to the hook input, item identity
+and native timestamp. Mixed or ambiguous payloads are currently unsupported.
+This exact comparison only correlates the two representations of a submission.
+Deck performs Waza body matching separately. Never infer submission from
+thread history, a secondary server, an assistant item or an unverified stream.
+
+A steer may share a turn. Desktop submission_id is a UUIDv8 from the first
+16 bytes of SHA-256 over `codex/item/v1`, thread, turn and native item ID
+separated by single zero bytes (UTF-8, no trailing separator), with version
+and variant set. CLI preview retains the turn ID. No prompt or clientId is
+used for identity. The following fixture illustrates the metadata envelope.
 
 ```json
-{"version":1,"kind":"PromptSubmitted","source":"codex-desktop","session_ref":"00112233-4455-4677-8899-aabbccddeeff","submission_id":"11112233-4455-4677-8899-aabbccddeeff","submitted_at":"2026-01-01T10:00:00Z","target_ref":"window-generation","matching":"local_text"}
+{"version":1,"kind":"PromptSubmitted","source":"codex-desktop","session_ref":"00112233-4455-4677-8899-aabbccddeeff","submission_id":"de5603d8-7a3d-8dae-bb90-c727a43a545b","submitted_at":"2026-01-01T10:00:00Z","target_ref":"window-generation","matching":"local_text"}
 ```
 
-The local consumer borrows `Local.Text()` for matching only. JSON omits text.
-Keep the original UTC timestamp and deduplicate by source, session and
-native turn ID on retries. Drop stale events (two seconds), inactive
-bindings, cancellations before submit, child events, missing IDs or text.
-Use a ready receiver with no replay backlog. Recheck authorization, session
-and window immediately before display. A disabled or busy receiver must
-never delay input. No production transport is enabled in this preview.
+The consumer borrows `Local.TextIfCurrent(live, now)` for local matching.
+JSON omits text. Use an immutable window activation with a start and expiry.
+Issue a new reference on every navigation, focus change, reauthorization,
+window recreation or lease renewal, including return to the same conversation.
+Recheck authorization and `Local.Current` before display. Keep the original
+UTC timestamp. Deduplicate by source, session and submission ID. Drop stale
+events (two seconds), inactive bindings, cancellations before submit, child
+events, missing IDs or missing text. No queue for later playback. A disabled
+or busy receiver must never delay input. Production transport remains off.
+
+### Isolated Windows diagnostic
+
+Build `go build -trimpath -o check.exe ./internal/submission/cmd/desktopcheck`
+in an isolated lab. Start `check.exe listen <fresh-uuid>`. Use a project-only
+`UserPromptSubmit` command calling the same absolute executable with
+`sample <same-uuid>`, async enabled and timeout 3 seconds. Have the user
+review the project and hook separately. Never bypass trust. Neither command
+installs configuration. Retire the lab hook after the experiment.
+
+Only synthetic WAZA43-A, WAZA43-B or the two lines together qualify. When
+offline the sampler exits without parsing. The local-only named pipe carries
+fixture number, native UUIDs and diagnostics in memory. Receiver output
+includes ordinal session numbers, repeated-turn flags and process correlation,
+never input, paths or native IDs. Exit after 12 connections or 15 minutes.
+In a negative control a synthetic command run by a tool in a foreground
+desktop session satisfied both ancestry and foreground checks. These are
+diagnostics only. Never use them to authorize delivery.
 
 Windows Codex 26.1218.14179.0 with runtime 0.180.0-alpha.5.1 exposed no
-matching thread identifier on the inspected UI Automation document, tabs,
-links or selected items. Desktop submission, navigation and replay remain
-unverified. A CLI hook and synthetic binding do not establish desktop support.
+matching thread identifier on the inspected accessibility document, tabs,
+links or selected items. The main window's Shell property store had no keys.
+The exported experimental App Server schemas distinguish user items, but
+do not establish the visible window. The managed control socket refused
+connection on this machine. A CLI hook and synthetic binding cannot qualify
+the desktop. Navigation, replay and true end-to-end delivery remain open.

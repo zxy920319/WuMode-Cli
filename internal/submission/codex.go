@@ -24,10 +24,10 @@ const (
 // TargetRef identifies a specific live window generation, not a window title.
 // The host must withdraw the binding on navigation, focus loss or revocation.
 type Binding struct {
-	Source    Source
-	Session   uuid.UUID
-	TargetRef string
-	Expires   time.Time
+	Source         Source
+	Session        uuid.UUID
+	TargetRef      string
+	Since, Expires time.Time
 }
 
 // Event is the metadata envelope. Text is borrowed only by the local matcher,
@@ -44,8 +44,9 @@ type Event struct {
 }
 
 type Candidate struct {
-	session, turn uuid.UUID
-	text          func() string
+	session, turn, item uuid.UUID
+	started             time.Time
+	text                func() string
 }
 
 func (Candidate) String() string   { return "[local prompt]" }
@@ -81,7 +82,7 @@ func ReadCodex(in io.Reader) (Candidate, string) {
 	// A nested struct containing a raw string can expose it through fmt even
 	// with an unexported field. Keep only a local accessor to the text.
 	text := v.Prompt
-	return Candidate{session, turn, func() string { return text }}, ""
+	return Candidate{session: session, turn: turn, text: func() string { return text }}, ""
 }
 
 // TryPublish must be called from a verified source. observed is the original
@@ -91,12 +92,23 @@ func (c Candidate) TryPublish(source Source, b Binding, observed, now time.Time,
 	if source != Desktop && source != CLI || b.Source != source || b.TargetRef == "" || b.Session != c.session || c.session == uuid.Nil {
 		return "target_unverified"
 	}
-	if observed.After(now) || now.Sub(observed) >= MaxAge || !now.Before(b.Expires) {
+	if b.Since.IsZero() || observed.Before(b.Since) || observed.After(now) || now.Sub(observed) >= MaxAge || !now.Before(b.Expires) {
 		return "expired"
 	}
-	event := Event{Version: 1, Kind: "PromptSubmitted", Source: source, Session: c.session, Submission: c.turn, SubmittedAt: observed.UTC(), TargetRef: b.TargetRef, Matching: "local_text"}
+	id := c.turn
+	if source == Desktop {
+		if c.item == uuid.Nil {
+			return "uncorroborated"
+		}
+		if c.started.Before(b.Since) || c.started.After(now) || now.Sub(c.started) >= MaxAge {
+			return "expired"
+		}
+		id = c.item
+		observed = c.started
+	}
+	event := Event{Version: 1, Kind: "PromptSubmitted", Source: source, Session: c.session, Submission: id, SubmittedAt: observed.UTC(), TargetRef: b.TargetRef, Matching: "local_text"}
 	select {
-	case ready <- Local{Event: event, candidate: c}:
+	case ready <- Local{Event: event, candidate: c, bound: b}:
 		return "published"
 	default:
 		return "receiver_unavailable"
@@ -107,10 +119,11 @@ func (c Candidate) TryPublish(source Source, b Binding, observed, now time.Time,
 type Local struct {
 	Event
 	candidate Candidate
+	bound     Binding
 }
 
-func (v Local) Text() string {
-	if v.candidate.text == nil {
+func (v Local) TextIfCurrent(live Binding, now time.Time) string {
+	if !v.Current(live, now) {
 		return ""
 	}
 	return v.candidate.text()
