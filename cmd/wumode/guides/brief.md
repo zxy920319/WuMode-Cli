@@ -1,5 +1,10 @@
-## Read a focused project or ticket summary
+## Choose one read
 
-Use `brief --intent overview` for current direction and `brief --intent idea` for a proposal. For a ticket, use `brief --ticket KEY --intent debug` or select `implement`, `review`, or `retro`. Omitting the intent keeps the existing output and call count.
+After `wumode --format compact` and the current device/project flags, choose by request.
 
-Check `unconfirmed`, changed requirements and conflicts first. Sources are numbered from zero in each reply. A summary can omit rules and contributions. Read full published revisions with authorized history, or check adopted charter references in overview. For reported progress, verify the original evidence with context and compile-context. For shared principles, check memory sources on a locally switched workspace. Never substitute a previous project's rules. Do not claim or acknowledge a ticket while answering a question.
+- Project direction or proposal — `brief --intent overview` or `brief --intent idea`.
+- Specified task — `brief --ticket KEY` with optional `--intent implement|debug|review|retro`.
+- Catch up — `brief --ticket KEY --intent resume`. Read-only compiler preview. Keep reported progress separate from evidence. Acceptance criteria alone prove no result. Review missing items, conflicts, restrictions and shortened text. Exit 7 is partial. Use `--format json` with the same arguments for detail. Compare versions.
+- Compare candidates on request — `next --suggest`. The user chooses. See `guide suggestions`.
+
+Skip redundant reads. If the same session still has the saved context, use delta via `guide handoff`. For Memory or an older Client, use `compile-context` with explicit scope. The short recap skips ordinary Memory search. Review required charter sources first. Read current context, ownership and permissions before acting. Only continue on user instruction (`guide resume`). Never call the execution command `resume` for a summary.

@@ -100,6 +100,9 @@ func TestSuggestionReplay(t *testing.T) {
 			if err != nil || json.Unmarshal(buf.Bytes(), &v) != nil || v.Choice != test.key || v.Action != test.action || v.Partial != (test.name == "truncated") || strings.Contains(buf.String(), "sensitive title") {
 				t.Fatal(err, buf.String())
 			}
+			if test.name == "impact" {
+				measureRead(t, "suggest", "next", buf.Bytes())
+			}
 			if test.name == "failed" && v.Candidates[0].Checks != "repeated_failure" {
 				t.Fatal("missing failure trend")
 			}

@@ -3,16 +3,17 @@ name: wumode-tasks
 description: WuMode 工单、待办、接续与里程碑交付。
 ---
 
-Keep project, device and session. If unsure use `wumode guide access`. Check permissions and requirements. Questions are read-only (`brief --ticket KEY`). Verify context before writes. Deck handles tickets and delivery for Deck-managed runs.
+Keep project, device and session (`guide access`). Deck owns Deck-managed runs. Verify permission, ownership and current requirements before writes.
 
-For a simple requested backlog item use `ticket create` with {"title":"Review","state":"backlog","object_id":"NEW_UUID","request_id":"NEW_UUID"}. Generate two fresh UUIDs. Verify the returned key, parent and state. No automatic claim. On older clients use manage task. Keep the original payload and key after uncertain delivery.
+Choose one read with `wumode --format compact` and the same route. Use `brief` for a project, `brief --ticket KEY` for a ticket, append `--intent resume` for a read-only recap, or use `next --suggest` only for requested comparisons. Prefer same-session delta with a known baseline. The user chooses work. Never start or take over from a preview.
 
-Read one `wumode guide TOPIC` or guide.md section. For design choices use `guide decisions`.
+For a requested backlog item use `ticket create` with {"title":"Review","state":"backlog","object_id":"NEW_UUID","request_id":"NEW_UUID"}. Generate two fresh UUIDs. Check key, parent and state. No auto-claim. Older clients use manage task. Keep payload and key after uncertain delivery.
 
-- Use planning for Goal and acceptance, execution for prepare, claim and start, requirements for changed scope, and move for parent changes.
-- Use handoff for preview, full or same-session delta. Use resume for takeover. Verify the exact continuable execution and same device. Reconcile before continuing.
-- Use delegation for Assistant context modes, hooks for authorized ticket hooks and milestone for grouped work.
-- Use completion for evidence, closure for status-only decisions and delivery for PR and release checks. Keep implementation, merge, runtime and human acceptance distinct.
-- Use publications for long sources, recovery for failures and work for authorized lessons.
+Read one `wumode guide TOPIC` or guide.md section as needed.
 
-For one history page use `history --recent 6 --ticket KEY`, optionally with `--type`, `--since` or `--search`. Repeat the filters with `--cursor`. On an old Hub use ticket-scoped JSON stdin only.
+- `guide decisions` for design, planning, execution, requirements, move
+- handoff for delta, resume for explicit continuation on the same device, delegation, hooks, milestone
+- completion, closure, delivery. Separate implementation, merge, runtime and human acceptance.
+- publications, recovery, work
+
+Use `history --recent 6 --ticket KEY` with optional type, since or search. Repeat filters with `--cursor`. Older Hubs require ticket-scoped JSON stdin.

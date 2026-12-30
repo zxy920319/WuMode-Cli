@@ -34,6 +34,11 @@ func formattedRun(args []string, dir, native string, in io.Reader, out io.Writer
 	default:
 		return fmt.Errorf("unsupported view. Run wumode --help for supported reads")
 	}
+	if mode == "compact" && a[0] == "brief" {
+		if _, intent, err := briefOptions(a); err == nil && intent == "resume" {
+			return run(args, dir, native, in, compactResumeWriter{out})
+		}
+	}
 	if mode == "compact" && a[0] == "compile-context" {
 		return run(args, dir, native, in, compactPackWriter{out})
 	}
@@ -90,6 +95,8 @@ func renderView(mode, cmd string, raw []byte, runErr error, out io.Writer) error
 		return invalid
 	}
 	switch cmd {
+	case "brief":
+		return compactBrief(raw, out)
 	case "overview":
 		// Keep current guidance, requirements and unknown fields. History is opt-in.
 		var ctx map[string]json.RawMessage
@@ -108,6 +115,9 @@ func renderView(mode, cmd string, raw []byte, runErr error, out io.Writer) error
 			obj["projection"], _ = json.Marshal(map[string]any{"omitted": omitted, "expand": "--format json overview"})
 		}
 	case "next":
+		if obj["candidates"] != nil {
+			return writeCompactSuggestion(raw, out)
+		}
 		var tickets []json.RawMessage
 		if json.Unmarshal(obj["tickets"], &tickets) != nil {
 			return invalid
