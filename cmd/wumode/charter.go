@@ -11,12 +11,10 @@ import (
 var errCharterLag = errors.New("Memory index differs from expected commit; verify the branch and retry after sync")
 
 const charterID = "reference:wumode-collaboration"
-const legacyCharterID = "reference:witchup-collaboration"
 const charterSpace = "wumode"
-const legacyCharterSpace = "witchup"
 
 func acceptedCharterSpace(space string) bool {
-	return space == charterSpace || space == legacyCharterSpace
+	return space == charterSpace
 }
 
 // The caller obtains the expected commit from the authoritative branch,
@@ -35,30 +33,13 @@ func (p profile) readCharterMode(in io.Reader, out io.Writer, fetch func(string,
 	}
 	search, err := p.searchCharter(request.Commit, charterID, fetch)
 	if err != nil {
-		if strict && !errors.Is(err, memoryMissing) || search.Commit != "" && search.Commit != request.Commit {
-			return err
-		}
-		search, err = p.searchCharter(request.Commit, legacyCharterID, fetch)
-		if err != nil {
-			return err
-		}
-	}
-	raw, foundNew, err := p.fetchCharterDocument(search, charterID, fetch)
-	if err == nil && validCharterDocument(raw, charterID, search) {
-		_, err = out.Write(append(raw, '\n'))
 		return err
 	}
-	if strict && err != nil && !errors.Is(err, memoryMissing) {
-		return err
-	}
-	if foundNew {
-		return invalid
-	}
-	raw, _, err = p.fetchCharterDocument(search, legacyCharterID, fetch)
+	raw, _, err = p.fetchCharterDocument(search, charterID, fetch)
 	if err != nil {
 		return err
 	}
-	if !validCharterDocument(raw, legacyCharterID, search) {
+	if !validCharterDocument(raw, charterID, search) {
 		return invalid
 	}
 	_, err = out.Write(append(raw, '\n'))

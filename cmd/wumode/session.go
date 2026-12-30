@@ -109,12 +109,7 @@ func takeSessionFlag(args []string) (string, []string, error) {
 	return session, out, nil
 }
 
-func compatEnv(name string) string {
-	if value := strings.TrimSpace(os.Getenv("WUMODE_" + name)); value != "" {
-		return value
-	}
-	return strings.TrimSpace(os.Getenv("WITCHUP_" + name))
-}
+func productEnv(name string) string { return strings.TrimSpace(os.Getenv("WUMODE_" + name)) }
 
 func firstEnv(getenv func(string) string, names ...string) (string, string) {
 	for _, name := range names {
@@ -134,7 +129,7 @@ func resolveSession(args []string, getenv func(string) string) (sessionIdentity,
 		id, err := identityFrom("generic", "--session", flag)
 		return id, rest, err
 	}
-	if source, raw := firstEnv(getenv, "WUMODE_SESSION_ID", "WITCHUP_SESSION_ID"); raw != "" {
+	if source, raw := firstEnv(getenv, "WUMODE_SESSION_ID"); raw != "" {
 		id, err := identityFrom("generic", source, raw)
 		return id, rest, err
 	}
@@ -234,12 +229,12 @@ func resolveDSHSession(args []string, getenv func(string) string) (string, []str
 		}
 		return label, rest, nil
 	}
-	if _, raw := firstEnv(getenv, "WUMODE_SESSION_ID", "WITCHUP_SESSION_ID"); raw != "" && (strings.HasPrefix(raw, "dsh:") || strings.HasPrefix(raw, "session-")) {
+	if _, raw := firstEnv(getenv, "WUMODE_SESSION_ID"); raw != "" && (strings.HasPrefix(raw, "dsh:") || strings.HasPrefix(raw, "session-")) {
 		if label, ok := dshLabel(raw); ok {
 			return label, rest, nil
 		}
 	}
-	if _, raw := firstEnv(getenv, "WUMODE_DSH_SESSION", "WITCHUP_DSH_SESSION", "DSH_SESSION_ID"); raw != "" {
+	if _, raw := firstEnv(getenv, "WUMODE_DSH_SESSION", "DSH_SESSION_ID"); raw != "" {
 		label, ok := dshLabel(raw)
 		if !ok {
 			return "", nil, invalid

@@ -118,17 +118,13 @@ func moveProduct(c *http.Client, base, dir, name, old string, target profile, se
 	project := target.Project
 	scope := "memory:read"
 	file := project.String() + ".dpapi"
-	var alias string
 	if name == "vault" {
 		project = uuid.Nil
 		scope = "vault:manage"
 		file = id + ".dpapi"
-		alias = legacyJoin(base, "products", "vault", file)
-		if separate {
-			alias = legacyJoin(base, "devices", id, legacyFolder, "products", "vault", file)
-		}
+
 	}
-	selected := func() string { return existingJoin(dir, "products", name, file) }
+	selected := func() string { return productJoin(dir, "products", name, file) }
 	path := selected()
 	if _, e := os.Lstat(path); os.IsNotExist(e) {
 		return "not_configured"
@@ -145,25 +141,6 @@ func moveProduct(c *http.Client, base, dir, name, old string, target profile, se
 	}
 	after := p
 	after.Origin = target.Origin
-	// Never overwrite an independent compatibility profile, even on retry.
-	var linked os.FileInfo
-	if alias != "" && alias != path {
-		info, err := os.Lstat(alias)
-		if !os.IsNotExist(err) {
-			if err != nil || !safeProductPath(base, alias) {
-				return "compatibility_conflict"
-			}
-			other, err := load(alias)
-			if err != nil || other.Origin != old && other.Origin != after.Origin {
-				return "compatibility_conflict"
-			}
-			other.Origin = after.Origin
-			if !reflect.DeepEqual(other, after) {
-				return "compatibility_conflict"
-			}
-			linked = info
-		}
-	}
 	body, _ := json.Marshal(map[string]string{"Device": id, "Project": target.Project.String()})
 	data, err := after.memoryFetch(c, remote.Prefix+name+"-check", body)
 	if errors.Is(err, memoryDenied) {
@@ -196,18 +173,6 @@ func moveProduct(c *http.Client, base, dir, name, old string, target profile, se
 	if err != nil || !reflect.DeepEqual(current, after) {
 		return "verify_disk"
 	}
-	if linked != nil {
-		src, err := os.Lstat(path)
-		if err != nil {
-			return "verify_disk"
-		}
-		if !os.SameFile(src, linked) {
-			if !refreshProductAlias(base, path, alias, linked) {
-				return "retry_compatibility"
-			}
-			state = "applied"
-		}
-	}
 	return state
 }
 
@@ -222,22 +187,4 @@ func safeProductPath(base, path string) bool {
 		}
 	}
 	return true
-}
-
-func refreshProductAlias(base, path, alias string, before os.FileInfo) bool {
-	if !safeProductPath(base, alias) {
-		return false
-	}
-	tmp := alias + "." + uuid.NewString()
-	if os.Link(path, tmp) != nil {
-		return false
-	}
-	defer os.Remove(tmp)
-	now, err := os.Lstat(alias)
-	if err != nil || !os.SameFile(now, before) || os.Rename(tmp, alias) != nil {
-		return false
-	}
-	src, err := os.Stat(path)
-	dst, e := os.Stat(alias)
-	return err == nil && e == nil && os.SameFile(src, dst)
 }

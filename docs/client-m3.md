@@ -67,4 +67,4 @@ Run the following inside the matching companion checkouts.
 
 ### Windows Deck discovery
 
-The versioned MSI registers only HKCU\Software\Witchup\WuMode042\Version. The CLI derives Programs\WuMode <version>\WuMode.exe under the Windows LocalAppData known folder. The preview registration is valid only in WuMode Preview. Conflicting registrations or malformed values prevent launch. Check the installed MSI if status reports incomplete. Signature verification and per-build digest enrollment still apply.
+The versioned MSI registers only HKCU\Software\WuMode\WuMode042\Version. The CLI derives Programs\WuMode <version>\WuMode.exe under the Windows LocalAppData known folder. The preview registration is valid only in WuMode Preview. Conflicting registrations or malformed values prevent launch. Check the installed MSI if status reports incomplete. Signature verification and per-build digest enrollment still apply.

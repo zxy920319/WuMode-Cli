@@ -4,14 +4,14 @@ WuMode client is a client. Hub owns request validation, authorization, and store
 
 The CLI sends the same `/remote/v1/` HTTPS contract Hub already accepts:
 
-- `WuMode-Version: 1` and `WuMode-Native`, with `Witchup-Version: 1` and `Witchup-Native` still sent only as compatibility and still accepted on read
+- `WuMode-Version: 1` and `WuMode-Native`
 - project and native session fields added by the CLI
 - existing device grants and DPAPI profiles
 - Desktop `/remote/v1/desktop/` operations from `internal/desktop`
 
 This repository vendors the client-facing types so `go test` and `go build` do not import Hub. A copied type is a compatibility snapshot, not a second protocol authority. If Hub and this snapshot disagree, Hub is correct and the client copy must be updated.
 
-The Hub Docker journey in `cmd/wumode/remote_windows_test.go` compiles Hub `cmd/core` from `WUMODE_TEST_HUB_ROOT`. The previous `WITCHUP_TEST_HUB_ROOT` name is still accepted. Run it from this repository only when that Hub fixture is available.
+The Hub Docker journey in `cmd/wumode/remote_windows_test.go` compiles Hub `cmd/core` from `WUMODE_TEST_HUB_ROOT`. Run it from this repository only when that Hub fixture is available.
 
 ## Capability discovery
 
@@ -56,7 +56,7 @@ binary path to exercise the compiled command and print a sample report.
 Keep the native session identity and explicit project prefix on each call.
 `projects --access` shows `business_access` and `workspace_id` from live status.
 A managed device alias cannot replace the original device of an execution.
-A current WuMode project slot shadows older Witchup copies even when revoked.
+Only the current WuMode profile is considered, including after revocation.
 
 For `manage` with `kind=create_project`, successful creation and subsequent
 credential pickup are tracked separately. The response adds `project_access`
@@ -234,15 +234,7 @@ subcommand below. The CLI checks live Hub authorization on every invocation.
 Only `business_access: true` on a unified device enables cross-session history
 and profile preparation. A project grant alone is insufficient.
 
-- `vault prepare` is an explicit local write for Vault 0.0.8. For the verified
-  device and origin it creates missing directories and a hard link to the
-  existing DPAPI-protected Vault product file under the old Witchup product
-  path in the current user's application data. Separate device profiles use
-  the corresponding device subdirectory. The link survives removal of one
-  filename. Disconnect or revoke in Hub to invalidate the credential. This
-  command never copies the Hub credential, replaces a conflicting file,
-  selects a directory, or grants access. System-trusted HTTPS is required.
-  Check `vault hub_status` before connecting an unbound local installation.
+- `vault prepare` verifies the selected protected product profile for the current device and origin. It never creates an additional binding. System-trusted HTTPS is required.
 - `vault status` returns the project, registration and heartbeat. For
   `not_connected`, check the local binding. For `device_offline`, start Vault.
   For `resource_unavailable`, check the project, Codex, local directory and

@@ -21,12 +21,12 @@ func TestResolveSessionPriority(t *testing.T) {
 	codebuddy := "codebuddy-session-1"
 	dsh := "session-" + uuid.NewString()
 	getenv := envMap(map[string]string{
-		"WUMODE_SESSION_ID":           "explicit-session",
-		"WITCHUP_SESSION_ID":          "legacy-session",
+		"WUMODE_SESSION_ID": "explicit-session",
+
 		"CODEX_THREAD_ID":             codex,
 		"ANTIGRAVITY_CONVERSATION_ID": agy,
 		"CODEBUDDY_SESSION_ID":        codebuddy,
-		"WITCHUP_DSH_SESSION":         dsh,
+		"WUMODE_DSH_SESSION":          dsh,
 		"DSH_SESSION_ID":              "session-" + uuid.NewString(),
 	})
 	id, args, err := resolveSession([]string{"--session", "flag-session", "status"}, getenv)
@@ -37,15 +37,10 @@ func TestResolveSessionPriority(t *testing.T) {
 	if err != nil || id.Source != "WUMODE_SESSION_ID" || id.Raw != "explicit-session" {
 		t.Fatalf("wumode session: %+v %v", id, err)
 	}
-	getenv = envMap(map[string]string{"WITCHUP_SESSION_ID": "legacy-session"})
-	id, _, err = resolveSession([]string{"status"}, getenv)
-	if err != nil || id.Source != "WITCHUP_SESSION_ID" || id.Raw != "legacy-session" {
-		t.Fatalf("legacy session: %+v %v", id, err)
-	}
 	getenv = envMap(map[string]string{
 		"CODEX_THREAD_ID":             codex,
 		"ANTIGRAVITY_CONVERSATION_ID": agy,
-		"WITCHUP_DSH_SESSION":         dsh,
+		"WUMODE_DSH_SESSION":          dsh,
 	})
 	id, _, err = resolveSession([]string{"status"}, getenv)
 	if err != nil || id.Agent != "codex" || id.Native != codex || id.Source != "CODEX_THREAD_ID" {
@@ -53,7 +48,7 @@ func TestResolveSessionPriority(t *testing.T) {
 	}
 	getenv = envMap(map[string]string{
 		"ANTIGRAVITY_CONVERSATION_ID": agy,
-		"WITCHUP_DSH_SESSION":         dsh,
+		"WUMODE_DSH_SESSION":          dsh,
 	})
 	id, _, err = resolveSession([]string{"status"}, getenv)
 	if err != nil || id.Agent != "agy" || id.Raw != agy || id.Native == agy || id.Native == codex {
@@ -61,14 +56,14 @@ func TestResolveSessionPriority(t *testing.T) {
 	}
 	getenv = envMap(map[string]string{
 		"CODEBUDDY_SESSION_ID": codebuddy,
-		"WITCHUP_DSH_SESSION":  dsh,
+		"WUMODE_DSH_SESSION":   dsh,
 		"DSH_SESSION_ID":       "session-" + uuid.NewString(),
 	})
 	id, _, err = resolveSession([]string{"status"}, getenv)
 	if err != nil || id.Agent != "codebuddy" || id.Raw != codebuddy || id.Source != "CODEBUDDY_SESSION_ID" || id.Native != mappedNative("codebuddy", codebuddy) {
 		t.Fatalf("codebuddy: %+v %v", id, err)
 	}
-	getenv = envMap(map[string]string{"WITCHUP_DSH_SESSION": dsh, "DSH_SESSION_ID": "session-" + uuid.NewString()})
+	getenv = envMap(map[string]string{"WUMODE_DSH_SESSION": dsh, "DSH_SESSION_ID": "session-" + uuid.NewString()})
 	id, _, err = resolveSession([]string{"status"}, getenv)
 	if err != nil || id.Native != "" || id.Agent != "" {
 		t.Fatalf("ordinary resolveSession consumed DSH env: %+v %v", id, err)
@@ -81,7 +76,6 @@ func TestSessionNativeMapping(t *testing.T) {
 	}{
 		{"cursor-session-1", "--session", "fc7db7e6-a4d8-5e7e-8213-7bc02b5331ec"},
 		{"cursor-session-1", "WUMODE_SESSION_ID", "fc7db7e6-a4d8-5e7e-8213-7bc02b5331ec"},
-		{"cursor-session-1", "WITCHUP_SESSION_ID", "fc7db7e6-a4d8-5e7e-8213-7bc02b5331ec"},
 		{"cursor-session-1", "ANTIGRAVITY_CONVERSATION_ID", "6a9e23c4-a488-509c-b197-a55bbebf6382"},
 		{"12345678-1234-4234-8234-123456789abc", "CODEX_THREAD_ID", "12345678-1234-4234-8234-123456789abc"},
 		{"12345678-1234-4234-8234-123456789abc", "ANTIGRAVITY_CONVERSATION_ID", "7069a61a-f397-574d-9185-b4484dade5b7"},
@@ -96,8 +90,6 @@ func TestSessionNativeMapping(t *testing.T) {
 			id, _, err = resolveSession([]string{"--session", c.raw, "status"}, envMap(nil))
 		case "WUMODE_SESSION_ID":
 			id, _, err = resolveSession([]string{"status"}, envMap(map[string]string{"WUMODE_SESSION_ID": c.raw}))
-		case "WITCHUP_SESSION_ID":
-			id, _, err = resolveSession([]string{"status"}, envMap(map[string]string{"WITCHUP_SESSION_ID": c.raw}))
 		case "CODEX_THREAD_ID":
 			id, _, err = resolveSession([]string{"status"}, envMap(map[string]string{"CODEX_THREAD_ID": c.raw}))
 		case "ANTIGRAVITY_CONVERSATION_ID":
@@ -133,13 +125,13 @@ func TestResolveSessionCompatibilityAndIsolation(t *testing.T) {
 	if err != nil || codebuddyAgain.Native != codebuddy.Native {
 		t.Fatal("codebuddy session was not stable")
 	}
-	generic, err := identityFrom("generic", "WITCHUP_SESSION_ID", "cursor-session-1")
+	generic, err := identityFrom("generic", "WUMODE_SESSION_ID", "cursor-session-1")
 	again, err2 := identityFrom("generic", "--session", "cursor-session-1")
 	if err != nil || err2 != nil || generic.Native != again.Native || generic.Native == "cursor-session-1" || !canonicalUUIDValid(generic.Native) {
 		t.Fatalf("generic mapping: %+v %+v %v %v", generic, again, err, err2)
 	}
 	label := "session-" + uuid.NewString()
-	dsh, err := identityFrom("dsh", "WITCHUP_DSH_SESSION", "dsh:"+label)
+	dsh, err := identityFrom("dsh", "WUMODE_DSH_SESSION", "dsh:"+label)
 	if err != nil || dsh.Native != "dsh:"+label {
 		t.Fatalf("dsh prefix: %+v %v", dsh, err)
 	}
@@ -199,8 +191,8 @@ func TestMissingSessionMessage(t *testing.T) {
 	t.Setenv("DSH_SESSION_ID", "")
 	t.Setenv("WUMODE_DSH_SESSION", "")
 	t.Setenv("WUMODE_SESSION_ID", "")
-	t.Setenv("WITCHUP_DSH_SESSION", "")
-	t.Setenv("WITCHUP_SESSION_ID", "")
+	t.Setenv("WUMODE_DSH_SESSION", "")
+	t.Setenv("WUMODE_SESSION_ID", "")
 	t.Setenv("CODEX_THREAD_ID", "")
 	t.Setenv("ANTIGRAVITY_CONVERSATION_ID", "")
 	t.Setenv("CODEBUDDY_SESSION_ID", "")
@@ -214,7 +206,6 @@ func TestGenericCommandsCanUseDSHEnvIdentity(t *testing.T) {
 	label := "session-" + uuid.NewString()
 	t.Setenv("DSH_SESSION_ID", label)
 	t.Setenv("WUMODE_SESSION_ID", "")
-	t.Setenv("WITCHUP_SESSION_ID", "")
 	t.Setenv("CODEX_THREAD_ID", "")
 	t.Setenv("ANTIGRAVITY_CONVERSATION_ID", "")
 	t.Setenv("CODEBUDDY_SESSION_ID", "")
@@ -265,8 +256,8 @@ func TestSessionlessCommandsIgnoreDSHEnv(t *testing.T) {
 	t.Setenv("DSH_SESSION_ID", label)
 	t.Setenv("WUMODE_DSH_SESSION", label)
 	t.Setenv("WUMODE_SESSION_ID", "")
-	t.Setenv("WITCHUP_DSH_SESSION", label)
-	t.Setenv("WITCHUP_SESSION_ID", "")
+	t.Setenv("WUMODE_DSH_SESSION", label)
+	t.Setenv("WUMODE_SESSION_ID", "")
 	t.Setenv("CODEX_THREAD_ID", "")
 	t.Setenv("ANTIGRAVITY_CONVERSATION_ID", "")
 	t.Setenv("CODEBUDDY_SESSION_ID", "")
@@ -291,8 +282,8 @@ func TestDSHFlagOverridesInvalidEnv(t *testing.T) {
 	t.Setenv("DSH_SESSION_ID", "not-a-session")
 	t.Setenv("WUMODE_DSH_SESSION", "also-invalid")
 	t.Setenv("WUMODE_SESSION_ID", "")
-	t.Setenv("WITCHUP_DSH_SESSION", "also-invalid")
-	t.Setenv("WITCHUP_SESSION_ID", "")
+	t.Setenv("WUMODE_DSH_SESSION", "also-invalid")
+	t.Setenv("WUMODE_SESSION_ID", "")
 	activeSession = sessionIdentity{}
 	defer func() { activeSession = sessionIdentity{} }()
 	err := run([]string{"--session", label, "dsh", uuid.NewString(), "status"}, t.TempDir(), "", nil, &bytes.Buffer{})
@@ -301,5 +292,12 @@ func TestDSHFlagOverridesInvalidEnv(t *testing.T) {
 	}
 	if activeSession.Raw != label || activeSession.Native != "dsh:"+label {
 		t.Fatalf("invalid env blocked --session: active=%+v err=%v", activeSession, err)
+	}
+}
+
+func TestRetiredSessionCannotBind(t *testing.T) {
+	id, _, err := resolveSession([]string{"status"}, envMap(map[string]string{"WITCHUP_SESSION_ID": "retired"}))
+	if err != nil || id.Native != "" {
+		t.Fatal("unexpected session binding")
 	}
 }

@@ -56,7 +56,7 @@ func TestPackWindowsJourney(t *testing.T) {
 		args := []string{"--project", h.project.String(), "compile-context"}
 		input := strings.NewReader(`{"ticket_key":"OLD-17"}`)
 		var out bytes.Buffer
-		if exe := compatEnv("TEST_CLIENT_EXE"); exe != "" {
+		if exe := productEnv("TEST_CLIENT_EXE"); exe != "" {
 			cmd := exec.Command(exe, args...)
 			cmd.Env = append(os.Environ(), "APPDATA="+dir, "LOCALAPPDATA="+dir, "CODEX_THREAD_ID="+native)
 			cmd.Stdin = input

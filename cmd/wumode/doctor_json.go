@@ -77,7 +77,7 @@ func doctorJSON(dir, native string, device, project uuid.UUID, out io.Writer) er
 	var selected string
 	if project != uuid.Nil {
 		// Match the explicit command route exactly, including default-slot fallback.
-		slot := existingJoin(dir, "projects", project.String())
+		slot := productJoin(dir, "projects", project.String())
 		if _, e := os.Stat(slot); os.IsNotExist(e) {
 			slot = dir
 		}

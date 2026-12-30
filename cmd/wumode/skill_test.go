@@ -35,7 +35,7 @@ func TestSkill(t *testing.T) {
 	must(run("install"))
 	must(run("update"))
 	verify(path, skillCurrent)
-	for _, data := range []string{"user content", skillV1 + "edit", skillCurrent + "edit", ""} {
+	for _, data := range []string{"user content", skillCurrent + "edit", ""} {
 		must(os.WriteFile(path, []byte(data), 0600))
 		for _, action := range []string{"install", "update"} {
 			if !errors.Is(run(action), modified) {
@@ -44,7 +44,9 @@ func TestSkill(t *testing.T) {
 			verify(path, data)
 		}
 	}
-	must(os.WriteFile(path, []byte(skillV1), 0600))
+	prior, err := os.ReadFile("testdata/prior-skill.md")
+	must(err)
+	must(os.WriteFile(path, prior, 0600))
 	must(run("update"))
 	verify(path, skillCurrent)
 	backups, err := filepath.Glob(filepath.Join(dir, "*.bak"))
@@ -52,10 +54,7 @@ func TestSkill(t *testing.T) {
 	if len(backups) != 1 {
 		t.Fatal("missing rollback copy")
 	}
-	verify(backups[0], skillV1)
-	must(os.WriteFile(path, []byte(skillV2), 0600))
-	must(run("update"))
-	verify(path, skillCurrent)
+	verify(backups[0], string(prior))
 }
 
 func TestSkillRejectsLink(t *testing.T) {
@@ -75,40 +74,10 @@ func TestSkillRejectsLink(t *testing.T) {
 func TestSyncSkill(t *testing.T) {
 	home := t.TempDir()
 	base := filepath.Join(home, ".agents", "skills")
-	legacy := filepath.Join(base, "witchup-remote")
-	if err := os.MkdirAll(legacy, 0700); err != nil {
-		t.Fatal(err)
-	}
-	old := filepath.Join(legacy, skillFile)
-	for _, data := range []string{"edited", skillV3} {
-		if err := os.WriteFile(old, []byte(data), 0600); err != nil {
-			t.Fatal(err)
-		}
-		err := manageSkill(home, "sync", io.Discard)
-		if data == "edited" {
-			b, _ := os.ReadFile(old)
-			if !errors.Is(err, modified) || string(b) != data {
-				t.Fatal("lost edits")
-			}
-		} else if err != nil {
-			t.Fatal(err)
-		}
-	}
 	if err := manageSkill(home, "sync", io.Discard); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(old); !errors.Is(err, os.ErrNotExist) {
-		t.Fatal("legacy active")
-	}
-	backups, _ := filepath.Glob(filepath.Join(legacy, "*.bak"))
-	if len(backups) != 1 {
-		t.Fatal("backup missing")
-	}
-	b, _ := os.ReadFile(backups[0])
-	if string(b) != skillV3 {
-		t.Fatal("backup changed")
-	}
-	b, _ = os.ReadFile(filepath.Join(base, "wumode", skillFile))
+	b, _ := os.ReadFile(filepath.Join(base, "wumode", skillFile))
 	if string(b) != skillCurrent {
 		t.Fatal("missing unified skill")
 	}

@@ -64,7 +64,7 @@ type tool func(string, string, ...string) (string, error)
 
 // A deterministic private target and project marker permit reconciliation even
 // when the response is lost. No ambiguous failure triggers a second POST.
-func ensureRemote(root, state, legacyState, target string, p projectSetup, invoke tool) (string, int64) {
+func ensureRemote(root, state, target string, p projectSetup, invoke tool) (string, int64) {
 	if p.Repository.ID != 0 {
 		return "bound", p.Repository.ID
 	}
@@ -72,7 +72,7 @@ func ensureRemote(root, state, legacyState, target string, p projectSetup, invok
 		return "invalid-target", 0
 	}
 	org, name, _ := strings.Cut(target, "/")
-	marker := "Witchup project " + p.ID.String()
+	marker := "WuMode project " + p.ID.String()
 	check := func() (string, int64) {
 		raw, err := invoke(root, "gh", "api", "--hostname", "github.com", "repos/"+target)
 		if err != nil {
@@ -97,18 +97,6 @@ func ensureRemote(root, state, legacyState, target string, p projectSetup, invok
 		return check()
 	} else if !os.IsNotExist(e) {
 		return "pending-verification", 0
-	}
-	if legacyState != "" {
-		if legacy := filepath.Join(legacyState, p.ID.String()+".remote"); legacy != file {
-			if saved, e := os.ReadFile(legacy); e == nil {
-				if string(saved) != target {
-					return "conflict", 0
-				}
-				return check()
-			} else if !os.IsNotExist(e) {
-				return "pending-verification", 0
-			}
-		}
 	}
 	if status, id := check(); status != "pending-verification" {
 		return status, id
@@ -243,11 +231,11 @@ func initialize(dir, root, target string, apply bool, p projectSetup) (setupResu
 		}
 	}
 	if target != "" && p.Repository.ID == 0 {
-		state := writeJoin(dir, "initialization")
+		state := productJoin(dir, "initialization")
 		if err = os.MkdirAll(state, 0700); err != nil {
 			return result, err
 		}
-		result.Remote, result.RepositoryID = ensureRemote(real, state, legacyJoin(dir, "initialization"), target, p, runTool)
+		result.Remote, result.RepositoryID = ensureRemote(real, state, target, p, runTool)
 		if result.Remote == "verified" {
 			if _, err = git("remote", "add", "origin", "https://github.com/"+target+".git"); err != nil {
 				return result, err

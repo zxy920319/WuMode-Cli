@@ -87,7 +87,7 @@ func (t doctorTarget) engine() repairEngine {
 func (t doctorTarget) identity() string {
 	return fmt.Sprintf("%x", sha256.Sum256([]byte(t.native+"\x00"+t.home+"\x00"+t.dir)))
 }
-func (t doctorTarget) records() string { return writeJoin(t.base, "doctor") }
+func (t doctorTarget) records() string { return productJoin(t.base, "doctor") }
 func (t doctorTarget) record(id uuid.UUID) string {
 	return filepath.Join(t.records(), id.String()+".dpapi")
 }

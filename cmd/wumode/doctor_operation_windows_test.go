@@ -110,7 +110,7 @@ func TestDoctorOperationMemory(t *testing.T) {
 						sha = strings.Repeat("b", 40)
 					}
 					enc.Encode(map[string]string{"commit": sha, "snapshot": "s"})
-				case "/api/memory/v1/documents/" + charterID, "/api/memory/v1/documents/" + legacyCharterID:
+				case "/api/memory/v1/documents/" + charterID:
 					if r.Method != "GET" || r.URL.Query().Get("project_id") != project.String() || r.Header.Get("Authorization") != "Bearer secret-product" {
 						t.Error("document route")
 					}
@@ -118,9 +118,6 @@ func TestDoctorOperationMemory(t *testing.T) {
 					case "404", "moved404":
 						http.Error(w, "secret-body", 404)
 					case "denied":
-						if strings.HasSuffix(path, legacyCharterID) {
-							t.Error("retried denial")
-						}
 						w.WriteHeader(403)
 					case "ok", "moved":
 						enc.Encode(map[string]any{"origin": map[string]string{"scope": "space", "space_id": "wumode"}, "commit": head, "document_id": charterID, "snapshot": "s", "markdown": "secret-body"})
@@ -149,7 +146,7 @@ func TestDoctorOperationMemory(t *testing.T) {
 			}
 			p.Native = device.String()
 			p.Token = "secret-product"
-			if save(writeJoin(root, "products", "memory", project.String()+".dpapi"), p) != nil {
+			if save(productJoin(root, "products", "memory", project.String()+".dpapi"), p) != nil {
 				t.Fatal("memory")
 			}
 			var out bytes.Buffer
@@ -165,7 +162,7 @@ func TestDoctorOperationMemory(t *testing.T) {
 				if item.State != map[string]string{"moved": "verified", "moved404": "failed", "revoked": "authorization_required"}[mode] {
 					t.Fatalf("%+v", item)
 				}
-				saved, _ := load(writeJoin(root, "products", "memory", project.String()+".dpapi"))
+				saved, _ := load(productJoin(root, "products", "memory", project.String()+".dpapi"))
 				if (mode == "moved") != (saved.Origin == server.URL) || mode == "moved404" && item.Rollback != "restored" {
 					t.Fatal(item)
 				}

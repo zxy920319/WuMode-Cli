@@ -89,7 +89,7 @@ func TestCapabilitiesCommand(t *testing.T) {
 	check := func(id uuid.UUID, args ...string) {
 		t.Helper()
 		var out bytes.Buffer
-		if exe := compatEnv("TEST_CLIENT_EXE"); exe != "" {
+		if exe := productEnv("TEST_CLIENT_EXE"); exe != "" {
 			if !filepath.IsAbs(exe) {
 				t.Fatal("WUMODE_TEST_CLIENT_EXE must be an absolute path")
 			}

@@ -214,7 +214,7 @@ func packProfile(args []string, dir, native string) (profile, projectAccess, err
 			return profile{}, route, pack.Fail("invalid_input")
 		}
 		route.Project = id
-		slot := existingJoin(dir, "projects", id.String())
+		slot := productJoin(dir, "projects", id.String())
 		if _, err := os.Stat(slot); !os.IsNotExist(err) {
 			dir = slot
 		}

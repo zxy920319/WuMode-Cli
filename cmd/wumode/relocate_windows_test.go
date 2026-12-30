@@ -93,13 +93,13 @@ func TestHubRelocate(t *testing.T) {
 	}
 	original := endpoint("original")
 	next := endpoint("target")
-	slot := writeJoin(dir, "projects", pin.Project.String())
+	slot := productJoin(dir, "projects", pin.Project.String())
 	path := writeDevicePath(slot)
 	p := profile{Token: uuid.NewString(), Project: pin.Project, Origin: original.URL, Roots: pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: original.Certificate().Raw})}
 	if err := save(path, p); err != nil {
 		t.Fatal(err)
 	}
-	other := writeDevicePath(writeJoin(writeDeviceDir(dir, uuid.New()), "projects", pin.Project.String()))
+	other := writeDevicePath(productJoin(writeDeviceDir(dir, uuid.New()), "projects", pin.Project.String()))
 	if err := save(other, p); err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +179,7 @@ func TestHubRelocate(t *testing.T) {
 	}
 	memory := productJoin(dir, "products", "memory", pin.Project.String()+".dpapi")
 	vault := productJoin(dir, "products", "vault", pin.Device.String()+".dpapi")
-	compat := legacyJoin(dir, "products", "vault", pin.Device.String()+".dpapi")
+	compat := filepath.Join(dir, "other", "products", "vault", pin.Device.String()+".dpapi")
 	product := p
 	product.Native = pin.Device.String()
 	product.Token = "denied"
@@ -188,7 +188,7 @@ func TestHubRelocate(t *testing.T) {
 	}
 	product.Token = uuid.NewString()
 	product.Project = uuid.Nil
-	if save(vault, product) != nil || os.MkdirAll(filepath.Dir(compat), 0700) != nil || os.Link(vault, compat) != nil {
+	if save(vault, product) != nil || os.MkdirAll(filepath.Dir(compat), 0700) != nil || save(compat, product) != nil {
 		t.Fatal("setup vault")
 	}
 	a, b := snapshot(memory), snapshot(vault)
@@ -206,11 +206,10 @@ func TestHubRelocate(t *testing.T) {
 	}
 	runHub("", "products", "https://unrelated.invalid", next.URL, "--confirm")
 	runHub("unauthorized", "products", original.URL, next.URL, "--confirm")
+	aliasBefore := snapshot(compat)
 	same := func() {
-		v, e := os.Stat(vault)
-		l, err := os.Stat(compat)
-		if e != nil || err != nil || !os.SameFile(v, l) {
-			t.Fatal("lost legacy hardlink")
+		if snapshot(compat) != aliasBefore {
+			t.Fatal("unrelated binding changed")
 		}
 	}
 	same()
@@ -245,7 +244,7 @@ func TestHubRelocate(t *testing.T) {
 		t.Fatal("setup conflict")
 	}
 	conflict := snapshot(compat)
-	runHub("compatibility_conflict", "products", original.URL, next.URL, "--confirm")
+	runHub("unchanged", "products", original.URL, next.URL, "--confirm")
 	if snapshot(compat) != conflict || snapshot(vault) != b {
 		t.Fatal("overwrote unrelated alias")
 	}

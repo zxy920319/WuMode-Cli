@@ -67,37 +67,7 @@ func doctor(dir, native string, w io.Writer) error {
 
 // Retain exact shipped revisions. A writable marker or a matching header
 // alone is insufficient authority to replace user content.
-const skillV1 = `---
-name: witchup-remote
-description: Use the Windows Witchup remote CLI for an explicitly requested Core v2 project task.
----
-
-Run witchup status before working. Use the existing native session and protected
-profile. Never print or request credentials. Read witchup context before claiming
-a ticket. Confirm the scope, dependencies and workspace with the owner as needed.
-`
-
-const skillV2 = skillV1 + `
-Pass one JSON object on stdin. For context provide ticket_id. For claim include
-the same ticket_id plus snapshot_id and row_version from context and a fresh
-request_id UUID. Claim only establishes assignment. Use start with updated
-row_version, a new request_id and a nonempty workspace_report after checking
-the workspace. Confirm the active execution before modifying files. Use report
-with ticket_id, snapshot_id, execution_id, current row_version, summary and a
-new request_id. Progress does not close work. Retry uncertain writes with the
-original ID and payload. On conflict reread context. On revoked access stop.
-`
-
-const skillV3 = skillV2 + `
-For project planning use overview and history. Use manage only with plan:write.
-Read context again after claim and after a handoff or retarget. Use block for
-an actual blocker and ack after reviewing changed requirements. Submit complete
-with evidence keyed by acceptance ID. For repository work verify pushed commits
-and a merged PR on the effective target, then include merges with pr, head,
-result and contribution. Read context again to verify completion. Keep local
-desktop tickets in their original system until the owner migrates them.
-`
-
+//
 //go:embed SKILL.md
 var skillCurrent string
 
@@ -107,9 +77,6 @@ const skillFile = "SKILL.md"
 
 // Compare only bundled revisions, allowing Windows checkout line endings.
 func previousSkill(data []byte) bool {
-	if bytes.Equal(data, []byte(skillV1)) || bytes.Equal(data, []byte(skillV2)) || bytes.Equal(data, []byte(skillV3)) {
-		return true
-	}
 	switch fmt.Sprintf("%x", sha256.Sum256(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n")))) {
 	case "90a68dba3c065803b18ab003c5b32761052adcd9af87eae7ffbbb2c4829c48e0": // 7a784ba before compact preview guidance
 		return true
@@ -306,10 +273,8 @@ func manageSelection(home, action, name string, w io.Writer) error {
 	if action != "sync" || name != "" {
 		return nil
 	}
-	for _, name := range []string{"wumode-desktop", "witchup", "witchup-tasks", "witchup-ideas", "witchup-review", "witchup-desktop", "witchup-memory", "witchup-remote", "witchup-codex"} {
-		if err := retireSkill(home, name); err != nil {
-			return fmt.Errorf("wumode installed; review preserved %s: %w", name, err)
-		}
+	if err := retireSkill(home, "wumode-desktop"); err != nil {
+		return err
 	}
 	_, err = fmt.Fprintln(w, "wumode sync complete")
 	return err
@@ -348,16 +313,7 @@ func retireSkill(home, name string) error {
 	if err != nil {
 		return err
 	}
-	if name == "wumode-desktop" {
-		if !historicFile(name, skillFile, data) {
-			return modified
-		}
-	} else if name == "witchup-codex" {
-		// Exact desktop build. Locally generated variants require review.
-		if fmt.Sprintf("%x", sha256.Sum256(data)) != "8ed4872a1d7c83fb5cae5a19b9e6e7fca07a5ee9bbbbb765cede2b929f7435d0" {
-			return modified
-		}
-	} else if string(data) != skillV1 && string(data) != skillV2 && string(data) != skillV3 {
+	if name != "wumode-desktop" || !historicFile(name, skillFile, data) {
 		return modified
 	}
 	backup := "previous-" + uuid.NewString() + ".bak"
@@ -445,9 +401,13 @@ func writeSkillFile(home, action, name, file, content string, w io.Writer) error
 		return writeErr
 	}
 	// Verify exclusive linking works here before moving an existing file.
-	probe:=staged+".check"
-	if err=root.Link(staged,probe);err!=nil{return err}
-	if err=root.Remove(probe);err!=nil{return err}
+	probe := staged + ".check"
+	if err = root.Link(staged, probe); err != nil {
+		return err
+	}
+	if err = root.Remove(probe); err != nil {
+		return err
+	}
 	existing, err := root.Lstat(leaf)
 	backup := ""
 	if err == nil {

@@ -14,7 +14,7 @@ headers = {
     "Origin": config["origin"],
     "Host": config["origin"].removeprefix("https://"),
     "WuMode-Version": "1",
-    "Witchup-Version": "1",
+
 }
 for line in sys.stdin:
     call = json.loads(line)
@@ -24,7 +24,7 @@ for line in sys.stdin:
     conn = http.client.HTTPSConnection("127.0.0.1", config["port"], timeout=12, context=tls)
     conn.request("POST", "/remote/v1/" + call["action"], json.dumps(body), headers)
     response = conn.getresponse()
-    version = response.getheader("WuMode-Version") or response.getheader("Witchup-Version")
+    version = response.getheader("WuMode-Version")
     assert version == "1"
     result = json.load(response) if response.status == 200 else {}
     print(json.dumps({"status": response.status, "body": result}), flush=True)

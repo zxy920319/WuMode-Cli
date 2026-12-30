@@ -26,7 +26,7 @@ func setupIdentity(root *os.Root, expected string) (string, string, error) {
 	origin := checkoutRemote(root.Name())
 	digest := sha256.New()
 	fmt.Fprintf(digest, "origin:%x\n", sha256.Sum256([]byte(origin)))
-	for _, dir := range []string{".wumode", ".witchup"} {
+	for _, dir := range []string{".wumode"} {
 		info, err := root.Lstat(dir)
 		if errors.Is(err, os.ErrNotExist) {
 			continue
@@ -35,9 +35,6 @@ func setupIdentity(root *os.Root, expected string) (string, string, error) {
 			return "", "", invalid
 		}
 		for _, file := range []string{"config.json", "project.yaml"} {
-			if dir == ".witchup" && file == "config.json" {
-				continue
-			}
 			path := filepath.Join(dir, file)
 			st, err := root.Lstat(path)
 			if errors.Is(err, os.ErrNotExist) {
@@ -68,8 +65,7 @@ func setupIdentity(root *os.Root, expected string) (string, string, error) {
 				}
 				alias = c.Slug
 			}
-			if alias == "witchup-hub" || alias == "wumode-hub" {
-				alias = "wumode-hub"
+			if alias == "wumode-hub" {
 				hubAlias = true
 			}
 			if firstPath == "" {

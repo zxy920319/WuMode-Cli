@@ -243,7 +243,7 @@ func activeCheckoutTicket(dir, native, root string, oldProject uuid.UUID, rows [
 		}
 	}
 	for _, base := range roots {
-		for _, slot := range []string{base, productJoin(base, "projects", oldProject.String()), legacyJoin(base, "projects", oldProject.String())} {
+		for _, slot := range []string{base, productJoin(base, "projects", oldProject.String())} {
 			records, err := readExecutions(slot)
 			if err != nil {
 				return "", err

@@ -155,11 +155,11 @@ func TestRevokedProfileShadowsLegacyAccess(t *testing.T) {
 		t.Fatal(err)
 	}
 	p.Token = "old"
-	if err := save(writeDevicePath(legacyJoin(dir, "projects", id.String())), p); err != nil {
+	if err := save(writeDevicePath(filepath.Join(dir, "other", "projects", id.String())), p); err != nil {
 		t.Fatal(err)
 	}
 	p.Native = native
-	if err := save(legacyJoin(slot, filepath.Base(writeProfilePath(slot, native))), p); err != nil {
+	if err := save(filepath.Join(slot, "other", filepath.Base(writeProfilePath(slot, native))), p); err != nil {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer

@@ -126,7 +126,7 @@ func TestContextDeltaWindows(t *testing.T) {
 		var out, diagnostics bytes.Buffer
 		src := bytes.NewReader(wireJSON(input))
 		code := 0
-		if exe := compatEnv("TEST_CLIENT_EXE"); exe != "" {
+		if exe := productEnv("TEST_CLIENT_EXE"); exe != "" {
 			cmd := exec.Command(exe, args...)
 			cmd.Env = append(os.Environ(), "APPDATA="+root, "LOCALAPPDATA="+root, "CODEX_THREAD_ID="+id)
 			cmd.Stdin, cmd.Stdout, cmd.Stderr = src, &out, &diagnostics

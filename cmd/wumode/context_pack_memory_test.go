@@ -128,7 +128,7 @@ func memoryLab(t *testing.T) (*recallLab, packReader, packView) {
 					out["document_id"] = "reference:hidden"
 				}
 			case "document":
-				if (!l.shared && !l.charter) || q["snapshot"] != sampleSnapshot || q["document_id"] != charterID && q["document_id"] != legacyCharterID {
+				if (!l.shared && !l.charter) || q["snapshot"] != sampleSnapshot || q["document_id"] != charterID {
 					t.Fatal("unapproved document")
 				}
 				l.documents = append(l.documents, q["document_id"].(string))

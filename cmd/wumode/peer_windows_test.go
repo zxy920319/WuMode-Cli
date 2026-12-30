@@ -26,7 +26,7 @@ type peerCall func(string, remote.Request) (remote.Response, error)
 // listener on loopback. The second device needs Python, no local WuMode service.
 func secondClient(t *testing.T, ctx context.Context, p profile) peerCall {
 	t.Helper()
-	host := compatEnv("TEST_SSH_PEER")
+	host := productEnv("TEST_SSH_PEER")
 	if host == "" {
 		return p.call
 	}

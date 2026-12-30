@@ -18,11 +18,11 @@ import (
 )
 
 func TestDPAPICompatWindows(t *testing.T) {
-	if compatEnv("TEST_REMOTE") != "1" {
+	if productEnv("TEST_REMOTE") != "1" {
 		t.Skip("requires Docker Linux containers")
 	}
-	oldExe := compatEnv("TEST_CLIENT_EXE_OLD")
-	newExe := compatEnv("TEST_CLIENT_EXE")
+	oldExe := productEnv("TEST_CLIENT_EXE_OLD")
+	newExe := productEnv("TEST_CLIENT_EXE")
 	if oldExe == "" || newExe == "" {
 		t.Skip("requires old and new client executables")
 	}
@@ -56,7 +56,7 @@ func TestDPAPICompatWindows(t *testing.T) {
 	build.Env = append(os.Environ(), "GOOS=linux", "CGO_ENABLED=0", "GOARCH=amd64")
 	build.Stderr = os.Stderr
 	must(build.Run())
-	container := docker("run", "--rm", "--label", "witchup.product=hub", "--label", "witchup.purpose=remote-test", "--label", "witchup.temporary=true", "--label", "witchup.run="+uuid.NewString(), "-d", "-p", "127.0.0.1::8443", "-e", "POSTGRES_HOST_AUTH_METHOD=trust", "postgres:17-alpine", "-c", "listen_addresses=")
+	container := docker("run", "--rm", "--label", "wumode.product=hub", "--label", "wumode.purpose=remote-test", "--label", "wumode.temporary=true", "--label", "wumode.run="+uuid.NewString(), "-d", "-p", "127.0.0.1::8443", "-e", "POSTGRES_HOST_AUTH_METHOD=trust", "postgres:17-alpine", "-c", "listen_addresses=")
 	defer func() { must(exec.Command("docker", "stop", "-t", "2", container).Run()) }()
 	docker("cp", fixture, container+":/tmp/fixture")
 	docker("exec", container, "chmod", "755", "/tmp/fixture")
@@ -68,7 +68,7 @@ func TestDPAPICompatWindows(t *testing.T) {
 		time.Sleep(250 * time.Millisecond)
 	}
 	native := uuid.NewString()
-	server := exec.CommandContext(ctx, "docker", "exec", "-i", "-u", "postgres", "-e", "WUMODE_TEST_REMOTE_ORIGIN="+origin, "-e", "WITCHUP_TEST_REMOTE_ORIGIN="+origin, "-e", "TEST_NATIVE="+native, "-e", "TEST_DIR="+dir, container, "/tmp/fixture", "-test.run=^TestRemoteFixture$", "-test.timeout=5m")
+	server := exec.CommandContext(ctx, "docker", "exec", "-i", "-u", "postgres", "-e", "WUMODE_TEST_REMOTE_ORIGIN="+origin, "-e", "WUMODE_TEST_REMOTE_ORIGIN="+origin, "-e", "TEST_NATIVE="+native, "-e", "TEST_DIR="+dir, container, "/tmp/fixture", "-test.run=^TestRemoteFixture$", "-test.timeout=5m")
 	stdin, err := server.StdinPipe()
 	must(err)
 	defer stdin.Close()
@@ -126,12 +126,8 @@ func TestDPAPICompatWindows(t *testing.T) {
 			t.Fatalf("status identity changed: login=%v/%v/%v got=%v", project, device, session, got)
 		}
 	}
-	legacy := filepath.Join(dir, "Witchup", "codex-device.dpapi")
-	current := filepath.Join(dir, "WuMode", "codex-device.dpapi")
-	if _, err := os.Stat(legacy); err != nil {
-		if _, err = os.Stat(current); err != nil {
-			t.Fatal("old client wrote neither Witchup nor WuMode device credentials")
-		}
+	if _, err := os.Stat(filepath.Join(dir, "WuMode", "codex-device.dpapi")); err != nil {
+		t.Fatal("missing protected WuMode device credential")
 	}
 	if _, err := stdin.Write([]byte("done\n")); err != nil {
 		t.Fatal(err)

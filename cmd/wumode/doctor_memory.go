@@ -15,10 +15,10 @@ import (
 type memoryReconnect struct{ doctorTarget }
 
 func (d memoryReconnect) path() string {
-	return existingJoin(d.dir, "products", "memory", d.scope.Project.String()+".dpapi")
+	return productJoin(d.dir, "products", "memory", d.scope.Project.String()+".dpapi")
 }
 func (d memoryReconnect) hub() (profile, error) {
-	slot := existingJoin(d.dir, "projects", d.scope.Project.String())
+	slot := productJoin(d.dir, "projects", d.scope.Project.String())
 	if _, err := os.Stat(slot); os.IsNotExist(err) {
 		slot = d.dir
 	}

@@ -70,10 +70,10 @@ func TestResolveCheckoutMatchesHubRepositoryForSlug(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkout := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(checkout, ".witchup"), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Join(checkout, ".wumode"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(checkout, ".witchup", "project.yaml"), []byte("project_slug: demo\n"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(checkout, ".wumode", "project.yaml"), []byte("project_slug: demo\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{
@@ -107,10 +107,10 @@ func TestResolveCheckoutDoesNotRetryAfterDenial(t *testing.T) {
 		t.Fatal(err)
 	}
 	checkout := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(checkout, ".witchup"), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Join(checkout, ".wumode"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(checkout, ".witchup", "project.yaml"), []byte("project_id: "+project.String()+"\n"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(checkout, ".wumode", "project.yaml"), []byte("project_id: "+project.String()+"\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := resolveCheckout(dir, native, checkout, uuid.Nil); err == nil {

@@ -20,7 +20,7 @@ func TestSetupAliasAndBaseline(t *testing.T) {
 		}
 	}
 	git("init", "-b", "main")
-	git("remote", "add", "origin", "https://github.com/zxy920319/witchup-hub.git")
+	git("remote", "add", "origin", "https://github.com/zxy920319/WuMode-Hub.git")
 	write := func(name, content string) {
 		path := filepath.Join(dir, name)
 		if e := os.MkdirAll(filepath.Dir(path), 0700); e != nil {
@@ -107,6 +107,8 @@ func TestSetupAliasAndBaseline(t *testing.T) {
 	write(".wumode/project.yaml", "project_id: "+hubProjectID+"\nproject_slug: wumode-hub")
 	plan(false)
 	write(".witchup/project.yaml", "project_id: "+uuid.NewString()+"\nproject_slug: witchup-hub")
+	plan(false) // Retired files never supply identity or grants.
+	write(".wumode/config.json", `{"schema_version":1,"hub_url":"https://hub.example","project_id":"`+uuid.NewString()+`"}`)
 	if e := workflowHintCommand(dir, []string{"--plan"}, io.Discard); e == nil {
 		t.Fatal("mixed projects")
 	}

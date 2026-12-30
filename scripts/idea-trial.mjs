@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import { join } from "node:path";
 import { strict as assert } from "node:assert";
 const [, , exe, dir] = process.argv;
-if (!(process.env.WUMODE_IDEA_TRIAL || process.env.WITCHUP_IDEA_TRIAL) || !(exe.endsWith("wumode.exe") || exe.endsWith("witchup.exe")))
+if (!(process.env.WUMODE_IDEA_TRIAL) || !(exe.endsWith("wumode.exe")))
   throw Error("requires disposable test");
 function cli(kind, fields) {
   const r = JSON.parse(
@@ -132,7 +132,7 @@ function coverage(text) {
 }
 coverage(online);
 assert.equal(
-  process.env.WUMODE_IDEA_SAVE_SUGGESTION || process.env.WITCHUP_IDEA_SAVE_SUGGESTION,
+  process.env.WUMODE_IDEA_SAVE_SUGGESTION,
   "1",
   "test write-back requires explicit opt-in",
 );

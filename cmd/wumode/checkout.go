@@ -60,19 +60,17 @@ func findCheckout(start string) (checkoutFile, error) {
 		} else if !os.IsNotExist(err) {
 			return checkoutFile{}, err
 		}
-		for _, rel := range []string{filepath.Join(".wumode", "project.yaml"), filepath.Join(".witchup", "project.yaml")} {
-			path := filepath.Join(dir, rel)
-			if info, err := os.Lstat(path); err == nil && info.Mode().IsRegular() {
-				parsed, err := readProjectYAML(path)
-				if err != nil {
-					return checkoutFile{}, err
-				}
-				parsed.Root = dir
-				parsed.Path = path
-				parsed.WorkDir = start
-				parsed.Remote = checkoutRemote(dir)
-				return parsed, nil
+		path := filepath.Join(dir, ".wumode", "project.yaml")
+		if info, err := os.Lstat(path); err == nil && info.Mode().IsRegular() {
+			parsed, err := readProjectYAML(path)
+			if err != nil {
+				return checkoutFile{}, err
 			}
+			parsed.Root = dir
+			parsed.Path = path
+			parsed.WorkDir = start
+			parsed.Remote = checkoutRemote(dir)
+			return parsed, nil
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
@@ -199,22 +197,7 @@ func githubFullName(raw string) string {
 	}
 }
 
-var renamedRemotes = map[string]string{
-	"zxy920319/witchup":        "zxy920319/wumode-deck",
-	"zxy920319/witchup-hub":    "zxy920319/wumode-hub",
-	"zxy920319/witchup-memory": "zxy920319/wumode-memory",
-	"zxy920319/witchup-client": "zxy920319/wumode-cli",
-	"zxy920319/witchup-cli":    "zxy920319/wumode-cli",
-}
-
-func canonicalRemoteName(fullName string) string {
-	lower := strings.ToLower(fullName)
-	if next, ok := renamedRemotes[lower]; ok {
-		return next
-	}
-	return lower
-}
-
+func canonicalRemoteName(fullName string) string { return strings.ToLower(fullName) }
 func remoteMatches(raw, fullName string) bool {
 	if raw == "" || fullName == "" {
 		return false
