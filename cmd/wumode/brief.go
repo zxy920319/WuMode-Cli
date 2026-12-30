@@ -200,6 +200,11 @@ func loadCheckedBrief(who readerIdentity, action, key, intent string, call packC
 		if err := b.addFoundations(who, call, intent, description); err != nil {
 			return zero, err
 		}
+		if intent == "clarify" {
+			if err := b.clarify(who, call); err != nil {
+				return zero, err
+			}
+		}
 	}
 	return b, nil
 }
