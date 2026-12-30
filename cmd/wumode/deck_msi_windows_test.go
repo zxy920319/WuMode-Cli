@@ -8,20 +8,16 @@ import (
 
 func TestMSIResolution(t *testing.T) {
 	const root = "C:\\Users\\Owner\\AppData\\Local"
-	current := deckMSI{version: "0.1.75", dir: "C:\\unexpected"}
-	old := deckMSI{version: "0.1.70", worker: "0.1.70", dir: root + "\\WuMode Preview\\"}
+	current := deckMSI{version: "0.1.75"}
 	for _, tc := range []struct {
 		name         string
-		current, old *deckMSI
+		current      *deckMSI
 		status, path string
 	}{
-		{"versioned", &current, nil, "registered", root + "\\Programs\\WuMode 0.1.75\\WuMode.exe"},
-		{"preview", nil, &old, "registered", root + "\\WuMode Preview\\WuMode.exe"},
-		{"missing", nil, nil, "not_installed", ""},
-		{"ambiguous", &current, &old, "incomplete", ""},
-		{"invalid version", &deckMSI{version: "0.1.75\\..\\x"}, nil, "incomplete", ""},
-		{"missing value", &deckMSI{}, nil, "incomplete", ""},
-		{"unexpected path", nil, &deckMSI{version: "0.1.75", worker: "0.1.75", dir: root + "\\Programs\\WuMode 0.1.75"}, "incomplete", ""},
+		{"versioned", &current, "registered", root + "\\Programs\\WuMode 0.1.75\\WuMode.exe"},
+		{"missing", nil, "not_installed", ""},
+		{"invalid version", &deckMSI{version: "0.1.75\\..\\x"}, "incomplete", ""},
+		{"missing value", &deckMSI{}, "incomplete", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			read := func(key string) (deckMSI, error) {
@@ -29,10 +25,6 @@ func TestMSIResolution(t *testing.T) {
 				case "WuMode042":
 					if tc.current != nil {
 						return *tc.current, nil
-					}
-				case "DesktopPreview":
-					if tc.old != nil {
-						return *tc.old, nil
 					}
 				default:
 					t.Fatal(key)

@@ -87,8 +87,7 @@ func queryCapabilities(p profile, device uuid.UUID, out io.Writer) error {
 }
 
 func routeCapabilities(p profile, route projectAccess, out io.Writer) error {
-	// A legacy Hub can reject unknown manage kinds as write operations. Never
-	// infer support from project scopes or send that request to an old Hub.
+	// Confirm the operation contract before sending any manage request.
 	s, err := p.call("status", remote.Request{})
 	if err != nil {
 		return capabilityFailure(out, capabilityProblem(err))

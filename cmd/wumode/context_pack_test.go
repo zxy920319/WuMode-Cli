@@ -47,9 +47,11 @@ func (h *syntheticHub) call(action string, q remote.Request) (remote.Response, e
 		if h.failure == "legacy" {
 			version = 0
 		}
-		r.Context = wireJSON(map[string]any{"project_id": h.project, "workspace_id": h.workspace, "expires_at": "9999-12-31T00:00:00Z", "project_scopes": map[string]bool{"read": true}, "capabilities_version": version})
+		r.Context = wireJSON(map[string]any{"project_id": h.project, "workspace_id": h.workspace, "expires_at": "9999-12-31T00:00:00Z", "project_scopes": map[string]bool{"read": true}, "capabilities_version": version, "context_facts_v1": h.failure != "missing-facts"})
 	case "manage/capabilities":
-		r.Context = wireJSON(capabilityCatalog{Protocol: 1, Workspace: h.workspace, Project: h.project, Actor: h.actor, Operations: map[string]capabilityOperation{"board.context": {Status: "available", Entry: "context", Target: "project"}}})
+		r.Context = wireJSON(capabilityCatalog{Protocol: 1, Workspace: h.workspace, Project: h.project, Actor: h.actor, Operations: map[string]capabilityOperation{"board.context-facts": {Status: "available", Entry: "context-facts", Target: "project"}, "board.evidence": {Status: "available", Entry: "evidence", Target: "project"}, "board.context": {Status: "available", Entry: "context", Target: "project"}}})
+	case "context-facts/":
+		return r, coreHTTPError(503)
 	case "context/":
 		h.reads++
 		if q.Ticket == uuid.Nil && (q.TicketKey != "OLD-17" || h.reads > 1) || q.Ticket != uuid.Nil && q.Ticket != *h.reply.Ticket {
@@ -122,7 +124,7 @@ func (h *syntheticHub) preview() (pack.Result, error) {
 func TestPackA01A17(t *testing.T) {
 	h := fixtureHub(t)
 	r, err := h.preview()
-	if err != nil || r.Status != "partial" || len(r.Sources) == 0 || !slices.Equal(h.calls, []string{"status/", "manage/capabilities", "context/", "context/", "status/", "manage/capabilities"}) {
+	if err != nil || r.Status != "partial" || len(r.Sources) == 0 || !slices.Equal(h.calls, []string{"status/", "manage/capabilities", "context/", "context-facts/", "context/", "status/", "manage/capabilities"}) {
 		t.Fatal(h.calls, err)
 	}
 	for _, part := range []string{"OLD-17", "AC-1", "AC-2", "无已验证进展", "完整要求"} {
@@ -226,7 +228,7 @@ func TestPackProjectionGaps(t *testing.T) {
 	h := fixtureHub(t)
 	h.reply.LatestProgress = "Bearer PRIVATE_CANARY\nC:\\Sensitive Folder\\PRIVATE_CANARY\nstatus pending"
 	r, err := h.preview()
-	if err != nil || strings.Contains(string(wireJSON(r)), "PRIVATE_CANARY") || !strings.Contains(r.Payload.(string), "status pending") {
+	if err != nil || strings.Contains(string(wireJSON(r)), "PRIVATE_CANARY") || strings.Contains(r.Payload.(string), "status pending") {
 		t.Fatal("unsafe report", err)
 	}
 	for _, request := range []string{`{"ticket_key":"OLD-17","format":"json"}`, `{"ticket_key":"OLD-17","mode":"pointer"}`} {

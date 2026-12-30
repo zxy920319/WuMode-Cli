@@ -7,7 +7,7 @@ import (
 	"unicode/utf8"
 )
 
-// Keep the legacy Codex capability response stable. This index covers the
+// This index covers the
 // complete hook catalog plus native session resolvers outside that catalog.
 // Versions describe observations, never a guess about the running installation.
 type submitSource struct {

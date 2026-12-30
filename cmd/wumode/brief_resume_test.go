@@ -31,7 +31,10 @@ func TestResumeIntent(t *testing.T) {
 		if !errors.Is(err, packExit(7)) || !json.Valid(buf.Bytes()) {
 			t.Fatal(err, buf.String())
 		}
-		for _, s := range []string{"reported", "done according", "preview_only", "missing", "OLD-17", "--format json"} {
+		if strings.Contains(buf.String(), "done according") {
+			t.Fatal("unverified report leaked")
+		}
+		for _, s := range []string{"preview_only", "missing", "OLD-17", "--format json"} {
 			if !strings.Contains(buf.String(), s) {
 				t.Fatal(s, buf.String())
 			}

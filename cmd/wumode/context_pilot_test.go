@@ -137,25 +137,12 @@ func (p *pilotTransport) compile(mode string) (pack.Result, pilotMetrics, error)
 type pilotPhase int
 
 const (
-	legacyPilot pilotPhase = iota
-	shadowPilot
-	cliPilot
+	cliPilot pilotPhase = iota
 	ownerPilot
 	fullPilot
 )
 
 func (p *pilotTransport) run(phase pilotPhase) ([]byte, pilotMetrics, error) {
-	if phase <= shadowPilot {
-		row, err := p.call("context", remote.Request{TicketKey: "OLD-17"})
-		if err != nil {
-			return nil, pilotMetrics{}, err
-		}
-		var metrics pilotMetrics
-		if phase == shadowPilot {
-			_, metrics, _ = p.compile("preview")
-		}
-		return row.Context, metrics, nil
-	}
 	mode := "preview"
 	if phase == fullPilot {
 		mode = "full"
@@ -170,37 +157,32 @@ func (p *pilotTransport) run(phase pilotPhase) ([]byte, pilotMetrics, error) {
 func TestPilotA20A32(t *testing.T) {
 	dir := t.TempDir()
 	p := pilotFixture(t)
-	old := fixtureHub(t)
-	preview, err := old.preview()
-	if err != nil || preview.Status != "partial" || !slices.Contains(preview.Missing, pack.Gap{Kind: "facts", Reason: "not_loaded"}) {
-		t.Fatal("old Hub not marked incomplete")
-	}
-	if got, err := readPack(packRequest{Key: "OLD-17", Mode: "full"}, old.project, projectAccess{}, fixtureHub(t).call); err == nil || got.Payload != nil {
-		t.Fatal("old Hub produced a full package")
+	for _, mode := range []string{"preview", "full"} {
+		incomplete := fixtureHub(t)
+		incomplete.failure = "missing-facts"
+		if got, err := readPack(packRequest{Key: "OLD-17", Mode: mode}, incomplete.project, projectAccess{}, incomplete.call); err == nil || got.Payload != nil {
+			t.Fatal("package produced without required operations")
+		}
 	}
 	t.Chdir(dir)
-	for _, phase := range []pilotPhase{legacyPilot, shadowPilot, cliPilot, ownerPilot, fullPilot, ownerPilot, cliPilot, legacyPilot} {
+	for _, phase := range []pilotPhase{cliPilot, ownerPilot, fullPilot, ownerPilot, cliPilot} {
 		out, metrics, err := p.run(phase)
 		if err != nil {
 			t.Fatal("pilot phase failed", phase)
 		}
 		p.check(out)
-		if phase <= shadowPilot {
-			if !bytes.Equal(out, old.reply.Context) {
-				t.Fatal("legacy context changed")
+		if phase == cliPilot {
+			// A sub-tick in-process sample can measure zero on Windows.
+			if metrics.Sources == 0 || metrics.Units == 0 || metrics.Requests == 0 || metrics.Bytes == 0 || metrics.Duration < 0 || len(metrics.Gaps) != 0 {
+				t.Fatal("preview missing metrics")
 			}
-			if phase == shadowPilot {
-				// A sub-tick in-process sample can measure zero on Windows.
-				if metrics.Sources == 0 || metrics.Units == 0 || metrics.Requests == 0 || metrics.Bytes == 0 || metrics.Duration < 0 || len(metrics.Gaps) != 0 {
-					t.Fatal("shadow missing metrics")
-				}
-				raw := wireJSON(metrics)
-				if bytes.Contains(raw, []byte("OLD-17")) || bytes.Contains(raw, []byte("Count")) {
-					t.Fatal("shadow logged content")
-				}
-				t.Logf("shadow %s", raw)
+			raw := wireJSON(metrics)
+			if bytes.Contains(raw, []byte("OLD-17")) || bytes.Contains(raw, []byte("Count")) {
+				t.Fatal("preview logged content")
 			}
-		} else {
+			t.Logf("preview %s", raw)
+		}
+		{
 			var result pack.Result
 			if json.Unmarshal(out, &result) != nil || (result.Mode == "full") != (phase == fullPilot) {
 				t.Fatal("wrong exposure")

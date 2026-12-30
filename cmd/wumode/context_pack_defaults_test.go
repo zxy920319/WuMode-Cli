@@ -115,12 +115,12 @@ func charterFixture(t *testing.T, v *packView) pack.Input {
 
 func TestPackDefaultsProjectCharter(t *testing.T) {
 	for _, mode := range []string{"preview", "full"} {
-		for _, scenario := range []string{"automatic", "shared", "explicit-false", "memory-off", "no-charter", "charter-only", "legacy", "revoked", "denied", "charter-missing", "charter-denied", "lost-membership", "active-drift"} {
+		for _, scenario := range []string{"automatic", "shared", "explicit-false", "memory-off", "no-charter", "charter-only", "missing-snapshot", "revoked", "denied", "charter-missing", "charter-denied", "lost-membership", "active-drift"} {
 			t.Run(mode+"/"+scenario, func(t *testing.T) {
 				lab, r, v := memoryLab(t)
 				lab.scenario = scenario
 				options := `,"mode":"` + mode + `"`
-				if scenario != "charter-only" && scenario != "legacy" {
+				if scenario != "charter-only" && scenario != "missing-snapshot" {
 					options += `,"topics":["Waza"]`
 				}
 				switch scenario {
@@ -155,7 +155,7 @@ func TestPackDefaultsProjectCharter(t *testing.T) {
 					t.Fatal(err)
 				}
 				raw := string(wireJSON(in))
-				success := slices.Contains([]string{"automatic", "shared", "charter-only"}, scenario) || scenario == "legacy" && mode == "preview"
+				success := slices.Contains([]string{"automatic", "shared", "charter-only"}, scenario)
 				if strings.Contains(raw, charterID) != success || strings.Contains(raw, "verified principles") != (success && mode == "full") {
 					t.Fatal("wrong charter projection")
 				}
@@ -170,9 +170,6 @@ func TestPackDefaultsProjectCharter(t *testing.T) {
 				}
 				if scenario == "charter-only" && len(lab.queries) != 0 {
 					t.Fatal("unnecessary search")
-				}
-				if scenario == "legacy" && mode == "preview" && !slices.Equal(lab.queries, []string{charterID}) {
-					t.Fatal("legacy snapshot discovery")
 				}
 				if scenario == "no-charter" && len(lab.documents) != 0 {
 					t.Fatal("unrelated charter read")
