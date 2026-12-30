@@ -31,7 +31,17 @@ type dailySession struct {
 
 func dailyCommand(args []string, dir, native string, in io.Reader, out io.Writer) error {
 	a := packArgs(args)
-	op := a[0] + " " + a[1]
+	op := "history"
+	var page remote.Request
+	if a[0] == "history" {
+		var err error
+		page, err = historyQuery(a[1:])
+		if err != nil {
+			return err
+		}
+	} else {
+		op = a[0] + " " + a[1]
+	}
 	d := dailySession{}
 	run := func() (any, error) {
 		p, route, err := packProfile(args, dir, native)
@@ -76,6 +86,9 @@ func dailyCommand(args []string, dir, native string, in io.Reader, out io.Writer
 				Name, ProjectKey, Goal string
 			}
 			return err == nil && view.Session == who.Session && view.Device == who.Device && json.Unmarshal(view.Context, &o) == nil && o.ID == id && o.Name == title && o.ProjectKey == key && o.Goal == summary
+		}
+		if op == "history" {
+			return d.historyPage(page)
 		}
 		return d.execute(op, a[2:], in)
 	}

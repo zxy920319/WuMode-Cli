@@ -4,6 +4,10 @@ Connect a coding agent to [WuMode Hub](https://github.com/zxy920319/WuMode-Hub) 
 
 [Build and test](#build-and-test) · [Install](#install) · [Ticket handoff](#read-a-ticket-handoff) · [Memory](#memory-commands) · [Diagnostics](#read-only-diagnostics-by-project)
 
+## History, Hub owner actions and local Deck
+
+Start with `wumode help history`, `wumode guide owner` or `wumode guide local-deck`. Read the [M3 compatibility and validation notes](docs/client-m3.md) before using companion builds. Keep approval prompts, private handles and credentials out of chat.
+
 ## Connect an authorized checkout
 
 With `wumode` on PATH, open the target repository and inspect the projects available to this device.

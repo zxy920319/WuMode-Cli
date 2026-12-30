@@ -1,0 +1,5 @@
+Read `deck cleanup list` or refresh authorized worktree candidates with `deck cleanup scan`. Send {"tokens":["SELECTED_TOKEN"]} to `deck cleanup preview`. Review the affected items. Use {"plan":"HASH"} with `deck cleanup status|confirm|cancel`. Confirm runs one item. Resume with {"plan":"HASH","cursor":N} only from the latest paused or interrupted status. Reconcile any unknown result before continuing. On expiry, revocation or conflict stop and rebuild the preview.
+
+Use `deck cleanup cache` with {"cache":"uv"} (also pip, npm or pnpm). Only after review use `deck cleanup cache-apply` with the same input and fresh native confirmation. Read the estimate again after loss of a receipt. Never blindly replay.
+
+For a duplicate flagged by the current digest-bearing index, use `deck cleanup hold` with {"choice":[16 integers],"scan":N,"entry":N} from the same authorized root and snapshot. Review the native prompt. This is reversible quarantine only. New metadata-only scans may have no eligible items. Check `deck cleanup holds` and use `deck cleanup restore` with {"choice":[16 integers],"hold":N}. A one-time verification alone cannot authorize a hold.

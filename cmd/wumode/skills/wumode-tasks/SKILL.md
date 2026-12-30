@@ -14,3 +14,5 @@ Read only the needed topic via `wumode guide TOPIC` or its section in guide.md.
 - Use delegation for Assistant context modes, hooks for authorized ticket hooks and milestone for grouped work.
 - Use completion for evidence, closure for status-only decisions and delivery for PR and release checks. Keep implementation, merge, runtime and human acceptance distinct.
 - Use publications for long sources, recovery for failures and work for authorized lessons.
+
+For one history page use `history --recent 6 --ticket KEY`, optionally with `--type`, `--since` or `--search`. Repeat the filters with `--cursor`. On an old Hub use ticket-scoped JSON stdin only.
