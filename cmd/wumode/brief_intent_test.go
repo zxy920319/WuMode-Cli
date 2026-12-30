@@ -131,6 +131,9 @@ func TestIntentBrief(t *testing.T) {
 			if tc == "overview" && strings.Contains(text, "Exclude test fixtures") || tc == "debug" && !strings.Contains(text, "Exclude test fixtures") {
 				t.Fatal(text)
 			}
+			if tc == "implement" {
+				measureRead(t, "brief", "brief", raw)
+			}
 			if tc == intent {
 				t.Logf("BRIEF_SAMPLE %s %s", intent, text)
 				if os.Getenv("WUMODE_TEST_BRIEF_PAIRS") == "1" {

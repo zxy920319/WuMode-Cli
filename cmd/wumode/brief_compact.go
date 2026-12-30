@@ -6,6 +6,22 @@ import (
 	"io"
 )
 
+// A missing source_project denotes the enclosing project. Keep source
+// positions stable because rules and conflicts reference them by index.
+func compactGuidance(g map[string]any, project string) []any {
+	if a, ok := g["rules"].([]any); ok && len(a) == 0 {
+		delete(g, "rules")
+	}
+	refs, _ := g["sources"].([]any)
+	for _, ref := range refs {
+		s, _ := ref.(map[string]any)
+		if project != "" && s["source_project"] == project {
+			delete(s, "source_project")
+		}
+	}
+	return refs
+}
+
 // Project the already checked read. Keep version numbers exact and preserve
 // new warnings by default. This view cannot be used as a write request.
 func compactBrief(raw []byte, out io.Writer) error {
@@ -34,16 +50,8 @@ func compactBrief(raw []byte, out io.Writer) error {
 		delete(v, "execution_id")
 	}
 	if g, ok := v["guidance"].(map[string]any); ok {
-		if a, ok := g["rules"].([]any); ok && len(a) == 0 {
-			delete(g, "rules")
-		}
-		refs, _ := g["sources"].([]any)
-		for _, ref := range refs {
-			s, _ := ref.(map[string]any)
-			if s["source_project"] == v["project_id"] {
-				delete(s, "source_project")
-			}
-		}
+		project, _ := v["project_id"].(string)
+		refs := compactGuidance(g, project)
 		// Drop only the exact instruction duplicated by a guidance reference.
 		if reqs, ok := v["requirements"].([]any); ok {
 			keep := reqs[:0]

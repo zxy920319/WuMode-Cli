@@ -6,21 +6,21 @@ import (
 )
 
 // ResumePreview is a display-only index into this exact compiler selection.
-// IDs locate the original blocks in the expanded JSON. Never infer completion
+// Row numbers locate payload blocks only for the same content ID. Never infer completion
 // from prose, from the absence of an observation, or from a prior snapshot.
 func (r Result) ResumePreview(key string) any {
 	if r.Purpose != "resume" || r.Mode != "preview" {
 		return r
 	}
-	type line struct {
-		ID        string `json:"id"`
-		Authority string `json:"authority"`
-		Text      string `json:"text"`
-	}
+	type line [4]any
 	type view struct {
 		Ticket       string   `json:"ticket_key"`
 		Status       string   `json:"status"`
-		Basis        Basis    `json:"basis"`
+		Project      string   `json:"project_id"`
+		RowVersion   int64    `json:"row_version"`
+		State        string   `json:"state"`
+		ContentID    string   `json:"content_id"`
+		Layout       string   `json:"layout"`
 		Missing      []Gap    `json:"missing,omitempty"`
 		Conflicts    []Gap    `json:"conflicts,omitempty"`
 		Restrictions []string `json:"restrictions"`
@@ -30,8 +30,14 @@ func (r Result) ResumePreview(key string) any {
 		Shortened    []string `json:"shortened,omitempty"`
 		Next         string   `json:"next"`
 	}
-	v := view{Ticket: key, Status: r.Status, Basis: r.Basis, Missing: r.Missing, Conflicts: r.Conflicts, Restrictions: r.Restrictions, Advice: r.Advice, Omitted: append([]string(nil), r.Omitted...), Next: "Read only. Verify acceptance, owner and versions in context. Expand IDs: --format json"}
-	for _, b := range r.selected {
+	v := view{
+		Ticket: key, Status: r.Status, Project: r.Basis.ProjectID, RowVersion: r.Basis.RowVersion, State: r.Basis.State,
+		ContentID: r.ContentID, Layout: "payload[0-based index], authority, kind, text",
+		Missing: r.Missing, Conflicts: r.Conflicts, Restrictions: r.Restrictions, Advice: r.Advice,
+		Omitted: append([]string(nil), r.Omitted...),
+		Next:    "Read only. Recheck owner, context and acceptance. Expand: --format json; match content_id.",
+	}
+	for index, b := range r.selected {
 		// Preserve the compiler's order (including blocker recovery steps).
 		if b.State == "historical" || b.Kind == "description" || b.Kind == "status" || b.Kind == "knowledge" {
 			v.Omitted = append(v.Omitted, b.ID)
@@ -51,7 +57,11 @@ func (r Result) ResumePreview(key string) any {
 			text = string([]rune(text)[:limit]) + "…"
 			v.Shortened = append(v.Shortened, b.ID)
 		}
-		v.Items = append(v.Items, line{b.ID, b.Authority, literal(text)})
+		kind := b.Kind
+		if b.Kind == "acceptance" || strings.HasPrefix(b.ID, "ancestor/") {
+			kind = b.ID
+		}
+		v.Items = append(v.Items, line{index, b.Authority, kind, literal(text)})
 	}
 	return v
 }
