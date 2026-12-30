@@ -9,7 +9,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/google/uuid"
 )
@@ -21,38 +20,16 @@ const workflowHint = `## WuMode project workflow
 - For questions, read only. Confirm the project and run wumode brief --intent overview (older CLI: overview). Without access use the matching Hub project or ask for its entry, never credentials.
 - Before changes recheck published Instructions and source versions. Follow brief guidance and verify shared terms via memory local-charter when needed. Resolve conflicts first. Keep the same session and project prefix.
 - Only for requested changes, use wumode next or Hub Board to match the goal. Check current context, ownership and dependencies. Never start the first item by default. Leave Deck-managed ticket operations and delivery to Deck.
-- Use a work branch and a PR against the configured target. After rejection keep commits, push a work branch and link the PR in Hub. Record late associations.`
+- Use a work branch and a PR against the configured target. After rejection keep commits, push a work branch and link the PR in Hub. Record late associations.
+- Offline, use README.md, CONTRIBUTING.md and local build and test instructions. Cached rules may be stale. Reconnect and verify permissions before restricted operations.`
 const pullRequestHint = `## WuMode
 - Related ticket (when required by project policy)
 - What changed and why
 - Verification and remaining gaps`
 
 func managedContent(old []byte, hint string) ([]byte, error) {
-	s := string(old)
-	for _, line := range strings.Split(s, "\n") {
-		if strings.HasPrefix(line, "<<<<<<<") || strings.HasPrefix(line, ">>>>>>>") {
-			return nil, fmt.Errorf("resolve merge markers before setup")
-		}
-	}
-	nl := "\n"
-	if strings.Contains(s, "\r\n") {
-		nl = "\r\n"
-	}
-	block := instructionStart + nl + strings.ReplaceAll(hint, "\n", nl) + nl + instructionEnd
-	start, end := strings.Index(s, instructionStart), strings.Index(s, instructionEnd)
-	if start < 0 && end < 0 {
-		if s != "" && !strings.HasSuffix(s, "\n") {
-			s += nl
-		}
-		if s != "" {
-			s += nl
-		}
-		return []byte(s + block + nl), nil
-	}
-	if start < 0 || end < start || strings.Count(s, instructionStart) != 1 || strings.Count(s, instructionEnd) != 1 {
-		return nil, fmt.Errorf("conflicting WuMode markers; inspect manually")
-	}
-	return []byte(s[:start] + block + s[end+len(instructionEnd):]), nil
+	next, _, err := planEntry(old, hint)
+	return next, err
 }
 
 // Apply one file per digest. An existing template is never replaced wholesale.
@@ -113,9 +90,15 @@ func workflowHintCommand(cwd string, args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	updated, err := managedContent(old, hint)
+	updated, change, err := planEntry(old, hint)
+	if err == nil && change.Baseline == "hub-local" && project != hubProjectID {
+		return errors.New("AGENTS.md: Hub-specific block without matching Hub identity")
+	}
+	if err == nil && change.Action == "append" && trackedEntry(root, path) {
+		err = errors.New("previously tracked markers missing, review the Git diff before setup")
+	}
 	if err != nil {
-		return err
+		return fmt.Errorf("%s: %w (local SHA256 %x, proposed block %s)", path, err, sha256.Sum256(old), change.Proposed)
 	}
 	plan := fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%s\x00%s\x00%t\x00%o\x00%x\x00%x", root+"\x00"+identity+"\x00"+expected, path, exists, mode, sha256.Sum256(old), sha256.Sum256(updated)))))
 	changed := !bytes.Equal(old, updated)
@@ -165,5 +148,5 @@ func workflowHintCommand(cwd string, args []string, out io.Writer) error {
 			}
 		}
 	}
-	return json.NewEncoder(out).Encode(map[string]any{"file": path, "changed": changed, "mode": args[0], "plan": plan, "managed_content": hint, "project_id": project})
+	return json.NewEncoder(out).Encode(map[string]any{"file": path, "changed": changed, "mode": args[0], "plan": plan, "managed_content": change.Addition, "diff": change, "project_id": project, "authority": "local preview only, verify live rules and grants in Hub", "requires_pr": changed})
 }

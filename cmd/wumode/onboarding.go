@@ -15,10 +15,17 @@ import (
 	"github.com/google/uuid"
 )
 
+// The product repository changed names without changing its registered ID.
+// Slugs alone are not global identities on independently hosted Hubs.
+const hubProjectID = "04c5f01d-3d8f-451e-9cb6-70770a243ab6"
+
 // Bind the preview to local identities, without persisting any project content.
 func setupIdentity(root *os.Root, expected string) (string, string, error) {
-	var project, slug string
+	var project, slug, firstPath string
+	var hubAlias bool
+	origin := checkoutRemote(root.Name())
 	digest := sha256.New()
+	fmt.Fprintf(digest, "origin:%x\n", sha256.Sum256([]byte(origin)))
 	for _, dir := range []string{".wumode", ".witchup"} {
 		info, err := root.Lstat(dir)
 		if errors.Is(err, os.ErrNotExist) {
@@ -61,8 +68,15 @@ func setupIdentity(root *os.Root, expected string) (string, string, error) {
 				}
 				alias = c.Slug
 			}
+			if alias == "witchup-hub" || alias == "wumode-hub" {
+				alias = "wumode-hub"
+				hubAlias = true
+			}
+			if firstPath == "" {
+				firstPath = path
+			}
 			if id != "" && project != "" && id != project || alias != "" && slug != "" && alias != slug && (id == "" || project == "") {
-				return "", "", fmt.Errorf("checkout identities disagree, verify the project before setup")
+				return "", "", fmt.Errorf("checkout identities disagree in %s and %s, verify the project before setup", firstPath, path)
 			}
 			if id != "" {
 				project = id
@@ -71,6 +85,15 @@ func setupIdentity(root *os.Root, expected string) (string, string, error) {
 				slug = alias
 			}
 		}
+	}
+	if hubAlias {
+		if project != "" && project != hubProjectID || origin != "" && !remoteMatches(origin, "zxy920319/WuMode-Hub") || project == "" && origin == "" {
+			return "", "", fmt.Errorf("cannot verify Hub alias against project UUID or origin in %s", firstPath)
+		}
+		project = hubProjectID
+	}
+	if slug != "" && project == "" {
+		return "", "", fmt.Errorf("unverified slug in %s, confirm the UUID with wumode init --list", firstPath)
 	}
 	if expected != "" && project != expected {
 		return "", "", fmt.Errorf("expected project differs or is unbound, verify with wumode init --list")

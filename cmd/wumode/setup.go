@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"github.com/google/uuid"
 	"github.com/zxy920319/WuMode-Cli/internal/core/repository"
 	"github.com/zxy920319/WuMode-Cli/internal/remote"
@@ -38,16 +37,16 @@ type setupResult struct {
 	RepositoryID                int64
 }
 
-func templates(p projectSetup) map[string]string {
-	charter := "# Charter\n\n"
-	for _, source := range p.Principles {
-		charter += fmt.Sprintf("- %s · %s/%s · v%d\n", source.Title, source.Source, source.Doc, source.Revision)
+// Optional legacy scaffolding is deliberately generic. Project goals and
+// source titles may contain restricted material, even in a private checkout.
+func templates(_ projectSetup) map[string]string {
+	return map[string]string{
+		"PROJECT.md":        "# Project\n\nRead README.md and CONTRIBUTING.md for local setup and tests. Verify the current goal and published instructions in the authorized WuMode project before delivery. Use a work branch and a pull request.\n",
+		"CHARTER.md":        "# Charter\n\nCheck adopted sources and versions in WuMode overview. Offline copies do not grant permission.\n",
+		"docs/CHANGELOG.md": "# Change Log\n\nExport merged deliveries from the project in WuMode.\n",
 	}
-	if len(p.Principles) == 0 {
-		charter += "No charter adopted.\n"
-	}
-	return map[string]string{"PROJECT.md": "# " + p.Name + "\n\n" + p.Goal + "\n\n## Status\n\n## Run\n\n## Results\n\n## Limits\n\n## Next\n\n## Working agreements\n\nStart with the requested outcome. Brainstorming, specifications and tickets are optional unless requested. Keep linked ticket requirements and project permissions. When collaboration grows, link the original merged change and record each contribution separately. Verify results and report deployment independently.\n", "CHARTER.md": charter, "docs/CHANGELOG.md": "# Change Log\n\nExport merged deliveries from the project in WuMode.\n"}
 }
+
 func runTool(dir, name string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
@@ -173,6 +172,18 @@ func initialize(dir, root, target string, apply bool, p projectSetup) (setupResu
 			result.Remote = "existing-origin"
 		}
 		target = ""
+	}
+	fs, err := os.OpenRoot(real)
+	if err != nil {
+		return result, err
+	}
+	defer fs.Close()
+	id, _, err := setupIdentity(fs, "")
+	if err != nil {
+		return result, err
+	}
+	if id != "" && id != p.ID.String() {
+		return result, errors.New("setup project differs from checkout identity")
 	}
 	files := templates(p)
 	var paths []string

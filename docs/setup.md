@@ -2,6 +2,14 @@
 
 From a trusted Git checkout run `wumode setup --plan`. Read the managed content and target. Apply that exact preview with `wumode setup --apply PLAN`. Review the Git diff and submit it on a work branch. Existing content outside the marked section stays in place. If the file changed or markers conflict, inspect it before retrying.
 
+For a bound checkout use `wumode setup --project-id UUID --plan` and keep that prefix for `--apply PLAN`. The two Hub slugs `witchup-hub` and `wumode-hub` resolve to the registered product ID with a matching origin or explicit local ID. An unrelated remote, conflicting IDs or an unresolved alias stops setup. Verify the binding before retrying. Generic unbound checkouts can preview a neutral hint without identifying a project.
+
+Read `diff.action`, the starting line, baseline and block hashes. `append` adds a new section. `replace` upgrades an exact shipped template. `preserve` keeps the project's known Hub section. `unchanged` needs no commit. Generated entries record a template version and digest. A local checksum alone cannot authorize replacement. For unknown or edited blocks, inspect the reported lines, compare against the original in Git and resolve manually on a branch. Keep a single pair of markers. Preview again after any changes.
+
+Only submit a PR for a reviewed entry change or authorized offline instructions. Ordinary Hub publications require no file changes. Local setup cannot verify current remote policy. Without Hub access, use the repository README and contribution guide for independent build and test work. Verify current access and versions online before restricted actions.
+
+The separate legacy `setup preview ROOT` and `setup apply ROOT` scaffolding commands use generic placeholders. They do not export project descriptions or charter titles. Existing documents remain untouched.
+
 For an optional GitHub PR template use `wumode setup --pr-template --plan` and `wumode setup --pr-template --apply PLAN`. Use the repository's existing template if it already has a different location. These commands do not call a model, contact Hub or change GitHub settings. Hints cannot enforce branch protection or ticket association.
 
 Without a CLI, copy the workflow section from the repository's AGENTS.md. Keep the Hub address and access credentials out of tracked files. A user can open the project in Hub, check the board for a related ticket, then supply its key to the agent.
