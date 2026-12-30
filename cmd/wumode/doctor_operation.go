@@ -21,6 +21,7 @@ var doctorOperations = map[string]string{
 	"cli":                  "The executable selected by PATH is this build.",
 	"skills":               "All official files match the embedded manifest.",
 	"hook":                 "A fresh host SessionStart has a matching receipt.",
+	"deck.capabilities":    "Reconnect to a trusted standalone Deck and read its capabilities on a fresh transport.",
 	"deck.status":          "The registered Deck process is running in this session.",
 	"status":               "Live status confirms the original device, project and current read grant.",
 	"capabilities":         "The same actor can read a compatible Hub capabilities catalog.",
@@ -54,6 +55,9 @@ func operationCommand(t doctorTarget, args []string, out io.Writer) error {
 	if slices.Equal(args, []string{"operations"}) {
 		return json.NewEncoder(out).Encode(doctorOperations)
 	}
+	if len(args) == 3 && (args[0] == "protect" || args[0] == "forget") && args[1] == "--for" {
+		return (hostRepair{t, args[2]}).protectHost(args[0], out)
+	}
 	if len(args) > 0 && args[0] != "--for" {
 		return t.runCommand(args, out)
 	}
@@ -66,7 +70,7 @@ func operationCommand(t doctorTarget, args []string, out io.Writer) error {
 func (t doctorTarget) probe(op string) doctorObservation {
 	o := doctorObservation{diagnosis: diagnosis{Scope: t.scope, Operation: op, Revision: 1}, Run: uuid.New(), Condition: doctorOperations[op], Required: op, Installed: "unknown", Running: "unknown", Expected: "unknown", Alternative: "Local CLI help and skill inventory remain independent."}
 	switch op {
-	case "cli", "hook", "skills", "deck.status":
+	case "cli", "hook", "skills", "deck.status", "deck.capabilities":
 		t.localProbe(&o)
 	default:
 		t.hubProbe(&o)
@@ -155,6 +159,10 @@ func (t doctorTarget) hubProbe(o *doctorObservation) {
 		return
 	}
 	product, err := load(existingJoin(t.dir, "products", "memory", p.Project.String()+".dpapi"))
+	if err == nil && product.Origin != p.Origin && product.Origin == p.PreviousOrigin && p.Anchor != nil && p.Anchor.Device == s.Device && product.Native == s.Device.String() && product.Project == p.Project {
+		o.result("BINDING_MOVED", "client", "failed", "previous_memory_origin", "Verify continuity with the original grant and reconnect Memory.")
+		return
+	}
 	if err != nil || p.memoryIdentity(product) != nil || product.Native != s.Device.String() {
 		o.result("BINDING", "client", "blocked", "memory_binding_missing_or_mismatched", "Check the original local Memory binding.")
 		return
@@ -242,8 +250,16 @@ func (t doctorTarget) localProbe(o *doctorObservation) {
 		o.result("SKILLS", "client.manifest", "ready", "manifest_matches", "Use the original host to confirm discovery.")
 	case "hook":
 		t.hookObservation(o)
-	case "deck.status":
-		o.deckObservation(deckInventory())
+	case "deck.status", "deck.capabilities":
+		inv := deckInventory()
+		o.deckObservation(inv)
+		if o.Operation == "deck.capabilities" && inv.Installation == "registered" {
+			if inv.Process == "not_running" {
+				o.result("DECK_DISCONNECTED", "client.registration", "attention", "standalone_session_needed", "Use repair to open a bounded headless session.")
+			} else {
+				o.result("DECK_IN_USE", "client.process", "unknown", "resident_or_unverified", "Keep the existing host and its tasks running. Use the independent CLI.")
+			}
+		}
 	}
 }
 func (o *doctorObservation) deckObservation(d deckStatus) {
@@ -263,6 +279,9 @@ func (o *doctorObservation) deckObservation(d deckStatus) {
 }
 func (t doctorTarget) hookObservation(o *doctorObservation) {
 	agent := currentIdentity(t.native).Agent
+	if agent == "cursor" && t.protectedHook(o) {
+		return
+	}
 	if agent != "cursor" && agent != "codex" {
 		o.result("HOOK_WORKING", "client", "unknown", "host_unverified", "Check the original host's hook support.")
 		return

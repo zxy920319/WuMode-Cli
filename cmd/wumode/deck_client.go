@@ -388,7 +388,10 @@ func deckExchange(call deckCall, q deckRequest) (deckReply, error) {
 }
 
 func deckPipe(host, mode string, run func(deckCall) error) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+	return deckPipeTimeout(host, mode, 30*time.Minute, run)
+}
+func deckPipeTimeout(host, mode string, timeout time.Duration, run func(deckCall) error) error {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, host, mode)
 	cmd.Dir = filepath.Dir(host)

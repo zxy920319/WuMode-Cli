@@ -65,8 +65,13 @@ type repairEngine struct {
 
 func (t doctorTarget) engine() repairEngine {
 	return repairEngine{t, t.probe, func(op string) repairDriver {
-		if op == "skills" {
+		switch op {
+		case "skills":
 			return skillInstall{t.home}
+		case "memory.status", "memory.local-charter":
+			return memoryReconnect{t}
+		case "hook", "cli":
+			return hostRepair{t, op}
 		}
 		return nil
 	}}
@@ -101,7 +106,7 @@ func (r *repairRun) counts() {
 		case "healthy", "verified":
 			r.Success++
 		case "not_applicable":
-		case "unverified":
+		case "unverified", "awaiting_event":
 			r.Unverified++
 		default:
 			r.Pending++
@@ -161,7 +166,7 @@ func (t doctorTarget) runCommand(args []string, out io.Writer) error {
 		}
 		switch {
 		case slices.Equal(args, []string{"--all"}):
-			ops = []string{"skills", "hook", "cli", "deck.status"}
+			ops = []string{"skills", "hook", "cli", "deck.capabilities"}
 			if t.scope.Project != uuid.Nil {
 				ops = append(ops, "status", "capabilities", "memory.status", "memory.local-charter")
 			}
@@ -187,7 +192,7 @@ func (t doctorTarget) runCommand(args []string, out io.Writer) error {
 		if err != nil {
 			return invalid
 		}
-		if action == "cancel" && j.Run.State == "running" {
+		if action == "cancel" && (j.Run.State == "running" || j.Run.State == "partial") {
 			marker, err := os.OpenFile(t.record(id)+".cancel", os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 			if err == nil {
 				_ = marker.Close()
@@ -210,7 +215,15 @@ func (t doctorTarget) runCommand(args []string, out io.Writer) error {
 		for _, op := range ops {
 			impact := "Verify the original operation without replaying writes."
 			if op == "skills" {
-				impact = "Restore missing bundled files in the local host skill directory. Preserve custom content."
+				impact = "Restore missing or recognized older bundled files in the local host skill directory. Preserve custom content."
+			}
+			switch op {
+			case "deck.capabilities":
+				impact = "Connect to the previously trusted standalone service only when idle."
+			case "memory.status", "memory.local-charter":
+				impact = "Reconnect a previously moved local Memory binding to the verified Hub."
+			case "cli", "hook":
+				impact = "Restore an explicitly protected local registration if missing."
 			}
 			j.Run.Items = append(j.Run.Items, repairItem{Operation: op, Key: uuid.New(), State: "pending", Executor: "client", Rollback: "none", Impact: impact})
 		}
@@ -251,7 +264,7 @@ func (e repairEngine) execute(j *repairJournal) error {
 	for i := range r.Items {
 		item := &r.Items[i]
 		switch item.State {
-		case "pending", "applying", "rolling_back", "waiting":
+		case "pending", "connecting", "applying", "rolling_back", "waiting", "awaiting_event":
 		default:
 			continue
 		}
@@ -285,7 +298,7 @@ func (e repairEngine) step(j *repairJournal, item *repairItem) error {
 	op := item.Operation
 	check := func() doctorObservation { o := e.check(op); o.Run = j.Run.ID; return o }
 	driver := e.driver(op)
-	resume := item.State == "applying" || item.State == "rolling_back"
+	resume := item.State == "applying" || item.State == "rolling_back" || item.State == "awaiting_event"
 	if !resume {
 		first := check()
 		if item.Before == nil {
@@ -316,6 +329,9 @@ func (e repairEngine) step(j *repairJournal, item *repairItem) error {
 			item.State = "waiting"
 			return nil
 		}
+		if op == "deck.capabilities" && first.Code == "DECK_DISCONNECTED" && item.Before.Installed == first.Installed {
+			return e.restoreEndpoint(j, item, e.target.connectDeck)
+		}
 		if driver == nil {
 			item.State = "blocked"
 
@@ -327,7 +343,11 @@ func (e repairEngine) step(j *repairJournal, item *repairItem) error {
 		item.Reason = "executor_unavailable"
 		return nil
 	}
-	lock, err := relocationLock(e.target.records(), "doctor/resource/"+op)
+	resource := op
+	if strings.HasPrefix(op, "memory.") {
+		resource = "memory"
+	}
+	lock, err := relocationLock(e.target.records(), "doctor/resource/"+resource)
 	if err != nil {
 		if !resume {
 			item.State = "waiting"
@@ -392,8 +412,16 @@ func (e repairEngine) step(j *repairJournal, item *repairItem) error {
 		}
 	}
 	after := check()
+	if op == "cli" && after.State == "ready" && !(hostRepair{e.target, op}).verifyCLI() {
+		after.result("CLI_PATH", "client.path", "failed", "fresh_process_failed", "Check the protected binary.")
+	}
 	item.After = &after
 	version, vErr := driver.Version(p)
+	if op == "hook" && item.State != "rolling_back" && !e.target.cancelled(j.Run.ID) && after.Reason == "no_event_receipt" && vErr == nil && version == p.Expected {
+		item.State = "awaiting_event"
+		item.Reason = "resume_after_next_session_start"
+		return nil
+	}
 	if item.State != "rolling_back" && !e.target.cancelled(j.Run.ID) && sameOriginal(*item.Before, after) && after.State == "ready" && vErr == nil && version == p.Expected {
 		item.State = "verified"
 		item.Reason = "original_operation_verified"

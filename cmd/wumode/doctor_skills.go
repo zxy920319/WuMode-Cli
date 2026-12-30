@@ -16,6 +16,10 @@ import (
 // Reuse the embedded inventory and exclusive publisher. The snapshot for
 // missing files contains only manifest paths and digests, never home content.
 type skillInstall struct{ home string }
+type skillChange struct {
+	skillRecord
+	Old []byte
+}
 
 func skillVersion(files []skillRecord) string {
 	data, _ := json.Marshal(files)
@@ -36,15 +40,23 @@ func (d skillInstall) Plan(o doctorObservation) (repairPlan, error) {
 		return repairPlan{}, modified
 	}
 	before := skillVersion(r.Files)
-	var missing []skillRecord
+	var missing []skillChange
 	for i, f := range r.Files {
 		if f.Status == "current" {
 			continue
 		}
-		if f.Status != "missing" || f.Bundled == "" {
+		if (f.Status != "missing" && f.Status != "previous") || f.Bundled == "" {
 			return repairPlan{}, modified
 		}
-		missing = append(missing, f)
+		c := skillChange{skillRecord: f}
+		if f.Status == "previous" {
+			data, err := os.ReadFile(filepath.Join(d.home, ".agents", "skills", filepath.FromSlash(f.Path)))
+			if err != nil || skillDigest(data) != f.Installed || len(data) > 1<<18 {
+				return repairPlan{}, modified
+			}
+			c.Old = data
+		}
+		missing = append(missing, c)
 		r.Files[i].Status = "current"
 		r.Files[i].Installed = f.Bundled
 	}
@@ -64,7 +76,7 @@ func (d skillInstall) Version(p repairPlan) (string, error) {
 func (d skillInstall) Allowed(p repairPlan) bool {
 	return p.Resource == "skills" && filepath.IsAbs(d.home)
 }
-func skillSource(f skillRecord) (name, file, content string, err error) {
+func skillSource(f skillChange) (name, file, content string, err error) {
 	name, file, ok := strings.Cut(f.Path, "/")
 	if !ok {
 		return "", "", "", invalid
@@ -84,7 +96,7 @@ func skillSource(f skillRecord) (name, file, content string, err error) {
 	return
 }
 func (d skillInstall) Apply(p repairPlan, key uuid.UUID) error {
-	var missing []skillRecord
+	var missing []skillChange
 	if json.Unmarshal(p.Snapshot, &missing) != nil {
 		return invalid
 	}
@@ -94,7 +106,16 @@ func (d skillInstall) Apply(p repairPlan, key uuid.UUID) error {
 	for i, f := range missing {
 		name, file, content, err := skillSource(f)
 		if err == nil {
-			err = writeSkillFile(d.home, "install", name, file, content, io.Discard)
+			action := "install"
+			if f.Status == "previous" {
+				action = "update"
+			}
+			state, version, e := inspectFile(d.home, name, file, content)
+			if e != nil || state != f.Status || version != f.Installed {
+				err = modified
+			} else {
+				err = writeSkillFile(d.home, action, name, file, content, io.Discard)
+			}
 		}
 		if err != nil {
 			if rollbackErr := d.removeInstalled(missing[:i]); rollbackErr != nil {
@@ -106,7 +127,7 @@ func (d skillInstall) Apply(p repairPlan, key uuid.UUID) error {
 	return nil
 }
 func (d skillInstall) Restore(p repairPlan) error {
-	var missing []skillRecord
+	var missing []skillChange
 	if json.Unmarshal(p.Snapshot, &missing) != nil {
 		return invalid
 	}
@@ -115,7 +136,7 @@ func (d skillInstall) Restore(p repairPlan) error {
 	}
 	return d.removeInstalled(missing)
 }
-func (d skillInstall) removeInstalled(files []skillRecord) error {
+func (d skillInstall) removeInstalled(files []skillChange) error {
 	root, err := os.OpenRoot(d.home)
 	if err != nil {
 		return err
@@ -140,6 +161,14 @@ func (d skillInstall) removeInstalled(files []skillRecord) error {
 		if err != nil || string(b) != content {
 			_ = root.Link(staged, path)
 			return modified
+		}
+		if f.Status == "previous" {
+			if skillDigest(f.Old) != f.Installed || !previousSkillFile(name, file, f.Old) {
+				return modified
+			}
+			if err = publishExclusive(root, path, f.Old); err != nil {
+				return err
+			}
 		}
 		if err = root.Remove(staged); err != nil {
 			return err
