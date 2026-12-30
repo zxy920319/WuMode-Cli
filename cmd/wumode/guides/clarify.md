@@ -8,6 +8,8 @@ When an unresolved choice changes the result, ask ONE concrete question now in t
 
 Apply the answer to this plan. Explain what changes and what stays excluded. Respect corrections and accepted, ignored or deferred items. Revisit only the affected item on request or if a relevant premise changed. Show the proposed delta. No persistence without explicit authorization. Unpublished items cannot authorize execution. Only the owner publishes in the existing editor.
 
-Before sending the answer, check once more. If you can safely continue with a reversible assumption, do so without a follow-up. If waiting for a real choice, explicitly offer “other / later” in the user's language. Describe proposals as proposals until execution is verified.
+Before sending the answer, check once more. For reversible defaults proceed without a follow-up. For real choices explicitly offer “other / later” in the user's language. Describe proposals as proposals until execution is verified. Never promise zero risk or unmeasured savings. Prefer a limited, reversible option.
 
 For an authorized save only, read `guide save-draft`. For a proposal with known boundaries, finish with the proposal. Omit closing approval questions, optional details and requests to reconfirm known answers.
+
+中文对话示例。已发布边界或本轮答复足够时，直接给方案并结束，不再问「是否同意」「要不要继续」。确实需要用户决策时才提问，例如「哪些动作允许自动执行？建议只开放可撤销的操作，其他先提醒。你也可以指定范围或暂缓。」
