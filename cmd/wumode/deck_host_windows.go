@@ -25,7 +25,8 @@ func verifiedDeck(dir string, enroll bool) (string, func(), error) {
 		return "", nil, denied
 	}
 	root, err := windows.KnownFolderPath(windows.FOLDERID_LocalAppData, 0)
-	if err != nil || !strings.EqualFold(host, filepath.Join(root, "WuMode Preview", "WuMode.exe")) {
+	versioned := msiVersion.MatchString(inv.Version) && strings.EqualFold(host, filepath.Join(root, "Programs", "WuMode "+inv.Version, "WuMode.exe"))
+	if err != nil || (!versioned && !strings.EqualFold(host, filepath.Join(root, "WuMode Preview", "WuMode.exe"))) {
 		return "", nil, denied
 	}
 	var held []*os.File
@@ -40,7 +41,11 @@ func verifiedDeck(dir string, enroll bool) (string, func(), error) {
 			release()
 		}
 	}()
-	for _, p := range []string{filepath.Dir(host), host} {
+	paths := []string{filepath.Dir(host), host}
+	if versioned {
+		paths = append([]string{filepath.Join(root, "Programs")}, paths...)
+	}
+	for _, p := range paths {
 		name, e := windows.UTF16PtrFromString(p)
 		if e != nil {
 			return "", nil, denied
@@ -61,7 +66,7 @@ func verifiedDeck(dir string, enroll bool) (string, func(), error) {
 			return "", nil, denied
 		}
 	}
-	file := held[1]
+	file := held[len(held)-1]
 	path, _ := windows.UTF16PtrFromString(host)
 	info := windows.WinTrustFileInfo{Size: uint32(unsafe.Sizeof(windows.WinTrustFileInfo{})), FilePath: path, File: windows.Handle(file.Fd())}
 	trust := windows.WinTrustData{Size: uint32(unsafe.Sizeof(windows.WinTrustData{})), UIChoice: windows.WTD_UI_NONE, UnionChoice: windows.WTD_CHOICE_FILE, StateAction: windows.WTD_STATEACTION_VERIFY, FileOrCatalogOrBlobOrSgnrOrCert: unsafe.Pointer(&info)}
