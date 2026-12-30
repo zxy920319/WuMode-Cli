@@ -64,7 +64,7 @@ func (d skillInstall) Plan(o doctorObservation) (repairPlan, error) {
 		return repairPlan{}, invalid
 	}
 	raw, _ := json.Marshal(missing)
-	return repairPlan{"skills", before, skillVersion(r.Files), raw}, nil
+	return repairPlan{Resource: "skills", Before: before, Expected: skillVersion(r.Files), Snapshot: raw}, nil
 }
 func (d skillInstall) Version(p repairPlan) (string, error) {
 	r, err := inspectSkills(d.home, "")
