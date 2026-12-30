@@ -15,10 +15,15 @@ func promptSubmitCommand(args []string, in io.Reader, out io.Writer) error {
 		nativeSubmit(args)
 		return nil
 	}
+	if len(args) == 2 && args[0] == "inspect" {
+		return inspectSource(args[1], in, out)
+	}
 	if len(args) != 1 {
 		return invalid
 	}
 	switch args[0] {
+	case "sources":
+		return submitSources(out)
 	case "capabilities":
 		return json.NewEncoder(out).Encode(map[string]any{
 			"version": 1, "event": "PromptSubmitted", "sources": []map[string]any{

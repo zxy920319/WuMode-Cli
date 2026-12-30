@@ -110,7 +110,7 @@ func experiment(name *uint16, production bool) bool {
 			return
 		}
 		now := time.Now()
-		binding, seq := p.Check(foreground(nil), now)
+		binding, seq := p.Check(foreground(nil), time.Now())
 		if binding.TargetRef == "" {
 			busy.Store(false)
 			diagnostic("drop: no activation")

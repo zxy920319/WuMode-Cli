@@ -13,10 +13,14 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 	"unsafe"
 )
+
+var watchMu sync.Mutex
+var deckPID uint32
 
 var u = windows.NewLazySystemDLL("user32.dll")
 var rectFn = u.NewProc("GetWindowRect")
@@ -31,8 +35,10 @@ type frame struct {
 }
 
 func foreground(f *frame) submission.Window {
+	return windowAt(windows.GetForegroundWindow(), f)
+}
+func windowAt(h windows.HWND, f *frame) submission.Window {
 	var zero submission.Window
-	h := windows.GetForegroundWindow()
 	var pid uint32
 	if _, e := windows.GetWindowThreadProcessId(h, &pid); e != nil || pid == 0 {
 		return zero
@@ -70,16 +76,61 @@ func foreground(f *frame) submission.Window {
 }
 func token() string { var b [24]byte; rand.Read(b[:]); return hex.EncodeToString(b[:]) }
 
-func inDeck() bool {
-	if !deck {
-		return false
+// Observe the owner and the Codex window in one serialized sample. A pair
+// of independent foreground reads can otherwise mix Deck and Codex during
+// Alt+W. Never publish from this path. During a transient null HWND wait at
+// most one frame for a stable sample. No last-known window is substituted.
+func owner(f *frame) (submission.Window, bool) {
+	for attempt := 0; attempt < 6; attempt++ {
+		h := windows.GetForegroundWindow()
+		if h != 0 {
+			var pid uint32
+			if _, err := windows.GetWindowThreadProcessId(h, &pid); err != nil || pid == 0 {
+				break
+			}
+			if deck && pid == deckPID && h == windows.GetForegroundWindow() {
+				return submission.Window{}, true
+			}
+			w := windowAt(h, f)
+			if h == windows.GetForegroundWindow() {
+				if w.Handle != uintptr(h) {
+					break
+				}
+				return w, false
+			}
+			// Only a transfer to/from the known parent can be retried.
+			if !deck {
+				break
+			}
+			if pid != deckPID {
+				// A failed geometry or identity check must remain a rejection.
+				var next uint32
+				if _, err := windows.GetWindowThreadProcessId(windows.GetForegroundWindow(), &next); err != nil || next != deckPID {
+					break
+				}
+			}
+		}
+		time.Sleep(3 * time.Millisecond)
 	}
-	var pid uint32
-	_, err := windows.GetWindowThreadProcessId(windows.GetForegroundWindow(), &pid)
-	return err == nil && pid != 0 && pid == uint32(os.Getppid())
+	return submission.Window{}, false
+}
+
+func observe(panel *submission.Panel) (submission.Window, submission.Binding) {
+	watchMu.Lock()
+	defer watchMu.Unlock()
+	w, parent := owner(nil)
+	if parent {
+		panel.Suspend(0, time.Now())
+		return w, submission.Binding{}
+	}
+	b, _ := panel.Check(w, time.Now())
+	return w, b
 }
 
 func servePanel(panel *submission.Panel) error {
+	if deck {
+		deckPID = uint32(os.Getppid())
+	}
 	dpiFn.Call(^uintptr(3))
 	sock, e := net.Listen("tcp4", "127.0.0.1:0")
 	if e != nil {
@@ -112,13 +163,15 @@ func servePanel(panel *submission.Panel) error {
 			w.WriteHeader(400)
 			return
 		}
-		host := foreground(&f)
+		watchMu.Lock()
+		host, parent := owner(&f)
 		ok := false
-		if f.Visible && !f.Mark && inDeck() {
+		if f.Visible && !f.Mark && parent {
 			panel.Suspend(f.Seq, time.Now())
 		} else {
 			ok = panel.Pulse(f.Seq, host, f.Visible, f.Mark, time.Now())
 		}
+		watchMu.Unlock()
 		if old := armed.Swap(ok); !deck && (old != ok || f.Mark) {
 			fmt.Printf("active=%t visible=%t marked=%t window_checked=%t\n", ok, f.Visible, f.Mark, host.Handle != 0)
 		}
@@ -130,12 +183,8 @@ func servePanel(panel *submission.Panel) error {
 		ticker := time.NewTicker(20 * time.Millisecond)
 		defer ticker.Stop()
 		for range ticker.C {
-			if armed.Load() {
-				if inDeck() {
-					panel.Suspend(0, time.Now())
-					continue
-				}
-				if b, _ := panel.Check(foreground(nil), time.Now()); b.TargetRef == "" && armed.Swap(false) {
+			if !deck && armed.Load() {
+				if _, b := observe(panel); b.TargetRef == "" && armed.Swap(false) {
 					diagnostic("active=false native_or_frame_lost")
 				}
 			}
@@ -151,7 +200,7 @@ func servePanel(panel *submission.Panel) error {
 
 const panelHTML = `<!doctype html><meta charset="utf-8"><title>Waza · 会话绑定</title>
 <style>html{color-scheme:light dark;font:15px/1.65 'Microsoft YaHei UI',sans-serif}body{max-width:420px;margin:12vh auto;padding:24px}small{font:600 12px monospace;letter-spacing:1px;color:#0b9886}h1{font-size:23px}p{opacity:.76}button{background:#087667;padding:10px 24px;color:white;border:0;border-radius:8px;cursor:pointer;font:inherit}strong{display:block;margin:20px auto}</style>
-<small>WAZA / CLIENT-043</small><h1>当前测试对话</h1>
+<small>WAZA · CODEX</small><h1>当前对话</h1>
 <p>切换对话、隐藏页面或切到其他应用后，请重新绑定。只有绑定期间才核对当前会话的本机提交。</p>
 <strong id="status">尚未绑定</strong><button id="bind">绑定此窗口</button>
 <script>
@@ -167,7 +216,7 @@ async function send(e=null,hide=false){
  if(!r.ok)throw 0;
  const ok=await r.json();
  if(n>applied){applied=n;statusLabel.textContent=ok?'已绑定 · 仅限当前对话':'尚未绑定';}
- }catch{closed=true;statusLabel.textContent='诊断已结束，可以关闭此页。';button.disabled=true}finally{busy=false}
+ }catch{closed=true;statusLabel.textContent='连接已结束，可以关闭此页。';button.disabled=true}finally{busy=false}
 }
 button.onclick=e=>{if(e.isTrusted&&document.hasFocus())send(e)};
 document.onvisibilitychange=()=>send(null,true);
