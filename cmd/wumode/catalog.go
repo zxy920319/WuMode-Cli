@@ -21,7 +21,7 @@ var commands = []commandHelp{
 	{"commands", "--json", "List CLI entry points, independent of grants"},
 	{"guide", "[TOPIC]", "Read one bundled workflow offline or list topics"},
 	{"describe", "OPERATION [--schema]", "Read a local contract, not live permissions"},
-	{"brief", "[--ticket KEY]", "Read a project or ticket summary without claiming work"},
+	{"brief", "[--ticket KEY] [--intent overview|idea|implement|debug|review|retro]", "Read a project or ticket summary without claiming work"},
 	{"init", "[--list | --show-binding]", "Inspect projects or bind this checkout"},
 	{"setup", "--plan | --apply | --pr-template", "Configure checkout workflow hints"},
 	{"connect", "URL [BRANCH]", "Request registration with a Hub"},
