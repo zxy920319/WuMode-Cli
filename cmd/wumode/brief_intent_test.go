@@ -2,8 +2,10 @@ package main
 
 import (
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/zxy920319/WuMode-Cli/internal/remote"
@@ -131,6 +133,37 @@ func TestIntentBrief(t *testing.T) {
 			}
 			if tc == intent {
 				t.Logf("BRIEF_SAMPLE %s %s", intent, text)
+				if os.Getenv("WUMODE_TEST_BRIEF_PAIRS") == "1" {
+					// Alternate order. Each arm uses the same fixed project and ticket.
+					for i := 0; i < 6; i++ {
+						for j := 0; j < 2; j++ {
+							mode := ""
+							if (i+j)%2 == 1 {
+								mode = intent
+							}
+							// Batch fast projections to avoid sub-tick Windows measurements.
+							var encoded []byte
+							const repeats = 100
+							started := time.Now()
+							for range repeats {
+								h.reads, views = 0, 0
+								reply, e := readBriefIntent(h.project, projectAccess{}, key, mode, call)
+								if e != nil {
+									t.Fatal(e)
+								}
+								encoded, err = json.Marshal(reply)
+								if err != nil {
+									t.Fatal(err)
+								}
+							}
+							elapsed := time.Since(started) / repeats
+							if strings.Contains(string(encoded), "sensitive-value") {
+								t.Fatal("unsafe fixture")
+							}
+							t.Logf("PAIR_SAMPLE %s %t %d %s", intent, mode != "", elapsed.Nanoseconds(), encoded)
+						}
+					}
+				}
 			}
 		})
 	}

@@ -242,6 +242,21 @@ Recent and TicketKeys from overview, limits next to five candidates and
 otherwise preserves standard read fields outside the handoff projection.
 Use capabilities filtering or brief for narrower reads.
 
+### Project guidance on demand
+
+Keep plain `brief` for identification. For current objectives and exceptions
+use `brief --intent overview` or `brief --ticket KEY --intent implement`.
+Check `unconfirmed` before using a summary. Run `guide brief` for other intents.
+An older Hub may have no structured guidance. Verify published sources directly.
+
+- `next --suggest` compares a bounded set without claiming work. Use `guide suggestions` for limitations.
+- `guide onboarding` covers the optional local preview and repository suggestions.
+- `guide decisions` selects a method for design tradeoffs, priorities or research.
+- `guide corrections` explains scoped reviews and feedback. The comparison needs a compatible Hub.
+- `guide milestone-child` describes normal child closure where available.
+
+See [M5 validation and rollout limits](docs/foundations-validation.md) for paired costs and tested versions.
+
 Compact preview and delta rows carry authority, state, source references,
 text and an optional block ID (defaults to the first locator). All indexes
 start at zero. Resolve each reference against `sources`, replacing `{id}`
