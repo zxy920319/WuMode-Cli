@@ -42,7 +42,10 @@ func inspect(r io.Reader) (observation, bool) {
 		return observation{}, false
 	}
 	var fixture int
-	switch strings.ReplaceAll(v.Prompt, "\r\n", "\n") {
+	// Codex Desktop can include a terminal newline in a submitted text
+	// item. Normalize the lab discriminator only, never the matcher input.
+	fixtureText := strings.ReplaceAll(v.Prompt, "\r\n", "\n")
+	switch strings.TrimSuffix(fixtureText, "\n") {
 	case "WAZA43-A":
 		fixture = 1
 	case "WAZA43-B":

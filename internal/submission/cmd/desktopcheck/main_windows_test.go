@@ -22,6 +22,11 @@ func TestFixturesOnly(t *testing.T) {
 	if _, ok := input("WAZA43-A", "SessionStart"); ok {
 		t.Fatal("not a submit")
 	}
+	for _, text := range []string{"WAZA43-A\n", "WAZA43-A\r\n"} {
+		if o, ok := input(text, "UserPromptSubmit"); !ok || o.Fixture != 1 {
+			t.Fatal("desktop terminal newline")
+		}
+	}
 	var l ledger
 	for i, text := range []string{"WAZA43-A", "WAZA43-B", "WAZA43-A\r\nWAZA43-B"} {
 		o, ok := input(text, "UserPromptSubmit")

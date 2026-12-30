@@ -534,7 +534,8 @@ in an isolated lab. Start `check.exe listen <fresh-uuid>`. Use a project-only
 review the project and hook separately. Never bypass trust. Neither command
 installs configuration. Retire the lab hook after the experiment.
 
-Only synthetic WAZA43-A, WAZA43-B or the two lines together qualify. When
+Only synthetic WAZA43-A, WAZA43-B or the two lines together qualify, with
+one optional terminal LF or CRLF in the diagnostic only. When
 offline the sampler exits without parsing. The local-only named pipe carries
 fixture number, native UUIDs and diagnostics in memory. Receiver output
 includes ordinal session numbers, repeated-turn flags and process correlation,
@@ -548,5 +549,7 @@ matching thread identifier on the inspected accessibility document, tabs,
 links or selected items. The main window's Shell property store had no keys.
 The exported experimental App Server schemas distinguish user items, but
 do not establish the visible window. The managed control socket refused
-connection on this machine. A CLI hook and synthetic binding cannot qualify
-the desktop. Navigation, replay and true end-to-end delivery remain open.
+connection on this machine. Two test conversations confirmed distinct
+native user item IDs, including two user items within one turn. Reading
+those test items after the fact cannot establish live delivery or visibility.
+A CLI hook and synthetic binding cannot qualify the desktop. Navigation, replay and true end-to-end delivery remain open.
