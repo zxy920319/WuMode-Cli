@@ -12,16 +12,15 @@ import (
 	"golang.org/x/sys/windows/registry"
 )
 
-// Match the per-user Deck MSI contract, including its legacy registry name.
-// This is diagnostic information only. Never open or launch a registered path.
+// Neither MSI registration is a source of executable paths for launch.
 func deckInventory() deckStatus { return deckRegistration(deckProcess) }
-func deckRegistration(lookup func(string) string) deckStatus {
-	k, err := registry.OpenKey(registry.CURRENT_USER, `Software\Witchup\DesktopPreview`, registry.QUERY_VALUE|registry.WOW64_64KEY)
-	if errors.Is(err, registry.ErrNotExist) {
-		return deckStatus{Installation: "not_installed", Process: "untracked"}
-	}
+
+type deckMSI struct{ version, dir, worker string }
+
+func readDeckMSI(key string) (deckMSI, error) {
+	k, err := registry.OpenKey(registry.CURRENT_USER, `Software\Witchup\`+key, registry.QUERY_VALUE|registry.WOW64_64KEY)
 	if err != nil {
-		return deckStatus{Installation: "unknown", Process: "unknown"}
+		return deckMSI{}, err
 	}
 	defer k.Close()
 	read := func(name string) string {
@@ -31,7 +30,45 @@ func deckRegistration(lookup func(string) string) deckStatus {
 		}
 		return s
 	}
-	return registeredDeck(read("InstallLocation"), read("Manifest"), read("Worker"), lookup)
+	if key == "WuMode042" {
+		return deckMSI{version: read("Version")}, nil
+	}
+	return deckMSI{version: read("Manifest"), dir: read("InstallLocation"), worker: read("Worker")}, nil
+}
+
+func deckRegistration(lookup func(string) string) deckStatus {
+	root, err := windows.KnownFolderPath(windows.FOLDERID_LocalAppData, 0)
+	if err != nil {
+		return deckStatus{Installation: "unknown", Process: "unknown"}
+	}
+	return resolveDeck(root, readDeckMSI, lookup)
+}
+
+var msiVersion = regexp.MustCompile(`^[0-9]{1,5}([.][0-9]{1,5}){2}$`)
+
+func resolveDeck(root string, read func(string) (deckMSI, error), lookup func(string) string) deckStatus {
+	current, ce := read("WuMode042")
+	legacy, le := read("DesktopPreview")
+	for _, err := range []error{ce, le} {
+		if err != nil && !errors.Is(err, registry.ErrNotExist) {
+			return deckStatus{Installation: "unknown", Process: "unknown"}
+		}
+	}
+	incomplete := deckStatus{Installation: "incomplete", Process: "unknown"}
+	if ce != nil && le != nil {
+		return deckStatus{Installation: "not_installed", Process: "untracked"}
+	}
+	if ce == nil {
+		if le == nil || !msiVersion.MatchString(current.version) {
+			return incomplete
+		}
+		dir := filepath.Join(root, "Programs", "WuMode "+current.version)
+		return registeredDeck(dir, current.version, current.version, lookup)
+	}
+	if !strings.EqualFold(strings.TrimRight(legacy.dir, `\/`), filepath.Join(root, "WuMode Preview")) {
+		return incomplete
+	}
+	return registeredDeck(legacy.dir, legacy.version, legacy.worker, lookup)
 }
 
 func registeredDeck(dir, version, worker string, lookup func(string) string) deckStatus {
