@@ -911,6 +911,8 @@ func main() {
 
 func approvalRequest(in *remote.Request) error {
 	var c struct {
+		CompletedMerges                                         map[string]string `json:",omitempty"`
+		Commits                                                 []string          `json:",omitempty"`
 		Release, Product, Version, Environment, Scope, Evidence string
 		Tickets                                                 []string
 		Action, Stage                                           string
@@ -919,6 +921,26 @@ func approvalRequest(in *remote.Request) error {
 	dec.DisallowUnknownFields()
 	if in.Key == uuid.Nil || in.Version < 1 || in.Kind != "" || dec.Decode(&c) != nil || c.Action != "" || c.Stage != "" || c.Release == "" || c.Product == "" || c.Version == "" || c.Environment == "" || c.Scope == "" || len(c.Tickets) == 0 || strings.TrimSpace(c.Evidence) == "" {
 		return invalid
+	}
+	if c.CompletedMerges != nil || c.Commits != nil {
+		valid := func(s string) bool {
+			return len(s) == 40 && strings.Trim(s, "0123456789abcdef") == "" && s != strings.Repeat("0", 40)
+		}
+		if len(c.CompletedMerges) == 0 || len(c.Commits) != 1 || !valid(c.Commits[0]) {
+			return invalid
+		}
+		seen := make(map[string]bool)
+		for _, id := range c.Tickets {
+			if seen[id] {
+				return invalid
+			}
+			seen[id] = true
+		}
+		for id, sha := range c.CompletedMerges {
+			if !seen[id] || !valid(sha) {
+				return invalid
+			}
+		}
 	}
 	c.Action, c.Stage = "agent_approve", "approved"
 	in.Kind = "delivery"

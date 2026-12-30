@@ -102,3 +102,28 @@ func TestDeliveryApprovalRequest(t *testing.T) {
 		t.Fatal("accepted injected action")
 	}
 }
+
+func TestDelegatedRelease(t *testing.T) {
+	head, merge := strings.Repeat("a", 40), strings.Repeat("b", 40)
+	for _, tt := range []struct {
+		commits []string
+		done    map[string]string
+		ok      bool
+	}{
+		{[]string{head}, map[string]string{"A": merge}, true},
+		{nil, map[string]string{"A": merge}, false},
+		{[]string{head}, nil, false},
+		{[]string{head}, map[string]string{"B": merge}, false},
+		{[]string{head}, map[string]string{"A": merge[:8]}, false},
+		{[]string{head, merge}, map[string]string{"A": merge}, false},
+	} {
+		raw, _ := json.Marshal(map[string]any{"Release": "r", "Product": "Deck", "Version": "1", "Environment": "local", "Scope": "build", "Evidence": "user delegated release", "Tickets": []string{"A"}, "Commits": tt.commits, "CompletedMerges": tt.done})
+		in := remote.Request{Version: 1, Key: uuid.New(), Task: raw}
+		if (approvalRequest(&in) == nil) != tt.ok {
+			t.Fatalf("unexpected result %+v", tt)
+		}
+		if tt.ok && (!strings.Contains(string(in.Task), merge) || !strings.Contains(string(in.Task), head)) {
+			t.Fatal("missing consent scope")
+		}
+	}
+}
