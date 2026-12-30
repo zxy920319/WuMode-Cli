@@ -1,8 +1,136 @@
-# WuMode client
+# WuMode CLI
 
-WuMode client is the command-line client for WuMode. It ships the `wumode` executable, official Skills, session identity, local device credentials, and the protocol types the CLI needs to talk to Hub.
+Connect a coding agent to [WuMode Hub](https://github.com/zxy920319/WuMode-Hub) from a project checkout. Read a handoff, check requirement changes and report progress without copying credentials into the repository.
 
-Hub remains the authority for the HTTPS protocol, permissions, and server-side checks. This repository copies the client-facing contract so the CLI can build and test without Hub source.
+[Build and test](#build-and-test) · [Install](#install) · [Ticket handoff](#read-a-ticket-handoff) · [Memory](#memory-commands) · [Diagnostics](#read-only-diagnostics-by-project)
+
+## Connect an authorized checkout
+
+With `wumode` on PATH, open the target repository and inspect the projects available to this device.
+
+```powershell
+wumode projects --access
+wumode init --list
+wumode init
+```
+
+If several projects match, use `wumode init --project-id <UUID>` to select one. Check the returned project and follow the JSON `next` field. Initialization writes the local binding to `.wumode/config.json` and reuses existing authorization. Hub checks permissions on each operation.
+
+## Repository scope
+
+This repository ships the Go executable, official Skills and a copy of the client protocol types. You can build and test it independently of the Hub checkout.
+
+## Build and test
+
+```bash
+go test ./...
+go build -trimpath -o wumode.exe ./cmd/wumode
+```
+
+`go test ./cmd/wumode` skips the Docker Hub fixture unless `WUMODE_TEST_REMOTE=1` and `WUMODE_TEST_HUB_ROOT` points at a Hub checkout that contains `cmd/core`. The previous `WITCHUP_TEST_*` names are still accepted. Pass `WUMODE_TEST_CLIENT_EXE` to run a specific client binary. `TestDPAPICompatWindows` also needs `WUMODE_TEST_CLIENT_EXE_OLD` for the previous client executable.
+
+## Secrets
+
+Do not commit device credentials, grants, tokens, personal hostnames, or local profile directories. `.dpapi` files stay in the user config directory.
+
+## Install
+
+Do not replace an existing PATH client unless you intend to switch the installed binary. Build into a separate directory first, then run `wumode.exe doctor`.
+
+## Memory commands
+
+With the selected device and project prefix run `memory status` first.
+Use `memory work` for JSON commands on stdin, as described in the
+[bundled guide](cmd/wumode/skills/wumode-memory/guide.md).
+Use `memory local-charter` after Hub activates local Git. A Hub without
+this capability still supports `memory charter` with an independently
+verified commit. Do not silently skip verification.
+
+The owner can use `wumode memory owner https://your-hub` without a project.
+Send one envelope such as `{"Command":{"Action":"list","Query":"design"}}`
+via stdin. The command uses an ephemeral owner session on the configured
+HTTPS origin. Password-based installations accept Password in the envelope
+from protected stdin only. Never put it in command arguments or shell history.
+For a project action set EnableProjectMemory to true in the envelope and
+Project to its UUID inside Command. This opts in for that session only.
+
+Save requires ID, RequestID (different UUIDs), Revision (0 to add), Title,
+Body and Category (preference, habit, goal, note). Use history with ID, then
+save with the latest revision to restore an earlier entry. For diff and
+export supply Entries with ID and Revision. For preview supply Filename
+and base64 Data. Repeat those fields on import with Preview, Selected
+(zero-based) and RequestID. Use organize then apply for duplicate cleanup.
+Use Confirm only for reviewed replacements or irreversible forget.
+Read activity and pending before deciding on candidates. A lost response
+can be reconciled via receipt with Receipt equal to the original RequestID.
+
+## Business operations
+
+Run `wumode capabilities` with your existing device and project selection.
+For an entry such as `manage business workspace.records`, keep that selection
+and run `wumode business workspace.records`. Read the result in `context`.
+Pass filters as a single JSON object on stdin, for example in PowerShell
+
+```powershell
+'{"input":{"From":"2026-12-01","Days":7}}' | wumode business calendar.personal.agenda
+```
+
+Writes also require an outer `request_id` UUID. Keep it with the original input.
+The Hub uses existing workspace access for daily operations, including binding
+an accessible GitHub repository. Verify the resulting object. For an interrupted
+write, follow the [recovery steps](PROTOCOL.md#direct-writes-and-recovery).
+
+## Interactive automation
+
+Use `wumode capabilities` for current access and `wumode automation discover` for
+active project revisions. An empty discovery result can mean there is no active
+mapping. With business access, no extra manager or per-revision approval is
+needed. Unattended Assistant delegation remains independent.
+
+Use the same project and device flags as for other commands. Pipe one JSON object
+to `automation <action>` or `automation admin <kind>`. The CLI wraps the existing
+`manage` automation request, preserving the top-level `request_id`. The response
+is in `context`. For example, `automation admin impact` takes a prompt or combo
+`id`, and `automation admin runs` takes `ticket_id` and an optional `offset`.
+
+Use `admin catalog`, `admin get`, `admin draft`, `admin preview`, `admin publish`,
+then preview the revision before `admin select`. Supply the current version and
+preview where required. For `automation invoke` supply `definition_id`,
+`ticket_id` and a fresh UUID as `request_id`. If interrupted, use
+`automation reconcile` with that original request ID before retrying.
+`automation admin run` wraps a nested `request` for monitoring or control.
+Only the assigned session can submit the current step. Owner confirmation
+and external delivery policy still apply. The generic `manage` form remains
+available for existing integrations.
+
+### Move the associated local product profiles
+
+Use the same explicit device and project prefix as above. Save the original Hub identity with `hub remember` before the outage. Preview first, review the project, device, CLI build and product results, then confirm once.
+
+```text
+wumode --project <UUID> hub products https://old.example https://new.example
+wumode --project <UUID> hub products https://old.example https://new.example --confirm
+wumode --project <UUID> hub products https://old.example https://new.example memory --confirm
+wumode --project <UUID> memory status
+```
+
+Read every entry under `products` even on exit 0. The CLI profile is saved first. Memory uses this project. Vault uses this device across projects. Both require their own credential checks against the verified target. No job, pairing or delivery is dispatched. A linked Vault 0.0.8 profile must remain the same file. A conflicting independent configuration is preserved.
+
+- `verified_preview`, `applied` and `unchanged` refer to the profile. For retries use the original order of addresses and specify `memory` or `vault`. Resolve a lock or changed file before retrying. For `retry_compatibility`, retry Vault and check the legacy link.
+- `not_configured` only describes this slot. `unauthorized` requires an owner check. For `verification_unavailable`, check TLS, Hub version and connectivity. Leave other bindings and incompatible paths untouched.
+- If you use Deck, start in **Change Hub address** in Deck. A compatible build calls the same preview, asks once, updates its own receiver, then checks the project and reports each result. Retry only the failed connection. Running the CLI alone leaves Deck at `refresh_required`. Verify with `projects --access-read-only` and explicit `status` after refresh and restart.
+- `deck_inventory` reports the current Windows user's MSI registration and the matching host in this session. `registered_version` comes from matching manifest and worker entries. A running process is no proof of connectivity. `not_installed` means no per-user MSI registration, with portable copies untracked. Incomplete metadata or denied process queries stay explicit. This check never launches a registered path or returns local paths. Memory and Vault use the reported client version and their own product grants.
+- To return to the original address, stop writes and reconcile both sides first. Reverse the addresses and preview again. The original must still pass identity and authorization checks.
+
+## Read-only diagnostics by project
+
+Run `wumode doctor --json` in your agent session. Inspect `projects` for current, verified routes and granted scopes, then follow the matching `checks[].next_action`. Use `wumode --project <UUID> doctor --json` to check a single binding, keeping the original device prefix when required. For Cursor retain `--session cursor:<current-session>` before project flags. The PowerShell commands refer to the original full session value as WUMODE_SESSION_ID so shared output contains no conversation ID. Check that value before use or keep your original prefix.
+
+No route is chosen on ambiguity. A denied or expired grant requires checking the device in Hub Access. Offline and incompatible protocol results have separate remedies. No host event receipt means hook health is unknown. A working manual query remains usable. This mode does not pick up credentials, launch an agent, run init or change the default project.
+
+## Check requirement changes
+
+Run `wumode --project <UUID> requirements <ticket-UUID>` after creating a ticket or revising a decision. Keep the original device and session flags. Check `effective`, `history`, `review`, `candidates` and `blockers` before proposing any change. An older Hub returns unknown. The command only reads. Partial overlap and a similar title leave the original requirement in effect. Use the Hub requirement history contract for explicitly authorized decisions.
 
 ## Move a Windows CLI binding
 
@@ -198,114 +326,6 @@ To remove this baseline locally, even offline, run the following command.
 @{baseline_id=$saved.baseline_id} | ConvertTo-Json -Compress | wumode context-baseline forget
 ```
 
-## Build and test
+## License
 
-```bash
-go test ./...
-go build -trimpath -o wumode.exe ./cmd/wumode
-```
-
-`go test ./cmd/wumode` skips the Docker Hub fixture unless `WUMODE_TEST_REMOTE=1` and `WUMODE_TEST_HUB_ROOT` points at a Hub checkout that contains `cmd/core`. The previous `WITCHUP_TEST_*` names are still accepted. Pass `WUMODE_TEST_CLIENT_EXE` to run a specific client binary. `TestDPAPICompatWindows` also needs `WUMODE_TEST_CLIENT_EXE_OLD` for the previous client executable.
-
-## Secrets
-
-Do not commit device credentials, grants, tokens, personal hostnames, or local profile directories. `.dpapi` files stay in the user config directory.
-
-## Install
-
-Do not replace an existing PATH client unless you intend to switch the installed binary. Build into a separate directory first, then run `wumode.exe doctor`.
-
-## Memory commands
-
-With the selected device and project prefix run `memory status` first.
-Use `memory work` for JSON commands on stdin, as described in the
-[bundled guide](cmd/wumode/skills/wumode-memory/guide.md).
-Use `memory local-charter` after Hub activates local Git. A Hub without
-this capability still supports `memory charter` with an independently
-verified commit. Do not silently skip verification.
-
-The owner can use `wumode memory owner https://your-hub` without a project.
-Send one envelope such as `{"Command":{"Action":"list","Query":"design"}}`
-via stdin. The command uses an ephemeral owner session on the configured
-HTTPS origin. Password-based installations accept Password in the envelope
-from protected stdin only. Never put it in command arguments or shell history.
-For a project action set EnableProjectMemory to true in the envelope and
-Project to its UUID inside Command. This opts in for that session only.
-
-Save requires ID, RequestID (different UUIDs), Revision (0 to add), Title,
-Body and Category (preference, habit, goal, note). Use history with ID, then
-save with the latest revision to restore an earlier entry. For diff and
-export supply Entries with ID and Revision. For preview supply Filename
-and base64 Data. Repeat those fields on import with Preview, Selected
-(zero-based) and RequestID. Use organize then apply for duplicate cleanup.
-Use Confirm only for reviewed replacements or irreversible forget.
-Read activity and pending before deciding on candidates. A lost response
-can be reconciled via receipt with Receipt equal to the original RequestID.
-
-## Business operations
-
-Run `wumode capabilities` with your existing device and project selection.
-For an entry such as `manage business workspace.records`, keep that selection
-and run `wumode business workspace.records`. Read the result in `context`.
-Pass filters as a single JSON object on stdin, for example in PowerShell
-
-```powershell
-'{"input":{"From":"2026-12-01","Days":7}}' | wumode business calendar.personal.agenda
-```
-
-Writes also require an outer `request_id` UUID. Keep it with the original input.
-The Hub uses existing workspace access for daily operations, including binding
-an accessible GitHub repository. Verify the resulting object. For an interrupted
-write, follow the [recovery steps](PROTOCOL.md#direct-writes-and-recovery).
-
-## Interactive automation
-
-Use `wumode capabilities` for current access and `wumode automation discover` for
-active project revisions. An empty discovery result can mean there is no active
-mapping. With business access, no extra manager or per-revision approval is
-needed. Unattended Assistant delegation remains independent.
-
-Use the same project and device flags as for other commands. Pipe one JSON object
-to `automation <action>` or `automation admin <kind>`. The CLI wraps the existing
-`manage` automation request, preserving the top-level `request_id`. The response
-is in `context`. For example, `automation admin impact` takes a prompt or combo
-`id`, and `automation admin runs` takes `ticket_id` and an optional `offset`.
-
-Use `admin catalog`, `admin get`, `admin draft`, `admin preview`, `admin publish`,
-then preview the revision before `admin select`. Supply the current version and
-preview where required. For `automation invoke` supply `definition_id`,
-`ticket_id` and a fresh UUID as `request_id`. If interrupted, use
-`automation reconcile` with that original request ID before retrying.
-`automation admin run` wraps a nested `request` for monitoring or control.
-Only the assigned session can submit the current step. Owner confirmation
-and external delivery policy still apply. The generic `manage` form remains
-available for existing integrations.
-
-### Move the associated local product profiles
-
-Use the same explicit device and project prefix as above. Save the original Hub identity with `hub remember` before the outage. Preview first, review the project, device, CLI build and product results, then confirm once.
-
-```text
-wumode --project <UUID> hub products https://old.example https://new.example
-wumode --project <UUID> hub products https://old.example https://new.example --confirm
-wumode --project <UUID> hub products https://old.example https://new.example memory --confirm
-wumode --project <UUID> memory status
-```
-
-Read every entry under `products` even on exit 0. The CLI profile is saved first. Memory uses this project. Vault uses this device across projects. Both require their own credential checks against the verified target. No job, pairing or delivery is dispatched. A linked Vault 0.0.8 profile must remain the same file. A conflicting independent configuration is preserved.
-
-- `verified_preview`, `applied` and `unchanged` refer to the profile. For retries use the original order of addresses and specify `memory` or `vault`. Resolve a lock or changed file before retrying. For `retry_compatibility`, retry Vault and check the legacy link.
-- `not_configured` only describes this slot. `unauthorized` requires an owner check. For `verification_unavailable`, check TLS, Hub version and connectivity. Leave other bindings and incompatible paths untouched.
-- If you use Deck, start in **Change Hub address** in Deck. A compatible build calls the same preview, asks once, updates its own receiver, then checks the project and reports each result. Retry only the failed connection. Running the CLI alone leaves Deck at `refresh_required`. Verify with `projects --access-read-only` and explicit `status` after refresh and restart.
-- `deck_inventory` reports the current Windows user's MSI registration and the matching host in this session. `registered_version` comes from matching manifest and worker entries. A running process is no proof of connectivity. `not_installed` means no per-user MSI registration, with portable copies untracked. Incomplete metadata or denied process queries stay explicit. This check never launches a registered path or returns local paths. Memory and Vault use the reported client version and their own product grants.
-- To return to the original address, stop writes and reconcile both sides first. Reverse the addresses and preview again. The original must still pass identity and authorization checks.
-
-## Read-only diagnostics by project
-
-Run `wumode doctor --json` in your agent session. Inspect `projects` for current, verified routes and granted scopes, then follow the matching `checks[].next_action`. Use `wumode --project <UUID> doctor --json` to check a single binding, keeping the original device prefix when required. For Cursor retain `--session cursor:<current-session>` before project flags. The PowerShell commands refer to the original full session value as WUMODE_SESSION_ID so shared output contains no conversation ID. Check that value before use or keep your original prefix.
-
-No route is chosen on ambiguity. A denied or expired grant requires checking the device in Hub Access. Offline and incompatible protocol results have separate remedies. No host event receipt means hook health is unknown. A working manual query remains usable. This mode does not pick up credentials, launch an agent, run init or change the default project.
-
-## Check requirement changes
-
-Run `wumode --project <UUID> requirements <ticket-UUID>` after creating a ticket or revising a decision. Keep the original device and session flags. Check `effective`, `history`, `review`, `candidates` and `blockers` before proposing any change. An older Hub returns unknown. The command only reads. Partial overlap and a similar title leave the original requirement in effect. Use the Hub requirement history contract for explicitly authorized decisions.
+First-party work in this version is available under the [MIT + No Capture License 1.1](LICENSE) (`LicenseRef-MITNC-1.1`), a source-available license. Third-party materials retain their own licenses. For earlier versions, see the license shipped with that version.
