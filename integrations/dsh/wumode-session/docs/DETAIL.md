@@ -18,7 +18,9 @@ specific agent's next model request with `agent.inject()`. It uses a private
 - Requires `wumode` on PATH. `WUMODE_CLI` may point to another executable.
 - The CLI call has a five second timeout. Missing CLI, timeout and init failures
   add a short "WuMode not ready" pointer instead of blocking agent creation.
-- It only runs init and returns a pointer. It does not call `next`, create or
+- It performs a read-only startup check and returns a short pointer to Brief.
+  The legacy next field remains for scripts. Only use candidates for requested
+  changes. Startup does not bind the checkout, call `brief` or `next`, create or
   prepare tickets, load ticket-rubric, claim work, connect an account, or load
   skills.
 - If the session header has no cwd, the plugin does nothing.

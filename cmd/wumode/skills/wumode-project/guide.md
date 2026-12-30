@@ -3,9 +3,10 @@
 
 Run `wumode init` once for a new checkout or Agent. It resolves an authorized
 Hub project, checks the scopes needed to start and finish tickets, and writes the
-local `.wumode/config.json` identity without storing credentials. Follow the
-JSON `next` on success, usually `wumode next`, to see current work; read
-`overview` and published instructions before project work. On a non-zero exit,
+local `.wumode/config.json` identity without storing credentials. For questions use
+`brief --intent overview` or `overview`. Only for requested changes, check current
+instructions, then use `next` for candidates and verify context, ownership and
+dependencies. For optional local hints see `wumode guide onboarding`. On failure,
 follow the `Next step:` on stderr. List authorized candidates with
 `wumode init --list`, then use `wumode init --project-id <uuid>` to pick one and
 `--relink` only to deliberately replace an existing binding. Init never creates

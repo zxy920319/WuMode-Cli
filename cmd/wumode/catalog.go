@@ -23,7 +23,7 @@ var commands = []commandHelp{
 	{"describe", "OPERATION [--schema]", "Read a local contract, not live permissions"},
 	{"brief", "[--ticket KEY] [--intent overview|idea|implement|debug|review|retro]", "Read a project or ticket summary without claiming work"},
 	{"init", "[--list | --show-binding]", "Inspect projects or bind this checkout"},
-	{"setup", "--plan | --apply | --pr-template", "Configure checkout workflow hints"},
+	{"setup", "[--pr-template] [--project-id UUID] --plan | --apply DIGEST | --suggest", "Configure checkout workflow hints"},
 	{"connect", "URL [BRANCH]", "Request registration with a Hub"},
 	{"config", "URL PROJECT [CA]", "Configure a local connection"},
 	{"login", "", "Read a credential from protected stdin"},
