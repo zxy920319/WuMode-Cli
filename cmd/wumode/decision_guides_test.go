@@ -6,6 +6,22 @@ import (
 	"testing"
 )
 
+func TestClarifyEntry(t *testing.T) {
+	var out strings.Builder
+	if err := guideCommand([]string{"clarify"}, &out); err != nil {
+		t.Fatal(err)
+	}
+	for _, term := range []string{"brief --intent clarify", "ONE concrete question", "ordinary chat", "defer", "explicit authorization", "Never interpret silence"} {
+		if !strings.Contains(out.String(), term) {
+			t.Fatal(term)
+		}
+	}
+	skill, err := fs.ReadFile(modules, "skills/wumode-project/SKILL.md")
+	if err != nil || !strings.Contains(string(skill), "guide clarify") || !strings.Contains(workflowHint, "guide clarify") {
+		t.Fatal("unreachable clarification")
+	}
+}
+
 func TestDecisionGuides(t *testing.T) {
 	for topic, trigger := range map[string]string{"design-principles": "exception", "project-goals": "baseline", "empirical-research": "stopping rule", "decisions": "For a lookup"} {
 		var b strings.Builder
