@@ -158,7 +158,7 @@ func (d hostRepair) Plan(o doctorObservation) (repairPlan, error) {
 		if _, err := exec.LookPath("wumode.exe"); err == nil {
 			return repairPlan{}, modified
 		}
-	} else if currentIdentity(d.native).Agent != "cursor" {
+	} else if currentIdentity(d.native).Agent != "cursor" && (o.Operation != "cursor.hook" || o.Code != "HOOK_MISSING") {
 		return repairPlan{}, invalid
 	}
 	return repairPlan{Resource: d.op, Before: "absent", Expected: pin.Digest}, nil

@@ -40,7 +40,7 @@ var commands = []commandHelp{
 	{"status", "", "Check the active identity and authorization"},
 	{"capabilities", "[--for OP[,OP...]]", "Read live Hub operations and prerequisites"},
 	{"sync-access", "", "Pick up pending access for the current device"},
-	{"doctor", "[operations | --for OP | repair (--for OP | --all) [--run-id UUID] | status|resume|cancel UUID | history | protect|forget --for cli|hook] [--json]", "List checks with doctor operations. Only repair/resume execute fixes"},
+	{"doctor", "[operations | --for OP | repair (--for OP | --all) [--run-id UUID] | status|resume|cancel UUID | history | protect|forget --for cli|hook|workspace.open] [--json]", "List checks with doctor operations. Only repair/resume execute fixes"},
 	{"hub", "location | remember | relocate | products | discover | discovery", "Inspect or change the Hub address"},
 	{"skill", "list | status | diff | verify | sync [--check] | install | update [NAME]", "Inspect or synchronize bundled skills"},
 	{"overview", "", "Read project information and published requirements"},

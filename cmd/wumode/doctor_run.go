@@ -76,6 +76,8 @@ func (t doctorTarget) engine() repairEngine {
 			return skillInstall{t.home}
 		case "memory.status", "memory.local-charter":
 			return memoryReconnect{t}
+		case "cursor.hook":
+			return hostRepair{t, "hook"}
 		case "hook", "cli":
 			return hostRepair{t, op}
 		}
@@ -173,6 +175,11 @@ func (t doctorTarget) runCommand(args []string, out io.Writer) error {
 		switch {
 		case slices.Equal(args, []string{"--all"}):
 			ops = []string{"skills", "hook", "cli", "deck.capabilities", "workspace.open"}
+			if currentIdentity(t.native).Agent != "cursor" {
+				if _, err := (hostRepair{t, "hook"}).loadPin(); err == nil {
+					ops = append(ops, "cursor.hook")
+				}
+			}
 			if t.scope.Project != uuid.Nil {
 				ops = append(ops, "status", "capabilities", "memory.local-charter", "memory.status", "repository")
 			}
@@ -230,7 +237,7 @@ func (t doctorTarget) runCommand(args []string, out io.Writer) error {
 				impact = "Connect to the previously trusted standalone service only when idle."
 			case "memory.status", "memory.local-charter":
 				impact = "Reconnect a previously moved local Memory binding to the verified Hub."
-			case "cli", "hook":
+			case "cli", "hook", "cursor.hook":
 				impact = "Restore an explicitly protected local registration if missing."
 			}
 			j.Run.Items = append(j.Run.Items, repairItem{Operation: op, Key: uuid.New(), State: "pending", Executor: "client", Rollback: "none", Impact: impact})
@@ -365,6 +372,9 @@ func (e repairEngine) step(j *repairJournal, item *repairItem) error {
 		return nil
 	}
 	resource := op
+	if op == "cursor.hook" {
+		resource = "hook"
+	}
 	if strings.HasPrefix(op, "memory.") {
 		resource = "memory"
 	}
@@ -448,7 +458,7 @@ func (e repairEngine) step(j *repairJournal, item *repairItem) error {
 	}
 	item.After = &after
 	version, vErr := driver.Version(p)
-	if op == "hook" && item.State != "rolling_back" && !e.target.cancelled(j.Run.ID) && after.Reason == "no_event_receipt" && vErr == nil && version == p.Expected {
+	if (op == "hook" || op == "cursor.hook") && item.State != "rolling_back" && !e.target.cancelled(j.Run.ID) && after.Reason == "no_event_receipt" && vErr == nil && version == p.Expected {
 		item.State = "awaiting_event"
 		item.Reason = "resume_after_next_session_start"
 		return nil
