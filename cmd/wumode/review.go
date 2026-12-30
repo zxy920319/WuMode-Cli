@@ -67,6 +67,9 @@ func reviewCommand(p profile, device uuid.UUID, args []string, in io.Reader, out
 	if err != nil || int64(len(raw)) > limit {
 		return invalid
 	}
+	if args[0] == "corrections" {
+		return correctionReview(p, device, raw, out)
+	}
 	v, key, err := parseReview(args[0], raw)
 	if err != nil {
 		return err

@@ -54,7 +54,7 @@ var commands = []commandHelp{
 	{"manage", "", "Run a Hub operation by JSON kind on stdin"},
 	{"business", "OPERATION", "Run a business operation with JSON input"},
 	{"automation", "ACTION | admin KIND", "Discover or run automation"},
-	{"review", "get | create | revise", "Read or update retrospective reports"},
+	{"review", "get | create | revise | corrections", "Read or update retrospective reports"},
 	{"memory", "COMMAND", "Use project Memory with an explicit project. Run memory sources to check rule origins without private text"},
 	{"vault", "COMMAND", "Use Vault with an explicit project"},
 	{"files", "", "Read or change files by JSON kind on stdin"},
