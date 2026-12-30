@@ -11,6 +11,66 @@ import (
 	"github.com/zxy920319/WuMode-Cli/internal/remote"
 )
 
+// A proposed change to an adopted rule must stay separate from the
+// published exception, including in the compact view used by Skills.
+func TestClarifyKeepsPublishedOverrideSeparateFromDraft(t *testing.T) {
+	h := fixtureHub(t)
+	who := readerIdentity{Project: h.project, Device: h.device, Session: h.session, Foundations: "available", Draft: "available"}
+	const reason = "The owner approved an exception for archived reports"
+	const proposal = "Include all reports"
+	call := func(action string, in remote.Request) (remote.Response, error) {
+		r := remote.Response{Device: h.device, Session: h.session}
+		switch action + "/" + in.Kind {
+		case "overview/":
+			r.Context = wireJSON(summaryFields{"ID": h.project, "Name": "Reports", "Goal": "Count reports"})
+		case "manage/foundations":
+			rule := summaryFields{"scope": "project", "decision": "boundary", "value": "Only reviewed reports",
+				"overridable": true, "override_reason": reason}
+			source := summaryFields{"kind": "charter.inherited", "document_id": uuid.New(), "source_project": uuid.New(),
+				"revision": 2, "adoption": 1, "fixed": true, "format": "structured", "guide": summaryFields{"rules": []any{rule}}}
+			r.Context = wireJSON(summaryFields{"project_id": h.project, "project_revision": 1, "version": 1,
+				"description": "Count reports", "status": "available", "sources": []any{source}})
+		case "manage/foundation_draft":
+			r.Context = wireJSON(draftView{Project: h.project, Version: 1, Locked: []string{},
+				Items: map[string]draftAnswer{"boundary": {Text: proposal, Source: "suggestion", State: "pending"}}})
+		default:
+			t.Fatalf("unexpected request %s/%s", action, in.Kind)
+		}
+		return r, nil
+	}
+	b, err := loadCheckedBrief(who, "overview", "", "clarify", call)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw := wireJSON(b)
+	var compact strings.Builder
+	if err := compactBrief(raw, &compact); err != nil {
+		t.Fatal(err)
+	}
+	for mode, data := range map[string]string{"json": string(raw), "compact": compact.String()} {
+		var got struct {
+			Verified struct {
+				Guidance      struct{ Rules []briefRule }
+				Clarification struct {
+					Candidate   string
+					Unpublished draftView
+				}
+			}
+		}
+		if err := json.Unmarshal([]byte(data), &got); err != nil {
+			t.Fatal(err)
+		}
+		rules := got.Verified.Guidance.Rules
+		if len(rules) != 1 || rules[0].Value != "Only reviewed reports" || !rules[0].Overridable || rules[0].OverrideReason != reason {
+			t.Fatalf("%s lost published rule or override evidence: %+v", mode, rules)
+		}
+		c := got.Verified.Clarification
+		if c.Candidate != "tradeoff" || c.Unpublished.Items["boundary"].Text != proposal || strings.Count(data, proposal) != 1 {
+			t.Fatalf("%s repeated a resolved question or promoted a pending suggestion", mode)
+		}
+	}
+}
+
 func TestIntentOptions(t *testing.T) {
 	for intent := range briefFocus {
 		k, v, err := briefOptions([]string{"brief", "--intent", intent, "--ticket", "OLD-17"})
