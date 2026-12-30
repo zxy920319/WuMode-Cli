@@ -319,6 +319,9 @@ func run(args []string, dir, native string, stdin io.Reader, stdout io.Writer) e
 	if handled, err := offlineHelp(args, stdout); handled {
 		return err
 	}
+	if len(args) > 0 && args[0] == "prompt-submit" {
+		return promptSubmitCommand(args[1:], stdin, stdout)
+	}
 	if len(args) > 0 && args[0] == "deck" {
 		return deckCommand(dir, args[1:], stdin, stdout)
 	}

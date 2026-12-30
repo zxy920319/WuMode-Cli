@@ -471,3 +471,129 @@ Match the request ID and snapshot. `context_binding.mode` records the request,
 unconfirmed. Reuse the same request ID and input after a lost response.
 The existing `compile-context` modes preview, pointer, full and delta
 remain separate from execution modes.
+
+## PromptSubmitted v1 (local adapter preview)
+
+Run `wumode prompt-submit capabilities` offline. Unbound sources report `copy_only`.
+On Windows the desktop source also advertises opt-in `thread_panel_v1`.
+The diagnostic `inspect` consumes one native event on stdin (maximum 2 MiB).
+It never publishes, opens transcripts, supplies model context or installs a hook.
+
+```powershell
+'{"hook_event_name":"UserPromptSubmit","session_id":"00112233-4455-4677-8899-aabbccddeeff","turn_id":"11112233-4455-4677-8899-aabbccddeeff","prompt":"synthetic"}' | wumode prompt-submit inspect
+```
+
+Expected result includes `valid_candidate=true`, `published=false` and
+`reason=target_unverified`. Never install this diagnostic as a hook.
+[Codex hooks](https://developers.openai.com/codex/hooks/) provide a session,
+turn and prompt before model processing. Other hooks may still reject a turn.
+Activity keeps its original heartbeat semantics.
+
+The executable host examples are `TestLocalOnly` and `TestDesktopJoin` in
+`internal/submission`. They use synthetic trusted host bindings. The Windows
+diagnostic below cannot create one. A production host must prove the native
+source, manual origin, active thread and unique window activation. A title,
+PID, foreground window or field from hook JSON cannot establish this.
+Never take a target from the Hub or forward the event to activity.
+
+For desktop, require a live project-scoped async hook and an independent
+native item. The Windows host uses [App Server](https://developers.openai.com/codex/app-server/)
+over private local stdio. It verifies the root thread and working directory
+before binding. A hook for the bound session authorizes a bounded lookup
+of that turn only via `thread/items/list`. Compare a unique fresh user item
+with a client ID, native ID, timestamp and exactly one text part to the
+transient salted digest of the submitted text. No background history scan.
+History never starts a submission. An absent, delayed or ambiguous item
+fails closed. `Candidate.Corroborate` is the alternative for an owning host
+with direct `item/started` notifications. Neither check replaces the later
+Waza body match in Deck.
+
+A steer may share a turn. Desktop submission_id is a UUIDv8 from the first
+16 bytes of SHA-256 over `codex/item/v1`, thread, turn and native item ID
+separated by single zero bytes (UTF-8, no trailing separator), with version
+and variant set. CLI preview retains the turn ID. No prompt or clientId is
+used for identity. The following fixture illustrates the metadata envelope.
+
+```json
+{"version":1,"kind":"PromptSubmitted","source":"codex-desktop","session_ref":"00112233-4455-4677-8899-aabbccddeeff","submission_id":"de5603d8-7a3d-8dae-bb90-c727a43a545b","submitted_at":"2026-01-01T10:00:00Z","target_ref":"window-generation","matching":"local_text"}
+```
+
+The consumer borrows `Local.TextIfCurrent(live, now)` for local matching.
+JSON omits text. Use an immutable window activation with a start and expiry.
+Issue a new reference on every navigation, focus change, reauthorization,
+window recreation or lease renewal, including return to the same conversation.
+Recheck authorization and `Local.Current` before display. Keep the original
+UTC timestamp. Deduplicate by source, session and submission ID. Drop stale
+events (two seconds), inactive bindings, cancellations before submit, child
+events, missing IDs or missing text. No queue for later playback. A disabled
+or busy receiver must never delay input. The adapter stays off until explicitly activated.
+
+### Isolated Windows diagnostic
+
+Build `go build -trimpath -o check.exe ./internal/submission/cmd/desktopcheck`
+in an isolated lab. Start `check.exe listen <fresh-uuid>`. Use a project-only
+`UserPromptSubmit` command calling the same absolute executable with
+`sample <same-uuid>`, async enabled and timeout 3 seconds. Have the user
+review the project and hook separately. Never bypass trust. Neither command
+installs configuration. Retire the lab hook after the experiment.
+
+Only synthetic WAZA43-A, WAZA43-B or the two lines together qualify, with
+one optional terminal LF or CRLF in the diagnostic only. When
+offline the sampler exits without parsing. The local-only named pipe carries
+fixture number, native UUIDs and diagnostics in memory. Receiver output
+includes ordinal session numbers, repeated-turn flags and process correlation,
+never input, paths or native IDs. Exit after 12 connections or 15 minutes.
+In a negative control a synthetic command run by a tool in a foreground
+desktop session satisfied both ancestry and foreground checks. These are
+diagnostics only. Never use them to authorize delivery.
+
+For a real window test start `check.exe panel <uuid>` in the trusted
+test directory. Send a single JSON object with `session` (root thread UUID)
+and `runtime` (absolute packaged Codex runtime path) to stdin. Have the
+calling host open the one-use loopback URL **in that exact thread**. Never
+publish, log, reuse or accept an externally supplied panel URL. A user must
+click Bind inside this tab. The URL is a capability, not a way to discover
+or select a thread. Do not copy it into other windows or threads.
+
+### Opt-in Windows Deck bridge
+
+One local session, at most 15 minutes. No global installation. The parent
+WuMode.exe starts the same CLI image used by a reviewed project hook.
+Use a fresh UUID for the local pipe. Supply the same startup object as the
+diagnostic and keep the private stdin pipe open for the entire session.
+
+- Parent invokes `wumode prompt-submit host <uuid>` with inherited stdin
+  and stdout pipes. A terminal or file redirection is not a supported sink.
+- Async hook invokes `wumode prompt-submit hook <uuid>` on native input.
+  It writes nothing on stdout. If the receiver is absent or busy, drop.
+- Parent consumes UTF-8 JSON lines in memory, never logs these lines.
+  `type=panel` supplies `url` for the scoped tab. `type=lease` supplies
+  `hwnd`, `target_ref` and `at_ms`. Empty reference, stale receipt (240 ms),
+  loss of foreground or child exit invalidates the target. A lease is not a
+  submission. `type=submit` supplies the v1 `event`, native `hwnd` and
+  short-lived private matcher input `text`. Never forward this frame.
+  Require a matching live lease, recheck native foreground and authorization
+  at playback and cancel on invalidation. Close stdin on stop or revocation.
+
+The host binds a single-use tab through a trusted click, foreground Codex
+window, geometry, process lifetime and frame sequence. A hidden tab, gap,
+navigation or lost foreground requires a fresh click. While the verified
+Deck parent has focus, suppress all deliveries. Return to the same window
+with an uninterrupted tab requires a new frame and rotates the activation.
+The cooperative desktop and local parent are trusted. Image paths and window
+ownership alone do not authenticate a submission. This is not a defense
+against a compromised local user or desktop. The tab must stay attached to
+the selected conversation. Default unattended operation stays disabled.
+
+### Observed desktop evidence
+
+Windows Codex 26.1218.14179.0 with runtime 0.180.0-alpha.5.1. The test
+confirmed real project hooks, two sessions, two distinct same-turn user
+items and zero extra receipts for Shift+Enter followed by clearing. Switching
+threads hid the panel and stopped rendering. A different session was
+rejected. With the new session explicitly bound, a real user message reached
+the in-process test consumer in 215 ms after hook receipt (464 ms from the
+native item). Redelivery of that exact event was rejected. Leaving the
+window revoked the activation. These numbers exclude Deck and rendering.
+Existing threads may not pick up a newly reviewed hook. Missing callbacks
+must stay silent. No hook or tab is installed automatically.
