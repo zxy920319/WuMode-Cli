@@ -471,3 +471,44 @@ Match the request ID and snapshot. `context_binding.mode` records the request,
 unconfirmed. Reuse the same request ID and input after a lost response.
 The existing `compile-context` modes preview, pointer, full and delta
 remain separate from execution modes.
+
+## PromptSubmitted v1 (local adapter preview)
+
+Run `wumode prompt-submit capabilities` offline. Both Codex sources report
+`copy_only` until a trusted host can prove the live session-to-window mapping.
+The diagnostic `inspect` consumes one native event on stdin (maximum 2 MiB).
+It never publishes, opens transcripts, supplies model context or installs a hook.
+
+```powershell
+'{"hook_event_name":"UserPromptSubmit","session_id":"00112233-4455-4677-8899-aabbccddeeff","turn_id":"11112233-4455-4677-8899-aabbccddeeff","prompt":"synthetic"}' | wumode prompt-submit inspect
+```
+
+Expected result includes `valid_candidate=true`, `published=false` and
+`reason=target_unverified`. Never install this diagnostic as a hook.
+[Codex hooks](https://developers.openai.com/codex/hooks/) provide a session,
+turn and prompt before model processing. Other hooks may still reject a turn.
+Activity keeps its original heartbeat semantics.
+
+The executable host example is `go test ./internal/submission -run TestLocalOnly`.
+The fixture supplies a synthetic verified binding to an in-process receiver.
+A production bridge must independently identify the native source, current
+session and live window generation, including after navigation. A title,
+PID, foreground window or a field from hook JSON cannot establish this.
+Never take a target from the Hub. Never forward the event to activity.
+
+```json
+{"version":1,"kind":"PromptSubmitted","source":"codex-desktop","session_ref":"00112233-4455-4677-8899-aabbccddeeff","submission_id":"11112233-4455-4677-8899-aabbccddeeff","submitted_at":"2026-01-01T10:00:00Z","target_ref":"window-generation","matching":"local_text"}
+```
+
+The local consumer borrows `Local.Text()` for matching only. JSON omits text.
+Keep the original UTC timestamp and deduplicate by source, session and
+native turn ID on retries. Drop stale events (two seconds), inactive
+bindings, cancellations before submit, child events, missing IDs or text.
+Use a ready receiver with no replay backlog. Recheck authorization, session
+and window immediately before display. A disabled or busy receiver must
+never delay input. No production transport is enabled in this preview.
+
+Windows Codex 26.1218.14179.0 with runtime 0.180.0-alpha.5.1 exposed no
+matching thread identifier on the inspected UI Automation document, tabs,
+links or selected items. Desktop submission, navigation and replay remain
+unverified. A CLI hook and synthetic binding do not establish desktop support.
