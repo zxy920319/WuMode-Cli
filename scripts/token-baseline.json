@@ -6,16 +6,16 @@
     "wumode-automation": 122,
     "wumode-calendar": 131,
     "wumode-deck": 195,
-    "wumode-ideas": 167,
-    "wumode-memory": 170,
+    "wumode-ideas": 166,
+    "wumode-memory": 167,
     "wumode-project": 174,
     "wumode-review": 124,
-    "wumode-tasks": 358
+    "wumode-tasks": 345
   },
   "focused": {
     "denied": 965,
-    "handoff": 1600,
-    "interrupted": 1012,
+    "handoff": 1587,
+    "interrupted": 999,
     "locate": 463
   },
   "guides": {
@@ -24,9 +24,9 @@
     "wumode-deck": 203,
     "wumode-ideas": 3319,
     "wumode-memory": 1189,
-    "wumode-project": 666,
-    "wumode-review": 417,
-    "wumode-tasks": 5569
+    "wumode-project": 681,
+    "wumode-review": 431,
+    "wumode-tasks": 5580
   },
   "metadata": {
     "ticket-rubric": 29,
@@ -49,8 +49,8 @@
   },
   "scenarios": {
     "denied": 217,
-    "handoff": 6558,
-    "interrupted": 6576,
+    "handoff": 6556,
+    "interrupted": 6574,
     "locate": 463
   },
   "schema": 2,
@@ -58,16 +58,21 @@
   "topics": {
     "access": 748,
     "automation": 133,
+    "brief": 158,
     "business": 272,
     "calendar": 164,
     "capture": 708,
-    "charter": 117,
+    "charter": 155,
     "closure": 662,
     "completion": 531,
+    "corrections": 399,
+    "decisions": 150,
     "deck": 199,
     "delegation": 199,
     "delivery": 525,
+    "design-principles": 179,
     "discussion": 936,
+    "empirical-research": 212,
     "evidence": 321,
     "execution": 528,
     "files": 680,
@@ -80,11 +85,14 @@
     "local-task": 188,
     "maintenance": 268,
     "memory": 258,
-    "milestone": 181,
+    "milestone": 192,
+    "milestone-child": 130,
     "move": 354,
+    "onboarding": 174,
     "owner": 319,
     "planning": 605,
-    "project": 439,
+    "project": 454,
+    "project-goals": 186,
     "prompts": 255,
     "publications": 144,
     "recovery": 197,
@@ -92,7 +100,8 @@
     "requirements": 456,
     "resources": 207,
     "resume": 292,
-    "review": 88,
+    "review": 102,
+    "suggestions": 171,
     "vault": 143,
     "work": 504
   }

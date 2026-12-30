@@ -3,7 +3,7 @@ name: wumode-project
 description: WuMode 项目创建、绑定、概览、Hub 通知与维护。
 ---
 
-Run `wumode guide access` if route or grants are uncertain. Keep the selected prefix. For discovery use `brief` or `overview`. Check instructions before work. Use `guide project` for project creation or checkout setup. `init` writes local configuration. Only relink deliberately. Creating a project requires workspace permission. Verify the returned project and its access separately before using it.
+Check instructions. For routing or access use `wumode guide access`. Keep the prefix. Use `brief` or `overview` for discovery, `guide decisions` for priorities and `guide project` for creation or checkout setup. `init` writes local configuration. Only relink deliberately. Creating a project requires workspace permission. Verify the returned project and its access separately before using it.
 
 For a requested Hub move read `guide relocation`. For repository operations check the exact workspace capability and `guide business`. Do not infer repository access from a checkout. Reconcile ambiguous results via `guide recovery`.
 

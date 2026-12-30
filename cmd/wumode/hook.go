@@ -207,14 +207,14 @@ func makeHookResult(harness, raw string, parsed initResult, ready bool, initErr 
 		if project == "" {
 			project = "bound"
 		}
-		text = "WuMode ready: project_id=" + project + "; next: " + next
+		text = "WuMode ready: project_id=" + project + ". Read only: " + prefixHookCommand("wumode brief --intent overview", prefix) + " (older client: overview). Only for requested changes: " + next
 	} else if initErr != nil || status != "ready" {
 		text = "WuMode not ready: status=" + status + "; next: " + next
 	} else {
 		text = "WuMode ready: next: " + next
 	}
 	if ready {
-		text += ". Read only on entry. For requested changes, check project rules and match the goal to a ticket first. Never start the first candidate by default. Push a work branch and open a PR."
+		text += ". Recheck current instructions, goal, ownership and dependencies before work. Never start the first candidate by default. Push a work branch and open a PR."
 		text += " If Memory is authorized, use wumode-memory for relevant preferences and lessons. Check reviews at handoff. A failed or missed review never blocks task delivery."
 	}
 	return hookResult{Status: status, ProjectID: parsed.ProjectID, Next: next, AdditionalContext: limitHookContext(text)}
@@ -233,7 +233,7 @@ func runInitForHook(dir, cwd string, id sessionIdentity) (initResult, bool, erro
 	case r := <-ch:
 		return r.result, r.ready, r.err
 	case <-time.After(4 * time.Second):
-		return initResult{Status: "timeout", Next: "continue locally or retry wumode next later"}, false, errOffline
+		return initResult{Status: "timeout", Next: "continue locally or retry wumode brief later"}, false, errOffline
 	}
 }
 func discoverProject(dir, cwd string, id sessionIdentity) (initResult, bool, error) {

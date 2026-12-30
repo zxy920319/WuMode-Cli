@@ -27,9 +27,27 @@ of the repository.
    authoritative. Tokens remain in the user config directory under the existing
    DPAPI profiles.
 4. On success stdout contains one short JSON object, for example
-   `{"status":"ready","project_id":"...","next":"wumode next"}`. Follow it with
-   `wumode next`. That returns active tickets in a compact list and the next
-   `wumode start <key>` or `wumode start --new "<title>"` command.
+   `{"status":"ready","project_id":"...","next":"wumode next"}`. The next field
+   remains for scripts. For questions read `wumode brief --intent overview` only
+   (older clients can use `overview`). For requested changes check published
+   Instructions, then use `wumode next` to list candidates. It suggests no start.
+   Verify the selected ticket's goal, ownership, context and dependencies.
+
+## Optional checkout hints
+
+Use `wumode setup --plan` in a Git checkout. For a known binding run
+`wumode setup --project-id UUID --plan` and repeat the same flags with
+`--apply DIGEST` in place of `--plan`. Check the project and managed content
+before applying. Local configuration is not proof of Hub access. Recheck
+published revisions at session start and before writes. Conflicts, a changed
+binding or a changed file require a fresh preview. Without a CLI, check the
+project in Hub. When offline, limit work to available local context and
+identify unverified assumptions.
+
+`wumode setup --suggest` is a separate offline read. It checks fixed signals in
+root README.md, AGENTS.md, CONTRIBUTING.md, test.py and main_test.go. Inspect
+each source before transferring an appropriate suggestion to a Hub draft.
+No source lines are copied, no commands run and no draft is published.
 
 ## Creating and preparing a ticket
 

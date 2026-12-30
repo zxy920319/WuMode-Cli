@@ -328,7 +328,7 @@ func run(args []string, dir, native string, stdin io.Reader, stdout io.Writer) e
 	if len(args) == 3 && args[0] == "memory" && args[1] == "owner" && validOrigin(args[2]) {
 		return (profile{Origin: args[2]}).ownerMemory(stdin, stdout)
 	}
-	if len(args) > 1 && args[0] == "setup" && (args[1] == "--plan" || args[1] == "--pr-template" || args[1] == "--apply") {
+	if len(args) > 1 && args[0] == "setup" && (args[1] == "--plan" || args[1] == "--project-id" || args[1] == "--suggest" || args[1] == "--pr-template" || args[1] == "--apply") {
 		return workflowHintCommand(".", args[1:], stdout)
 	}
 	if len(args) > 0 && args[0] == "--format" {
@@ -500,6 +500,13 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 	}
 	if isPackCommand(args) {
 		return contextPackCommand(args, dir, native, stdin, stdout)
+	}
+	if a := packArgs(args); len(a) == 2 && a[0] == "next" && a[1] == "--suggest" {
+		p, route, err := packProfile(args, dir, native)
+		if err != nil {
+			return err
+		}
+		return suggestNext(p.Project, route, p.call, stdout)
 	}
 	if a := packArgs(args); len(a) > 0 && a[0] == "brief" {
 		return briefCommand(args, dir, native, stdout)
