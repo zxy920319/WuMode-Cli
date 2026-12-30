@@ -18,6 +18,7 @@ import (
 
 // New operations are opt-in. The v1 summary remains independent and cheap.
 var doctorOperations = map[string]string{
+	"cursor.hook":          "Verify the protected local Cursor SessionStart registration and a fresh receipt.",
 	"repository":           "Read current PR and ticket enforcement via the project's authorized health endpoint.",
 	"dispatch":             "Use dispatch/<ticket UUID>/<dispatch request UUID>/<Deck device UUID>. Confirm execution and completion from history and the evidence ledger.",
 	"message":              "Use message/<request UUID>. Confirm delivery of a project message via the original recipient receipt. Never resend.",
@@ -77,6 +78,10 @@ func operationCommand(t doctorTarget, args []string, out io.Writer) error {
 func (t doctorTarget) probe(op string) doctorObservation {
 	o := doctorObservation{diagnosis: diagnosis{Scope: t.scope, Operation: op, Revision: 1}, Run: uuid.New(), Condition: doctorOperations[operationName(op)], Required: op, Installed: "unknown", Running: "unknown", Expected: "unknown", Alternative: "Local CLI help and skill inventory remain independent."}
 	switch op {
+	case "cursor.hook":
+		if !t.protectedHook(&o) {
+			o.result("HOOK_WORKING", "cursor.sessionStart", "unknown", "no_event_receipt", "Protect the working Cursor registration or start a fresh session.")
+		}
 	case "workspace.open":
 		(workspaceRepair{t}).probeWorkspace(&o)
 	case "cli", "hook", "skills", "deck.status", "deck.capabilities":

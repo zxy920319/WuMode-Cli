@@ -45,6 +45,14 @@ func (t doctorTarget) askDeck(id uuid.UUID, turn *repairTurn) (agentAnswer, erro
 		return result, err
 	}
 	defer release()
+	var info struct {
+		Protocol int
+		Doctor   int `json:"doctor_protocol"`
+		Reason   string
+	}
+	if deckInvoke(host, []string{"--local-client-info"}, nil, &info) != nil || info.Protocol != 1 || info.Doctor != 1 || info.Reason == "distribution" {
+		return result, deckOld
+	}
 	query := deckRequest{Action: "repair_agent"}
 	if turn != nil {
 		query.Action = "repair_turn"
@@ -67,7 +75,7 @@ func (t doctorTarget) askDeck(id uuid.UUID, turn *repairTurn) (agentAnswer, erro
 			}
 		}
 	}()
-	err = deckPipeContext(ctx, host, "--headless-service", 125*time.Second, func(call deckCall) error {
+	err = deckPipeContext(ctx, host, "--doctor-service", 125*time.Second, func(call deckCall) error {
 		r, e := deckExchange(call, query)
 		if e != nil {
 			return e

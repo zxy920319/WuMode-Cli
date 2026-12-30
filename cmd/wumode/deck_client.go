@@ -166,6 +166,7 @@ func deckCommand(dir string, args []string, in io.Reader, out io.Writer) error {
 	var info struct {
 		Protocol int
 		Headless int `json:"headless_protocol"`
+		Doctor   int `json:"doctor_protocol"`
 		Reason   string
 	}
 	if deckInvoke(host, []string{"--local-client-info"}, nil, &info) != nil || info.Protocol != 1 || info.Headless != 1 {
@@ -204,7 +205,11 @@ func deckCommand(dir string, args []string, in io.Reader, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	return deckPipe(host, "--headless-service", func(call deckCall) error {
+	mode := "--headless-service"
+	if info.Doctor == 1 && strings.HasPrefix(op, "agent ") {
+		mode = "--doctor-service"
+	}
+	return deckPipe(host, mode, func(call deckCall) error {
 		result, err := deckExchange(call, q)
 		if err != nil {
 			return err

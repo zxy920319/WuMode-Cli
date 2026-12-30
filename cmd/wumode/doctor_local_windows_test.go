@@ -102,6 +102,30 @@ func TestDoctorCursorReceipt(t *testing.T) {
 	if updated := call("resume", r.ID.String()); updated.State != "complete" {
 		t.Fatal(updated)
 	}
+	if err := os.Rename(path, path+".again"); err != nil {
+		t.Fatal(err)
+	}
+	project, device, id := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	viaDeck := func(args ...string) repairRun {
+		var buf bytes.Buffer
+		if err := run(append([]string{"--session", "wumode-doctor", "--device", device, "--project", project, "doctor"}, args...), base, "", nil, &buf); err != nil {
+			t.Fatal(err)
+		}
+		var result repairRun
+		if json.Unmarshal(buf.Bytes(), &result) != nil || result.ID.String() != id {
+			t.Fatal("scope")
+		}
+		return result
+	}
+	request := []string{"repair", "--for", "cursor.hook", "--run-id", id}
+	first := viaDeck(request...)
+	if first.Unverified != 1 || viaDeck(request...).Items[0].Key != first.Items[0].Key {
+		t.Fatal(first)
+	}
+	recordCursorEvent(base)
+	if viaDeck("resume", id).State != "complete" || viaDeck("status", id).Items[0].State != "verified" {
+		t.Fatal("missing verification")
+	}
 	call("forget", "--for", "hook")
 	if err := os.Rename(path, path+".removed"); err != nil {
 		t.Fatal(err)
