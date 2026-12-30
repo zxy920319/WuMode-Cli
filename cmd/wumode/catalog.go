@@ -43,7 +43,7 @@ var commands = []commandHelp{
 	{"hub", "location | remember | relocate | products | discover | discovery", "Inspect or change the Hub address"},
 	{"skill", "list | status | diff | verify | sync [--check] | install | update [NAME]", "Inspect or synchronize bundled skills"},
 	{"overview", "", "Read project information and published requirements"},
-	{"next", "", "List candidate tickets without claiming work"},
+	{"next", "[--suggest]", "List candidates or explain a read-only suggestion without claiming work"},
 	{"history", "[--recent N] [--ticket KEY] [--type KIND] [--since RFC3339] [--search TEXT] [--cursor TOKEN] [--expand]", "Query a bounded event page. No flags preserves legacy JSON stdin"},
 	{"owner", "URL messages|maintenance|storage|decision ACTION [--tailnet]", "Use an isolated interactive owner session. Send JSON via stdin"},
 	{"deck", "status | trust | capabilities | workspace [trees|sessions|hub] | usage | update status|check | task ACTION | cleanup ACTION | storage ACTION | resources ACTION", "Use a verified local Deck. See guide local-deck for inputs"},
