@@ -457,6 +457,9 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 	if len(args) > 0 && args[0] == "execution" {
 		return executionCommand(dir, args[1:], stdout)
 	}
+	if a := packArgs(args); len(a) > 1 && a[0] == "capabilities" {
+		return filterCapabilities(args, a[1:], dir, native, stdin, stdout)
+	}
 	if len(args) > 0 && args[0] == "capabilities" {
 		if len(args) != 1 {
 			return invalid
