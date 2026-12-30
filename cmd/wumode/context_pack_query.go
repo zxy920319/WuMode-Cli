@@ -37,7 +37,7 @@ func planRecall(req packRequest, v packView) QueryPlan {
 	}
 	for _, id := range documentLink.FindAllString(clean(strings.Join(fields, "\n")), -1) {
 		id = strings.TrimRight(id, ".")
-		if id == charterID || id == legacyCharterID {
+		if id == charterID {
 			continue
 		}
 		add(id)

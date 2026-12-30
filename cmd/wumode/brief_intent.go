@@ -88,7 +88,7 @@ func (r sharedRef) valid() bool {
 	switch r.Status {
 	case "verified":
 		_, err := hex.DecodeString(r.Commit)
-		return (r.Document == charterID || r.Document == legacyCharterID) && len(r.Commit) == 40 && err == nil
+		return (r.Document == charterID) && len(r.Commit) == 40 && err == nil
 	case "not_visible", "index_changed", "unavailable", "unconfigured":
 		return r.Document == "" && r.Commit == ""
 	}

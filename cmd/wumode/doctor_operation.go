@@ -105,7 +105,7 @@ func (t doctorTarget) hubProbe(o *doctorObservation) {
 		o.result("PROJECT_REQUIRED", "client", "blocked", "explicit_route_required", "Use the original session and --project, plus --device for a non-default route.")
 		return
 	}
-	slot := existingJoin(t.dir, "projects", t.scope.Project.String())
+	slot := productJoin(t.dir, "projects", t.scope.Project.String())
 	if _, err := os.Stat(slot); os.IsNotExist(err) {
 		slot = t.dir
 	}
@@ -158,7 +158,7 @@ func (t doctorTarget) hubProbe(o *doctorObservation) {
 		o.problem("hub.status", memoryDenied)
 		return
 	}
-	product, err := load(existingJoin(t.dir, "products", "memory", p.Project.String()+".dpapi"))
+	product, err := load(productJoin(t.dir, "products", "memory", p.Project.String()+".dpapi"))
 	if err == nil && product.Origin != p.Origin && product.Origin == p.PreviousOrigin && p.Anchor != nil && p.Anchor.Device == s.Device && product.Native == s.Device.String() && product.Project == p.Project {
 		o.result("BINDING_MOVED", "client", "failed", "previous_memory_origin", "Verify continuity with the original grant and reconnect Memory.")
 		return

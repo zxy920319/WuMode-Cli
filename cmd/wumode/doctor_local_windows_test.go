@@ -12,6 +12,10 @@ import (
 )
 
 func TestDoctorSkillUpgrade(t *testing.T) {
+	prior, e := os.ReadFile("testdata/prior-skill.md")
+	if e != nil {
+		t.Fatal(e)
+	}
 	home, base := t.TempDir(), t.TempDir()
 	target := doctorTarget{base: base, dir: base, home: home, native: uuid.NewString()}
 	d := skillInstall{home}
@@ -19,7 +23,7 @@ func TestDoctorSkillUpgrade(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(home, ".agents", "skills", "wumode", skillFile)
-	if err := os.WriteFile(path, []byte(skillV2), 0600); err != nil {
+	if err := os.WriteFile(path, prior, 0600); err != nil {
 		t.Fatal(err)
 	}
 	plan, err := d.Plan(target.probe("skills"))
@@ -32,7 +36,7 @@ func TestDoctorSkillUpgrade(t *testing.T) {
 	if d.Restore(plan) != nil {
 		t.Fatal("rollback")
 	}
-	if data, _ := os.ReadFile(path); string(data) != skillV2 {
+	if data, _ := os.ReadFile(path); string(data) != string(prior) {
 		t.Fatal("lost previous")
 	}
 	var b bytes.Buffer

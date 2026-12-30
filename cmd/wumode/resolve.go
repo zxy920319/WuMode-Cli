@@ -37,10 +37,7 @@ func slugMapPath(dir string) string {
 func loadSlugMap(dir string) []slugBinding {
 	raw, err := os.ReadFile(slugMapPath(dir))
 	if err != nil {
-		raw, err = os.ReadFile(legacyJoin(dir, "project-map.json"))
-		if err != nil {
-			return nil
-		}
+		return nil
 	}
 	var rows []slugBinding
 	if json.Unmarshal(raw, &rows) != nil {

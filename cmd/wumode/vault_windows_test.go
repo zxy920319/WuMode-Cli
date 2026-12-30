@@ -2,22 +2,23 @@ package main
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/google/uuid"
 )
 
-func TestVaultCompatibilityOnlyLinksMatchingProduct(t *testing.T) {
+func TestVaultChecksOnlySelectedProduct(t *testing.T) {
 	for _, separate := range []bool{false, true} {
 		base := t.TempDir()
 		dir := base
 		id := uuid.New()
 		name := id.String() + ".dpapi"
-		target := legacyJoin(base, "products", "vault", name)
+		target := filepath.Join(base, "other", "products", "vault", name)
 		if separate {
 			dir = deviceDir(base, id)
-			target = legacyJoin(base, "devices", id.String(), legacyFolder, "products", "vault", name)
+			target = filepath.Join(base, "other", "devices", id.String(), "other", "products", "vault", name)
 		}
 		p := profile{Origin: "https://fixture.example", Project: uuid.New()}
 		src := productJoin(dir, "products", "vault", name)
@@ -32,19 +33,14 @@ func TestVaultCompatibilityOnlyLinksMatchingProduct(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		a, err := os.Stat(src)
-		if err != nil {
-			t.Fatal(err)
-		}
-		b, err := os.Stat(target)
-		if err != nil || !os.SameFile(a, b) {
-			t.Fatal("expected one protected file")
+		if _, err := os.Stat(target); !os.IsNotExist(err) {
+			t.Fatal("unexpected second binding")
 		}
 		if err := save(target, profile{Origin: "https://other.example"}); err != nil {
 			t.Fatal(err)
 		}
-		if p.prepareVault(base, dir, id, separate) == nil {
-			t.Fatal("overwrote conflict")
+		if p.prepareVault(base, dir, id, separate) != nil {
+			t.Fatal("read unrelated binding")
 		}
 		old, err := load(target)
 		if err != nil || old.Origin != "https://other.example" {

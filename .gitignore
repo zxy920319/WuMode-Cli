@@ -1,5 +1,4 @@
 /wumode.exe
-/witchup.exe
 /dist/
 *.dpapi
 *.pem
@@ -12,4 +11,3 @@ Thumbs.db
 **/__pycache__/
 *.pyc
 /WuMode/
-/Witchup/

@@ -63,7 +63,7 @@ func testNativeDSH(t *testing.T, ctx context.Context, dir, exe, origin, cert str
 			t.Fatal(err)
 		}
 	}
-	guard := compatEnv("TEST_PIN_GUARD")
+	guard := productEnv("TEST_PIN_GUARD")
 	if !filepath.IsAbs(guard) || filepath.Base(guard) != "dsh_pin.exe" {
 		t.Fatal("DSH pin guard required")
 	}

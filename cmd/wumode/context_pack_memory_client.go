@@ -31,7 +31,7 @@ func (hub profile) openPackMemory(dir string, route projectAccess, deadline time
 		if route.Explicit {
 			base = deviceDir(dir, who.Device)
 		}
-		product, err := load(existingJoin(base, "products", "memory", who.Project.String()+".dpapi"))
+		product, err := load(productJoin(base, "products", "memory", who.Project.String()+".dpapi"))
 		if err != nil || hub.memoryIdentity(product) != nil || product.Native != who.Device.String() {
 			return nil, memoryDenied
 		}

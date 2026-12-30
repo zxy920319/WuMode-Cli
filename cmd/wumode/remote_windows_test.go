@@ -23,7 +23,7 @@ import (
 
 func remoteHubRoot(t *testing.T) string {
 	t.Helper()
-	root := compatEnv("TEST_HUB_ROOT")
+	root := productEnv("TEST_HUB_ROOT")
 	if root == "" {
 		t.Fatal("WUMODE_TEST_HUB_ROOT is required")
 	}
@@ -70,7 +70,7 @@ func logExeHash(t *testing.T, path string) {
 }
 
 func TestRemoteWindows(t *testing.T) {
-	if compatEnv("TEST_REMOTE") != "1" {
+	if productEnv("TEST_REMOTE") != "1" {
 		t.Skip("requires Docker Linux containers")
 	}
 	ctx, stop := context.WithTimeout(t.Context(), 6*time.Minute)
@@ -101,13 +101,13 @@ func TestRemoteWindows(t *testing.T) {
 	build.Env = append(os.Environ(), "GOOS=linux", "CGO_ENABLED=0", "GOARCH=amd64")
 	build.Stderr = os.Stderr
 	must(build.Run())
-	if clientExe := compatEnv("TEST_CLIENT_EXE"); clientExe != "" {
+	if clientExe := productEnv("TEST_CLIENT_EXE"); clientExe != "" {
 		copyClientExe(t, clientExe, exe)
 	} else {
 		must(exec.CommandContext(ctx, "go", "build", "-o", exe, ".").Run())
 	}
 	logExeHash(t, exe)
-	container := docker("run", "--rm", "--label", "witchup.product=hub", "--label", "witchup.purpose=remote-test", "--label", "witchup.temporary=true", "--label", "witchup.run="+uuid.NewString(), "-d", "-p", "127.0.0.1::8443", "-e", "POSTGRES_HOST_AUTH_METHOD=trust", "postgres:17-alpine", "-c", "listen_addresses=")
+	container := docker("run", "--rm", "--label", "wumode.product=hub", "--label", "wumode.purpose=remote-test", "--label", "wumode.temporary=true", "--label", "wumode.run="+uuid.NewString(), "-d", "-p", "127.0.0.1::8443", "-e", "POSTGRES_HOST_AUTH_METHOD=trust", "postgres:17-alpine", "-c", "listen_addresses=")
 	defer func() { must(exec.Command("docker", "stop", "-t", "2", container).Run()) }()
 	docker("cp", fixture, container+":/tmp/fixture")
 	docker("exec", container, "chmod", "755", "/tmp/fixture")
@@ -119,7 +119,7 @@ func TestRemoteWindows(t *testing.T) {
 		time.Sleep(250 * time.Millisecond)
 	}
 	native := uuid.NewString()
-	server := exec.CommandContext(ctx, "docker", "exec", "-i", "-u", "postgres", "-e", "WUMODE_TEST_REMOTE_ORIGIN="+origin, "-e", "WITCHUP_TEST_REMOTE_ORIGIN="+origin, "-e", "TEST_NATIVE="+native, "-e", "TEST_DIR="+dir, container, "/tmp/fixture", "-test.run=^TestRemoteFixture$", "-test.timeout=5m")
+	server := exec.CommandContext(ctx, "docker", "exec", "-i", "-u", "postgres", "-e", "WUMODE_TEST_REMOTE_ORIGIN="+origin, "-e", "TEST_NATIVE="+native, "-e", "TEST_DIR="+dir, container, "/tmp/fixture", "-test.run=^TestRemoteFixture$", "-test.timeout=5m")
 	stdin, err := server.StdinPipe()
 	must(err)
 	defer stdin.Close()
@@ -168,9 +168,6 @@ func TestRemoteWindows(t *testing.T) {
 			if grant == "" {
 				grant, _ = raw["grant"].(string)
 			}
-			if grant == "" {
-				grant, _ = raw["witchup_grant"].(string)
-			}
 			if grant != "verified" {
 				t.Fatal("remote credential not verified")
 			}
@@ -186,7 +183,7 @@ func TestRemoteWindows(t *testing.T) {
 	if !login.CodexDevice {
 		t.Fatal("device grant not reported")
 	}
-	if compatEnv("TEST_NATIVE_DSH") == "1" {
+	if productEnv("TEST_NATIVE_DSH") == "1" {
 		testNativeDSH(t, ctx, dir, exe, origin, cert, data.Project, stdin, reader)
 		if call("", "", "status").Session != login.Session {
 			t.Fatal("peer changed")
@@ -195,7 +192,7 @@ func TestRemoteWindows(t *testing.T) {
 		must(server.Wait())
 		return
 	}
-	if compatEnv("TEST_DSH") == "1" {
+	if productEnv("TEST_DSH") == "1" {
 		fmt.Fprintln(stdin, "dsh")
 		var fixture struct {
 			Label, Key, Other string
@@ -261,7 +258,7 @@ func TestRemoteWindows(t *testing.T) {
 		t.Log("Dedicated DSH session: independent login, context, claim, start, wrong provider, grant limits, revocation, Codex peer retained")
 		return
 	}
-	if link := compatEnv("TEST_DESKTOP"); link != "" {
+	if link := productEnv("TEST_DESKTOP"); link != "" {
 		testDesktop(t, ctx, link, dir, exe, origin, cert, native, data.Project, data.Ticket, stdin, reader, call)
 		must(server.Wait())
 		return
@@ -298,10 +295,6 @@ func TestRemoteWindows(t *testing.T) {
 	}
 	files, err := filepath.Glob(filepath.Join(dir, "WuMode", "*.dpapi"))
 	must(err)
-	if len(files) == 0 {
-		files, err = filepath.Glob(filepath.Join(dir, "Witchup", "*.dpapi"))
-		must(err)
-	}
 	if len(files) != 1 {
 		t.Fatal("unexpected profile files")
 	}
@@ -395,7 +388,7 @@ func TestRemoteWindows(t *testing.T) {
 			t.Fatal("unlink audit")
 		}
 	}
-	if trial := compatEnv("ARTIFACT_TRIAL"); trial != "" {
+	if trial := productEnv("ARTIFACT_TRIAL"); trial != "" {
 		cmd := exec.CommandContext(ctx, "node", "../../scripts/idea-artifact-trial.mjs", exe, trial)
 		cmd.Env = append(os.Environ(), "APPDATA="+dir, "CODEX_THREAD_ID="+native)
 		childIn, e := cmd.StdinPipe()
@@ -424,7 +417,7 @@ func TestRemoteWindows(t *testing.T) {
 		must(scan.Err())
 		must(cmd.Wait())
 	}
-	if trial := compatEnv("IDEA_TRIAL"); trial != "" {
+	if trial := productEnv("IDEA_TRIAL"); trial != "" {
 		trialCmd := exec.CommandContext(ctx, "node", "../../scripts/idea-trial.mjs", exe, trial)
 		trialCmd.Env = append(os.Environ(), "APPDATA="+dir, "CODEX_THREAD_ID="+native)
 		trialCmd.Stdout = os.Stdout
@@ -665,7 +658,7 @@ func testLauncher(t *testing.T, ctx context.Context, dir, exe, native, issued st
 	link, err := launch("resume-link", native)
 	must(err)
 	uri := strings.TrimSpace(string(link))
-	if !(strings.HasPrefix(uri, uriPrefix) || strings.HasPrefix(uri, legacyURIPrefix)) || strings.Contains(uri, native) {
+	if !(strings.HasPrefix(uri, uriPrefix)) || strings.Contains(uri, native) {
 		t.Fatal("nonopaque URI")
 	}
 	recorded, err := launch("open-uri", uri)

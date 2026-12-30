@@ -229,18 +229,18 @@ func load(path string) (profile, error) {
 	return p, nil
 }
 func profilePath(dir, native string) string {
-	return existingJoin(dir, fmt.Sprintf("remote-%x.dpapi", sha256.Sum256([]byte(native))))
+	return productJoin(dir, fmt.Sprintf("remote-%x.dpapi", sha256.Sum256([]byte(native))))
 }
 
 func writeProfilePath(dir, native string) string {
-	return writeJoin(dir, fmt.Sprintf("remote-%x.dpapi", sha256.Sum256([]byte(native))))
+	return productJoin(dir, fmt.Sprintf("remote-%x.dpapi", sha256.Sum256([]byte(native))))
 }
 
 // A shared file is only written after Core confirms the Owner explicitly
 // granted device access. Keep explicit per-thread profiles authoritative.
-func devicePath(dir string) string { return existingJoin(dir, "codex-device.dpapi") }
+func devicePath(dir string) string { return productJoin(dir, "codex-device.dpapi") }
 
-func writeDevicePath(dir string) string { return writeJoin(dir, "codex-device.dpapi") }
+func writeDevicePath(dir string) string { return productJoin(dir, "codex-device.dpapi") }
 func threadProfile(dir, native string) (profile, error) {
 	if native == "" || dir == "" {
 		return profile{}, invalid
@@ -566,7 +566,7 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 		if args[0] == "config" && (len(args) < 3 || args[2] != id.String()) {
 			return invalid
 		}
-		slot := existingJoin(dir, "projects", id.String())
+		slot := productJoin(dir, "projects", id.String())
 		if args[0] != "config" {
 			// A selected project may use its own slot or the matching default,
 			// never a token issued for another project.
@@ -622,7 +622,7 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 			if err != nil || hub.Project != id {
 				return invalid
 			}
-			product, err := load(existingJoin(dir, "products", "memory", id.String()+".dpapi"))
+			product, err := load(productJoin(dir, "products", "memory", id.String()+".dpapi"))
 			if err != nil {
 				return memoryDenied
 			}

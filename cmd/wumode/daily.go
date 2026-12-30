@@ -71,7 +71,7 @@ func dailyCommand(args []string, dir, native string, in io.Reader, out io.Writer
 		}
 		d.pickup = func(r remote.Response, id uuid.UUID) projectPickup { return p.createdProject(root, r, id) }
 		d.checkProject = func(id uuid.UUID, title, key, summary string) bool {
-			target, err := threadProfile(existingJoin(root, "projects", id.String()), native)
+			target, err := threadProfile(productJoin(root, "projects", id.String()), native)
 			if err != nil || target.Project != id || target.Origin != p.Origin {
 				return false
 			}

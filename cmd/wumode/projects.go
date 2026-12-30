@@ -269,9 +269,7 @@ func (probe *projectProbe) check(native string, deadline time.Time, limit time.D
 	if time.Until(deadline) <= 0 {
 		return "timeout"
 	}
-	// A previous Witchup slot must not shadow a current WuMode decision,
-	// including revocation, on discovery or automatic pickup.
-	if probe.expected != uuid.Nil && probe.root != "" && probe.path != existingJoin(probe.root, "projects", probe.expected.String()) {
+	if probe.expected != uuid.Nil && probe.root != "" && probe.path != productJoin(probe.root, "projects", probe.expected.String()) {
 		return "shadowed"
 	}
 	selected := probe.selection

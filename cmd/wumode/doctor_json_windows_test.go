@@ -55,7 +55,7 @@ func TestDoctorJSON(t *testing.T) {
 	}
 	path := makeProfile(dir, project)
 	before, _ := os.ReadFile(path)
-	makeProfile(writeJoin(dir, "projects", second.String()), second)
+	makeProfile(productJoin(dir, "projects", second.String()), second)
 	runCheck := func(marker string, args ...string) doctorResult {
 		t.Helper()
 		var out bytes.Buffer
