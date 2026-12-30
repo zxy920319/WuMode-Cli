@@ -27,7 +27,7 @@ var commands = []commandHelp{
 	{"connect", "URL [BRANCH]", "Request registration with a Hub"},
 	{"config", "URL PROJECT [CA]", "Configure a local connection"},
 	{"login", "", "Read a credential from protected stdin"},
-	{"project", "[create]", "Inspect the checkout or create a project from JSON"},
+	{"project", "[create | save-draft]", "Inspect the checkout, create a project or save a confirmed draft delta from JSON (guide clarify)"},
 	{"ticket", "create | edit | move", "Read a versioned ticket request from stdin and check the result"},
 	{"pr", "link", "Associate an existing pull request and check its link"},
 	{"calendar", "agenda YYYY-MM-DD [DAYS] [--page N]", "Read 1 to 42 days. Pages require --format compact"},
