@@ -36,17 +36,15 @@ func (b *briefResult) text(key, s string) string {
 
 func briefCommand(args []string, dir, native string, out io.Writer) error {
 	a := packArgs(args)
-	key := ""
-	if len(a) == 3 && a[1] == "--ticket" && ticketKeyPattern.MatchString(a[2]) {
-		key = strings.ToUpper(a[2])
-	} else if len(a) != 1 {
-		return invalid
+	key, intent, err := briefOptions(a)
+	if err != nil {
+		return err
 	}
 	p, route, err := packProfile(args, dir, native)
 	if err != nil {
 		return err
 	}
-	b, err := readBrief(p.Project, route, key, p.call)
+	b, err := readBriefIntent(p.Project, route, key, intent, p.call)
 	if err != nil {
 		return err
 	}
@@ -54,7 +52,12 @@ func briefCommand(args []string, dir, native string, out io.Writer) error {
 }
 
 func readBrief(project uuid.UUID, route projectAccess, key string, call packCall) (briefResult, error) {
+	return readBriefIntent(project, route, key, "", call)
+}
+
+func readBriefIntent(project uuid.UUID, route projectAccess, key, intent string, call packCall) (briefResult, error) {
 	var zero briefResult
+	var description string
 	action := "overview"
 	if key != "" {
 		action = "context"
@@ -86,6 +89,7 @@ func readBrief(project uuid.UUID, route projectAccess, key string, call packCall
 		if r.Device != who.Device || r.Session != who.Session || json.Unmarshal(r.Context, &o) != nil || o.ID != project {
 			return zero, errDenied
 		}
+		description = o.Goal
 		f["name"] = b.text("name", o.Name)
 		f["goal"] = b.text("goal", o.Goal)
 		f["instruction_revision"] = b.text("instruction_revision", o.Revision)
@@ -154,6 +158,11 @@ func readBrief(project uuid.UUID, route projectAccess, key string, call packCall
 		f["dependencies"] = v.Dependencies
 		b.Reported = b.text("latest_progress", r.LatestProgress)
 		b.Next = "Read context with ticket_key, then compile-context for evidence and conflicts. Recheck ownership and versions before acting."
+	}
+	if intent != "" {
+		if err := b.addFoundations(who, call, intent, description); err != nil {
+			return zero, err
+		}
 	}
 	after, err := checkReaderFor(project, route, call, action)
 	if err != nil {
