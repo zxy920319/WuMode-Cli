@@ -312,8 +312,8 @@ next step. Follow citations into sources. Mark unsupported answers unknown.
 This read never sends ack or starts work. Keep the package private.
 
 On source_changed, refresh context and compare versions. On budget_required,
-increase budget_units. Stop on access_denied. With older clients or Hubs,
-use context and history to verify the original records.
+increase budget_units. Stop on access_denied. Verify original records with
+context and history.
 `
 
 func run(args []string, dir, native string, stdin io.Reader, stdout io.Writer) error {
@@ -550,7 +550,7 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 		home, _ := os.UserHomeDir()
 		return operationCommand(doctorTarget{dir, home, native, checkScope{Device: device}, localBase}, args[1:], stdout)
 	}
-	if len(args) == 2 && args[0] == "doctor" && args[1] == "--json" {
+	if (len(args) == 1 || len(args) == 2 && args[1] == "--json") && args[0] == "doctor" {
 		return doctorJSON(dir, native, device, uuid.Nil, stdout)
 	}
 	profileRoot := dir
@@ -560,7 +560,7 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 			return invalid
 		}
 		args = args[2:]
-		if len(args) == 2 && args[0] == "doctor" && args[1] == "--json" {
+		if (len(args) == 1 || len(args) == 2 && args[1] == "--json") && args[0] == "doctor" {
 			return doctorJSON(dir, native, device, id, stdout)
 		}
 		if len(args) > 1 && args[0] == "doctor" {
@@ -693,9 +693,6 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 	}
 	if len(args) > 0 && (args[0] == "resume-ticket" || args[0] == "resume-link" || args[0] == "open-uri" || args[0] == "register-uri") {
 		return resumeCommand(args, dir, native, stdout)
-	}
-	if len(args) == 1 && args[0] == "doctor" {
-		return doctor(dir, native, stdout)
 	}
 	if len(args) >= 2 && args[0] == "skill" {
 		home, err := os.UserHomeDir()

@@ -7,7 +7,7 @@ wumode-correction/v1
 {"Key":"check-binding","Scope":"checkout","Kind":"deterministic","Context":"project switch","Evidence":"case-7","Counterexample":"empty checkout","Expected":"no wrong-project writes","Once":false}
 ```
 
-Pipe `{"input":{"Corrections":[{"ID":"REPORT_UUID","Revision":1}]}}` to `review corrections`. Supply one to eight distinct current reports. Conflicts require rereading the revision. On older Hubs use individual authorized `review get` reads. Stop on denial.
+Pipe `{"input":{"Corrections":[{"ID":"REPORT_UUID","Revision":1}]}}` to `review corrections`. Supply one to eight distinct current reports. Conflicts require rereading the revision. Stop on denial.
 
 Review grouping by exact scope, key and kind. A single case warrants observation. Even repeated cases require checking independent sources and counterexamples. A fact suggests a lesson, a tradeoff a principle, a procedure a skill, and a deterministic error a test. Ignore, edit the report or propose a candidate referencing the exact revision. Preserve supporting report IDs. For an existing candidate check its latest version first. Never auto-approve, widen scope or copy a private draft.
 

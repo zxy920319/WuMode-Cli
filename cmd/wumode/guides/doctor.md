@@ -1,6 +1,6 @@
 # WuMode Doctor
 
-Only use this workflow when asked to diagnose or repair. Preserve the original session, project and device prefix. Discover installed support with `wumode doctor operations`. Keep `doctor`, `doctor --json` and `doctor --for OP` read-only. No automatic sweep on normal work.
+Only use this workflow when asked to diagnose or repair. Preserve the original session, project and device prefix. Discover installed support with `wumode doctor operations`. Keep `doctor`, `doctor --json` and `doctor --for OP` read-only. Both summary forms return projects and checks. For Codex authentication use `doctor --for codex.login`. No automatic sweep on normal work.
 
 When asked to fix, explain the affected project and computer, expected change and executor. Run `doctor repair --for OP --run-id UUID` with a fresh UUID, or use the existing ID if supplied. For all applicable issues on this computer and selected project use `doctor repair --all --run-id UUID`. This may restore known official skills, protected local registrations, an existing Memory binding and an idle trusted Deck connection. It can use the authorized Deck agent on protected workspace references. Never change identity, send a message or retry a dispatch to prove recovery.
 

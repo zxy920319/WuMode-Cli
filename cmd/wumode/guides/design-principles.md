@@ -1,6 +1,6 @@
 ## Choose between designs
 
-For competing approaches or an exception, use the matching Brief intent. Check guidance.sources for scope, pinned revisions and exceptions. Verify relevant shared_charter via `memory local-charter`. Older clients can check Hub Instructions and adopted charters. Recheck after switching projects.
+For competing approaches or an exception, use the matching Brief intent. Check guidance.sources for scope, pinned revisions and exceptions. Verify relevant shared_charter via `memory local-charter`. Recheck after switching projects.
 
 Compare the same outcome, constraint, cost and reversibility for both options. State which published rule removes an option, why, and what would justify an exception. Use an existing answer directly. If a consequential conflict remains, use `guide clarify` for the affected choice only.
 

@@ -1,6 +1,6 @@
 ## Connect a ticket to a user outcome
 
-For prioritization or acceptance, trace the current objective and inherited goal to guidance.sources in the matching Brief. Verify relevant shared_charter with `memory local-charter`. Older clients use overview and context. Keep project and ticket goals visible if they diverge.
+For prioritization or acceptance, trace the current objective and inherited goal to guidance.sources in the matching Brief. Verify relevant shared_charter with `memory local-charter`. Keep project and ticket goals visible if they diverge.
 
 Name the user, subsystem, change, measure, baseline, target, time window, evidence and guardrail. Translate these into one observable acceptance check. Use comparable populations and denominators. Label proposals and unknowns, including absent numbers. Ask only when the choice depends on them.
 

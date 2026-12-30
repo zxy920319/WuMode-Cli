@@ -207,7 +207,7 @@ func makeHookResult(harness, raw string, parsed initResult, ready bool, initErr 
 		if project == "" {
 			project = "bound"
 		}
-		text = "WuMode ready: project_id=" + project + ". Read only: " + prefixHookCommand("wumode brief --intent overview", prefix) + " (older client: overview). Only for requested changes: " + next
+		text = "WuMode ready: project_id=" + project + ". Read only: " + prefixHookCommand("wumode brief --intent overview", prefix) + ". Only for requested changes: " + next
 	} else if initErr != nil || status != "ready" {
 		text = "WuMode not ready: status=" + status + "; next: " + next
 	} else {
