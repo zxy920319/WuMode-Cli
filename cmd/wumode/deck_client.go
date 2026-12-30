@@ -70,6 +70,7 @@ type agentChange struct {
 	ID       [16]byte `json:"request_id"`
 }
 type deckRequest struct {
+	Turn   *repairTurn   `json:"turn,omitempty"`
 	Repair *agentChange  `json:"repair,omitempty"`
 	Target *bindingQuery `json:"target,omitempty"`
 	Cache  string        `json:"cache,omitempty"`
@@ -409,7 +410,10 @@ func deckPipe(host, mode string, run func(deckCall) error) error {
 	return deckPipeTimeout(host, mode, 30*time.Minute, run)
 }
 func deckPipeTimeout(host, mode string, timeout time.Duration, run func(deckCall) error) error {
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	return deckPipeContext(context.Background(), host, mode, timeout, run)
+}
+func deckPipeContext(parent context.Context, host, mode string, timeout time.Duration, run func(deckCall) error) error {
+	ctx, cancel := context.WithTimeout(parent, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, host, mode)
 	cmd.Dir = filepath.Dir(host)

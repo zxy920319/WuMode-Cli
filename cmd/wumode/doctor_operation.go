@@ -18,6 +18,7 @@ import (
 
 // New operations are opt-in. The v1 summary remains independent and cheap.
 var doctorOperations = map[string]string{
+	"workspace.open":       "Open the pinned README through the single relative folder in ~/Workspaces/WuMode.code-workspace.",
 	"cli":                  "The executable selected by PATH is this build.",
 	"skills":               "All official files match the embedded manifest.",
 	"hook":                 "A fresh host SessionStart has a matching receipt.",
@@ -56,6 +57,9 @@ func operationCommand(t doctorTarget, args []string, out io.Writer) error {
 		return json.NewEncoder(out).Encode(doctorOperations)
 	}
 	if len(args) == 3 && (args[0] == "protect" || args[0] == "forget") && args[1] == "--for" {
+		if args[2] == "workspace.open" {
+			return (workspaceRepair{t}).protect(args[0], out)
+		}
 		return (hostRepair{t, args[2]}).protectHost(args[0], out)
 	}
 	if len(args) > 0 && args[0] != "--for" {
@@ -70,6 +74,8 @@ func operationCommand(t doctorTarget, args []string, out io.Writer) error {
 func (t doctorTarget) probe(op string) doctorObservation {
 	o := doctorObservation{diagnosis: diagnosis{Scope: t.scope, Operation: op, Revision: 1}, Run: uuid.New(), Condition: doctorOperations[op], Required: op, Installed: "unknown", Running: "unknown", Expected: "unknown", Alternative: "Local CLI help and skill inventory remain independent."}
 	switch op {
+	case "workspace.open":
+		(workspaceRepair{t}).probeWorkspace(&o)
 	case "cli", "hook", "skills", "deck.status", "deck.capabilities":
 		t.localProbe(&o)
 	default:
