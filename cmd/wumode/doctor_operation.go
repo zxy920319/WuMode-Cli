@@ -31,6 +31,7 @@ var doctorOperations = map[string]string{
 type doctorTarget struct {
 	dir, home, native string
 	scope             checkScope
+	base              string
 }
 type doctorObservation struct {
 	diagnosis
@@ -52,6 +53,9 @@ func operationCommand(t doctorTarget, args []string, out io.Writer) error {
 	}
 	if slices.Equal(args, []string{"operations"}) {
 		return json.NewEncoder(out).Encode(doctorOperations)
+	}
+	if len(args) > 0 && args[0] != "--for" {
+		return t.runCommand(args, out)
 	}
 	if len(args) != 2 || args[0] != "--for" || doctorOperations[args[1]] == "" {
 		return invalid
