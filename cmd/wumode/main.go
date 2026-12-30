@@ -466,6 +466,9 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 	if isPackCommand(args) {
 		return contextPackCommand(args, dir, native, stdin, stdout)
 	}
+	if a := packArgs(args); len(a) > 0 && a[0] == "brief" {
+		return briefCommand(args, dir, native, stdout)
+	}
 	args, _, err := applyCheckout(args, dir, native)
 	if err != nil {
 		return err
