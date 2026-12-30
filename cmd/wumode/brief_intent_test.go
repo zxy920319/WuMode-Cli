@@ -86,10 +86,19 @@ func TestIntentOptions(t *testing.T) {
 }
 
 func TestIntentBrief(t *testing.T) {
-	for _, tc := range []string{"overview", "debug", "idea", "implement", "review", "retro", "conflict", "revoked", "legacy_hub", "switch", "drift", "task_change", "instruction_change", "private", "owner_required", "shared", "lag", "bad_ref"} {
+	for _, tc := range []string{"overview", "debug", "idea", "implement", "review", "retro", "conflict", "revoked", "legacy_hub", "switch", "drift", "task_change", "instruction_change", "spec", "spec_change", "private", "owner_required", "shared", "lag", "bad_ref"} {
 		t.Run(tc, func(t *testing.T) {
 			h := fixtureHub(t)
 			h.workspace = uuid.MustParse("12ed59b4-40a4-4c87-88ea-145dda779dc7")
+			spec := uuid.New()
+			if tc == "spec" || tc == "spec_change" {
+				var c map[string]any
+				if err := json.Unmarshal(h.reply.Context, &c); err != nil {
+					t.Fatal(err)
+				}
+				c["specs"] = []any{map[string]any{"id": spec, "revision": 3}}
+				h.reply.Context = wireJSON(c)
+			}
 			h.reply.LatestProgress = "Reproduced with two reports."
 			h.reply.Assigned = true
 			if tc == "drift" {
@@ -141,6 +150,13 @@ func TestIntentBrief(t *testing.T) {
 					if key != "" {
 						data["ticket"] = map[string]any{"ticket_id": in.Ticket, "source_ticket_id": in.Ticket, "comparison": "clarify_contribution", "task_version": 2}
 					}
+					if tc == "spec" || tc == "spec_change" {
+						revision := 3
+						if tc == "spec_change" {
+							revision++
+						}
+						data["sources"] = []any{src, map[string]any{"kind": "spec", "source_project": h.project, "document_id": spec, "revision": revision}}
+					}
 					if tc == "task_change" {
 						data["ticket"].(map[string]any)["task_version"] = 3
 					}
@@ -169,7 +185,7 @@ func TestIntentBrief(t *testing.T) {
 			}
 			b, err := readBriefIntent(h.project, projectAccess{}, key, intent, call)
 			switch tc {
-			case "switch", "drift", "task_change", "instruction_change", "revoked", "owner_required", "bad_ref":
+			case "switch", "drift", "task_change", "instruction_change", "spec_change", "revoked", "owner_required", "bad_ref":
 				if err == nil || b.Verified != nil {
 					t.Fatal("stale response", b)
 				}

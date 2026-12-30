@@ -12,7 +12,7 @@ import (
 )
 
 func TestAdoptedBasis(t *testing.T) {
-	for _, test := range []string{"full", "preview", "deck_recovery", "pointer", "drift", "project_switch", "bad_digest", "budget"} {
+	for _, test := range []string{"full", "preview", "deck_recovery", "pointer", "drift", "project_switch", "bad_digest", "missing_basis", "budget"} {
 		t.Run(test, func(t *testing.T) {
 			p := pilotFixture(t)
 			doc, other := uuid.New(), uuid.New()
@@ -54,6 +54,9 @@ func TestAdoptedBasis(t *testing.T) {
 						digest = strings.Repeat("0", 64)
 					}
 					m["rule_basis"] = map[string]any{"project_id": project, "version": 1, "status": "available", "sources": []any{map[string]any{"kind": "charter.inherited", "source_project": other, "document_id": doc, "revision": rev, "fixed": true, "adoption": 2, "body": body, "sha256": digest}}}
+					if test == "missing_basis" {
+						delete(m, "rule_basis")
+					}
 					out.Context = wireJSON(m)
 				}
 				return out, err
@@ -61,7 +64,7 @@ func TestAdoptedBasis(t *testing.T) {
 			r, err := readPack(defaultPackRequest(t, fields), p.project, projectAccess{}, call, p.memory)
 			data := string(wireJSON(r))
 			switch test {
-			case "budget", "project_switch", "bad_digest", "drift":
+			case "budget", "project_switch", "bad_digest", "drift", "missing_basis":
 				if err == nil || r.Payload != nil || strings.Contains(data, text) {
 					t.Fatal(test, err)
 				}

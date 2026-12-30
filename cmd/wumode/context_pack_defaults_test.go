@@ -73,7 +73,9 @@ func TestPackDefaultsLargeCharter(t *testing.T) {
 				if err := json.Unmarshal(out.Context, &fields); err != nil {
 					t.Fatal(err)
 				}
+				principle["source_project"] = p.project
 				fields["space_principles"] = []any{principle}
+				fields["rule_basis"] = map[string]any{"project_id": p.project, "version": 1, "status": "available", "sources": []any{map[string]any{"kind": "charter.inherited", "source_project": p.project, "document_id": principle["document_id"], "revision": 1, "sha256": principle["body_sha256"], "spaces": []string{"wumode"}}}}
 				out.Context = wireJSON(fields)
 			}
 			return out, err

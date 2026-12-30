@@ -132,13 +132,16 @@ func scanProjectYAML(scan *bufio.Scanner) (checkoutFile, error) {
 		value = strings.Trim(strings.TrimSpace(value), `"'`)
 		switch key {
 		case "project_id":
+			if out.ID != uuid.Nil {
+				return checkoutFile{}, invalid
+			}
 			id, err := uuid.Parse(value)
 			if err != nil || id == uuid.Nil || id.String() != value {
 				return checkoutFile{}, invalid
 			}
 			out.ID = id
 		case "project_slug":
-			if !validSlug(value) {
+			if out.Slug != "" || !validSlug(value) {
 				return checkoutFile{}, invalid
 			}
 			out.Slug = value

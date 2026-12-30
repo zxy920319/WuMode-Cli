@@ -35,7 +35,7 @@ type ruleBasis struct {
 func (v *packView) applyBasis(req packRequest, in *pack.Input) error {
 	b := v.Rules
 	if b == nil {
-		return nil
+		return pack.Fail("required_unavailable")
 	}
 	if b.Version != 1 || b.Project != v.Ticket.Project || b.Sources == nil {
 		return errDenied
