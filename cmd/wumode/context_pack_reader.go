@@ -287,7 +287,11 @@ func readChecked(req packRequest, project uuid.UUID, id *uuid.UUID, tickets Tick
 			}
 		}
 		if live {
-			if err = reader.recall(req, r, v, &in); err != nil {
+			scoped := v
+			if err = scoped.applyBasis(req, &in); err != nil {
+				return zero, err
+			}
+			if err = reader.recall(req, r, scoped, &in); err != nil {
 				return zero, err
 			}
 		}

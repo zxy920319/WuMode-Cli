@@ -41,7 +41,11 @@ func briefOptions(a []string) (string, string, error) {
 	return key, intent, nil
 }
 
-type briefRule struct{ Scope, Decision, Value, Exception string }
+type briefRule struct {
+	Scope, Decision, Value, Exception string
+	Overridable                       bool
+	OverrideReason                    string `json:"override_reason"`
+}
 type briefObjective struct {
 	Outcome, Phase, Period string
 	Contributions          []struct {
@@ -206,6 +210,12 @@ func (b *briefResult) addFoundations(w readerIdentity, call packCall, intent, de
 			rule := summaryFields{"source": i, "scope": b.text("scope", r.Scope), "decision": b.text("decision", r.Decision), "value": b.text("rule", r.Value)}
 			if r.Exception != "" {
 				rule["exception"] = b.text("exception", r.Exception)
+			}
+			if r.Overridable {
+				rule["overridable"] = true
+			}
+			if r.OverrideReason != "" {
+				rule["override_reason"] = b.text("override_reason", r.OverrideReason)
 			}
 			rules = append(rules, rule)
 		}
