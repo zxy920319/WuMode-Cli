@@ -32,7 +32,7 @@ var commands = []commandHelp{
 	{"pr", "link", "Associate an existing pull request and check its link"},
 	{"calendar", "agenda YYYY-MM-DD [DAYS] [--page N]", "Read 1 to 42 days. Pages require --format compact"},
 	{"inbox", "pending", "Read pending decisions"},
-	{"prompt-submit", "capabilities | inspect", "Check local submission support without publishing prompt data"},
+	{"prompt-submit", "capabilities | sources | inspect [SOURCE]", "Check local submission support without publishing prompt data"},
 	{"waza", "list | get | save", "Read or save a workspace prompt using JSON"},
 	{"combo", "list | get | save", "Read or save ordered prompt IDs using JSON"},
 	{"assistant", "dispatch | history", "Dispatch development or query ticket history using JSON"},
