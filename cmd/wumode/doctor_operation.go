@@ -18,6 +18,9 @@ import (
 
 // New operations are opt-in. The v1 summary remains independent and cheap.
 var doctorOperations = map[string]string{
+	"repository":           "Read current PR and ticket enforcement via the project's authorized health endpoint.",
+	"dispatch":             "Use dispatch/<ticket UUID>/<dispatch request UUID>/<Deck device UUID>. Confirm execution and completion from history and the evidence ledger.",
+	"message":              "Use message/<request UUID>. Confirm delivery of a project message via the original recipient receipt. Never resend.",
 	"workspace.open":       "Open the pinned README through the single relative folder in ~/Workspaces/WuMode.code-workspace.",
 	"cli":                  "The executable selected by PATH is this build.",
 	"skills":               "All official files match the embedded manifest.",
@@ -65,14 +68,14 @@ func operationCommand(t doctorTarget, args []string, out io.Writer) error {
 	if len(args) > 0 && args[0] != "--for" {
 		return t.runCommand(args, out)
 	}
-	if len(args) != 2 || args[0] != "--for" || doctorOperations[args[1]] == "" {
+	if len(args) != 2 || args[0] != "--for" || !validDoctorOperation(args[1]) {
 		return invalid
 	}
 	return json.NewEncoder(out).Encode(t.probe(args[1]))
 }
 
 func (t doctorTarget) probe(op string) doctorObservation {
-	o := doctorObservation{diagnosis: diagnosis{Scope: t.scope, Operation: op, Revision: 1}, Run: uuid.New(), Condition: doctorOperations[op], Required: op, Installed: "unknown", Running: "unknown", Expected: "unknown", Alternative: "Local CLI help and skill inventory remain independent."}
+	o := doctorObservation{diagnosis: diagnosis{Scope: t.scope, Operation: op, Revision: 1}, Run: uuid.New(), Condition: doctorOperations[operationName(op)], Required: op, Installed: "unknown", Running: "unknown", Expected: "unknown", Alternative: "Local CLI help and skill inventory remain independent."}
 	switch op {
 	case "workspace.open":
 		(workspaceRepair{t}).probeWorkspace(&o)
@@ -129,10 +132,18 @@ func (t doctorTarget) hubProbe(o *doctorObservation) {
 		doctorStatus
 		Workspace uuid.UUID `json:"workspace_id"`
 		Protocol  int       `json:"capabilities_version"`
+		Build     string    `json:"build"`
 	}
 	if json.Unmarshal(s.Context, &v) != nil || v.Project != p.Project || v.Workspace == uuid.Nil || t.scope.Device != uuid.Nil && s.Device != t.scope.Device {
 		o.problem("hub.status", errUnresolved)
 		return
+	}
+	o.Installed = clientVersion()
+	if receiptSHA.MatchString(v.Build) {
+		o.Running = v.Build
+		o.Evidence = append(o.Evidence, "hub.status:build")
+	} else {
+		o.Evidence = append(o.Evidence, "hub.status:build_unknown")
 	}
 	o.Scope.Device = s.Device
 	o.Workspace = v.Workspace
@@ -158,6 +169,11 @@ func (t doctorTarget) hubProbe(o *doctorObservation) {
 	o.Evidence = append(o.Evidence, "hub.capabilities:v1")
 	if o.Operation == "capabilities" {
 		o.result("PROTOCOL_OK", "hub.capabilities", "ready", "protocol_verified", "Check the requested operation's prerequisites.")
+		return
+	}
+	switch operationName(o.Operation) {
+	case "repository", "dispatch", "message":
+		businessProbe(o, p.call, s, catalog, slot, p)
 		return
 	}
 	if !v.Memory {

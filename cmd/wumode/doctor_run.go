@@ -174,9 +174,9 @@ func (t doctorTarget) runCommand(args []string, out io.Writer) error {
 		case slices.Equal(args, []string{"--all"}):
 			ops = []string{"skills", "hook", "cli", "deck.capabilities", "workspace.open"}
 			if t.scope.Project != uuid.Nil {
-				ops = append(ops, "status", "capabilities", "memory.status", "memory.local-charter")
+				ops = append(ops, "status", "capabilities", "memory.local-charter", "memory.status", "repository")
 			}
-		case len(args) == 2 && args[0] == "--for" && doctorOperations[args[1]] != "":
+		case len(args) == 2 && args[0] == "--for" && validDoctorOperation(args[1]):
 			ops = []string{args[1]}
 		default:
 			return invalid
