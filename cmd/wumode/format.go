@@ -34,6 +34,11 @@ func formattedRun(args []string, dir, native string, in io.Reader, out io.Writer
 	default:
 		return fmt.Errorf("unsupported view. Run wumode --help for supported reads")
 	}
+	if mode == "compact" && a[0] == "brief" {
+		if _, intent, err := briefOptions(a); err == nil && intent == "resume" {
+			return run(args, dir, native, in, compactResumeWriter{out})
+		}
+	}
 	if mode == "compact" && a[0] == "compile-context" {
 		return run(args, dir, native, in, compactPackWriter{out})
 	}

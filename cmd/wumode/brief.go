@@ -44,11 +44,31 @@ func briefCommand(args []string, dir, native string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
+	if intent == "resume" {
+		return resumePreview(p.Project, route, key, p.call, out)
+	}
 	b, err := readBriefIntent(p.Project, route, key, intent, p.call)
 	if err != nil {
 		return err
 	}
 	return json.NewEncoder(out).Encode(b)
+}
+
+type compactResumeWriter struct{ io.Writer }
+
+func resumePreview(project uuid.UUID, route projectAccess, key string, call packCall, out io.Writer) error {
+	req := packRequest{Key: key, Mode: "preview", Purpose: "resume", Audience: "self", Format: "json", Budget: 32000, Memory: "off"}
+	result, err := readPack(req, project, route, call)
+	if _, ok := out.(compactResumeWriter); !ok || err != nil {
+		return writePack(out, result, err)
+	}
+	if err = json.NewEncoder(out).Encode(result.ResumePreview(key)); err != nil {
+		return err
+	}
+	if result.Status == "partial" {
+		return packExit(7)
+	}
+	return nil
 }
 
 func readBrief(project uuid.UUID, route projectAccess, key string, call packCall) (briefResult, error) {
