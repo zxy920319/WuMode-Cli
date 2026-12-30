@@ -3,7 +3,7 @@ name: wumode-ideas
 description: WuMode 灵感、讨论提炼、附件与想法转工单。
 ---
 
-Use `wumode guide access` if the intended project or permission is unclear. Read only the relevant topic with `wumode guide TOPIC` or its section in guide.md.
+If unsure of project or access use `wumode guide access`. Read one `wumode guide TOPIC` or guide.md section. For tradeoffs see `guide decisions`.
 
 Use ideas for opening, editing and linking an Idea. For a save read capture first. Preserve original material, order, attribution and unresolved disagreements. Keep raw text separate from suggestions. Never convert a suggestion into a user decision. Use one content save per edit and verify the resulting version.
 
