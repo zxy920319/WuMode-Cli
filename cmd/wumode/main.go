@@ -184,7 +184,11 @@ func (p profile) callWithClient(client *http.Client, action string, in remote.Re
 }
 
 func save(path string, p profile) error {
-	data, err := json.Marshal(p)
+	return saveProtected(path, p)
+}
+
+func saveProtected(path string, value any) error {
+	data, err := json.Marshal(value)
 	if err != nil {
 		return invalid
 	}
@@ -537,7 +541,7 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 	}
 	if len(args) > 1 && args[0] == "doctor" && args[1] != "--json" {
 		home, _ := os.UserHomeDir()
-		return operationCommand(doctorTarget{dir, home, native, checkScope{Device: device}}, args[1:], stdout)
+		return operationCommand(doctorTarget{dir, home, native, checkScope{Device: device}, localBase}, args[1:], stdout)
 	}
 	if len(args) == 2 && args[0] == "doctor" && args[1] == "--json" {
 		return doctorJSON(dir, native, device, uuid.Nil, stdout)
@@ -554,7 +558,7 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 		}
 		if len(args) > 1 && args[0] == "doctor" {
 			home, _ := os.UserHomeDir()
-			return operationCommand(doctorTarget{dir, home, native, checkScope{id, device}}, args[1:], stdout)
+			return operationCommand(doctorTarget{dir, home, native, checkScope{id, device}, localBase}, args[1:], stdout)
 		}
 		if len(args) > 0 && args[0] == "init" {
 			return initCommand(localBase, native, "", device, id, args[1:], stdout)
