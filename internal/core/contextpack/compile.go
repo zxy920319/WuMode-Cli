@@ -114,6 +114,7 @@ func Compile(in Input, o Options) (Result, error) {
 }
 
 func finish(r Result, selected []Block, omitted []string, o Options) (Result, error) {
+	r.selected = selected
 	r.Omitted = omitted
 	r.Metering.Budget = o.Budget
 	r.Payload, r.Metering.Units = render(selected, o.Format)

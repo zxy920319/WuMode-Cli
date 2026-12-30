@@ -33,6 +33,9 @@ func formattedRun(args []string, dir, native string, in io.Reader, out io.Writer
 	default:
 		return fmt.Errorf("format requires status, overview, next, capabilities, context or compile-context")
 	}
+	if mode == "compact" && a[0] == "compile-context" {
+		return run(args, dir, native, in, compactPackWriter{out})
+	}
 	var buf bytes.Buffer
 	err = run(args, dir, native, in, &buf)
 	return renderView(mode, a[0], buf.Bytes(), err, out)
