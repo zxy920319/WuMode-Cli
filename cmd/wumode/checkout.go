@@ -116,8 +116,11 @@ func readProjectYAML(path string) (checkoutFile, error) {
 		return checkoutFile{}, err
 	}
 	defer f.Close()
+	return scanProjectYAML(bufio.NewScanner(f))
+}
+
+func scanProjectYAML(scan *bufio.Scanner) (checkoutFile, error) {
 	var out checkoutFile
-	scan := bufio.NewScanner(f)
 	for scan.Scan() {
 		line := strings.TrimSpace(scan.Text())
 		if line == "" || strings.HasPrefix(line, "#") {

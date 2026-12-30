@@ -17,11 +17,10 @@ import (
 const instructionStart = "<!-- wumode:workflow:start -->"
 const instructionEnd = "<!-- wumode:workflow:end -->"
 const workflowHint = `## WuMode project workflow
-- For questions, read only. Do not create or claim a ticket on session start.
-- For changes, check the project's current instructions and match the requested goal to an existing ticket. If Deck manages this run, leave ticket operations and delivery to Deck.
-- With an authorized WuMode CLI, keep the same session and project prefix. Use wumode next for candidates, then check the selected ticket's context, ownership and dependencies. Never start the first item by default.
-- Without the CLI, open the matching project in WuMode Hub → Board. Reuse an existing ticket or record new work when project rules require it. If access is missing, ask for the project entry, not credentials.
-- Keep changes on a work branch and open a PR against the configured target. If a direct push was rejected, keep your commits, push a work branch and link the PR to the correct ticket in Hub. Record any late association truthfully.`
+- For questions, read only. Confirm the project and run wumode brief --intent overview (older CLI: overview). Without access use the matching Hub project or ask for its entry, never credentials.
+- Before changes recheck published Instructions and source versions. Resolve conflicts or stale guidance first. Keep the same session and project prefix.
+- Only for requested changes, use wumode next or Hub Board to match the goal. Check current context, ownership and dependencies. Never start the first item by default. Leave Deck-managed ticket operations and delivery to Deck.
+- Use a work branch and a PR against the configured target. After rejection keep commits, push a work branch and link the PR in Hub. Record late associations.`
 const pullRequestHint = `## WuMode
 - Related ticket (when required by project policy)
 - What changed and why
@@ -29,6 +28,11 @@ const pullRequestHint = `## WuMode
 
 func managedContent(old []byte, hint string) ([]byte, error) {
 	s := string(old)
+	for _, line := range strings.Split(s, "\n") {
+		if strings.HasPrefix(line, "<<<<<<<") || strings.HasPrefix(line, ">>>>>>>") {
+			return nil, fmt.Errorf("resolve merge markers before setup")
+		}
+	}
 	nl := "\n"
 	if strings.Contains(s, "\r\n") {
 		nl = "\r\n"
@@ -57,7 +61,17 @@ func workflowHintCommand(cwd string, args []string, out io.Writer) error {
 		path, hint = ".github/pull_request_template.md", pullRequestHint
 		args = args[1:]
 	}
-	if !(len(args) == 1 && args[0] == "--plan" || len(args) == 2 && args[0] == "--apply") {
+	expected := ""
+	if len(args) >= 2 && args[0] == "--project-id" {
+		id, e := uuid.Parse(args[1])
+		if e != nil || id == uuid.Nil || id.String() != args[1] {
+			return invalid
+		}
+		expected = args[1]
+		args = args[2:]
+	}
+	suggest := len(args) == 1 && args[0] == "--suggest" && path == "AGENTS.md"
+	if !suggest && !(len(args) == 1 && args[0] == "--plan" || len(args) == 2 && args[0] == "--apply") {
 		return invalid
 	}
 	root, ok := findGitRoot(cwd)
@@ -69,6 +83,13 @@ func workflowHintCommand(cwd string, args []string, out io.Writer) error {
 		return err
 	}
 	defer fs.Close()
+	project, identity, err := setupIdentity(fs, expected)
+	if err != nil {
+		return err
+	}
+	if suggest {
+		return setupSuggestions(fs, out)
+	}
 	if path != "AGENTS.md" {
 		if info, e := fs.Lstat(".github"); e == nil && (!info.IsDir() || info.Mode()&os.ModeSymlink != 0) {
 			return invalid
@@ -95,7 +116,7 @@ func workflowHintCommand(cwd string, args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	plan := fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%s\x00%s\x00%t\x00%o\x00%x\x00%x", root, path, exists, mode, sha256.Sum256(old), sha256.Sum256(updated)))))
+	plan := fmt.Sprintf("%x", sha256.Sum256([]byte(fmt.Sprintf("%s\x00%s\x00%t\x00%o\x00%x\x00%x", root+"\x00"+identity+"\x00"+expected, path, exists, mode, sha256.Sum256(old), sha256.Sum256(updated)))))
 	changed := !bytes.Equal(old, updated)
 	if len(args) == 2 {
 		if args[1] != plan {
@@ -125,6 +146,10 @@ func workflowHintCommand(cwd string, args []string, out io.Writer) error {
 			if ce != nil {
 				return ce
 			}
+			_, current, check := setupIdentity(fs, expected)
+			if check != nil || identity != current {
+				return fmt.Errorf("binding changed, preview again")
+			}
 			now, perm, present, e := read()
 			if e != nil || present != exists || mode != perm || !bytes.Equal(now, old) {
 				return fmt.Errorf("concurrent edit; preview again")
@@ -139,5 +164,5 @@ func workflowHintCommand(cwd string, args []string, out io.Writer) error {
 			}
 		}
 	}
-	return json.NewEncoder(out).Encode(map[string]any{"file": path, "changed": changed, "mode": args[0], "plan": plan, "managed_content": hint})
+	return json.NewEncoder(out).Encode(map[string]any{"file": path, "changed": changed, "mode": args[0], "plan": plan, "managed_content": hint, "project_id": project})
 }
