@@ -126,12 +126,8 @@ func TestDPAPICompatWindows(t *testing.T) {
 			t.Fatalf("status identity changed: login=%v/%v/%v got=%v", project, device, session, got)
 		}
 	}
-	legacy := filepath.Join(dir, "WuMode", "codex-device.dpapi")
-	current := filepath.Join(dir, "WuMode", "codex-device.dpapi")
-	if _, err := os.Stat(legacy); err != nil {
-		if _, err = os.Stat(current); err != nil {
-			t.Fatal("old client wrote neither WuMode nor WuMode device credentials")
-		}
+	if _, err := os.Stat(filepath.Join(dir, "WuMode", "codex-device.dpapi")); err != nil {
+		t.Fatal("missing protected WuMode device credential")
 	}
 	if _, err := stdin.Write([]byte("done\n")); err != nil {
 		t.Fatal(err)
