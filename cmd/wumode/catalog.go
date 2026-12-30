@@ -1,0 +1,153 @@
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"runtime/debug"
+	"slices"
+	"strings"
+)
+
+type commandHelp struct {
+	Name    string `json:"name"`
+	Usage   string `json:"usage"`
+	Summary string `json:"summary"`
+}
+
+// Only public command names belong here. Hub operations are discovered online.
+var commands = []commandHelp{
+	{"help", "[command]", "Show local help without a profile"},
+	{"commands", "--json", "List CLI entry points, independent of grants"},
+	{"describe", "OPERATION [--schema]", "Read a local contract, not live permissions"},
+	{"brief", "[--ticket KEY]", "Read a project or ticket summary without claiming work"},
+	{"init", "[--list | --show-binding]", "Inspect projects or bind this checkout"},
+	{"setup", "--plan | --apply | --pr-template", "Configure checkout workflow hints"},
+	{"connect", "URL [BRANCH]", "Request registration with a Hub"},
+	{"config", "URL PROJECT [CA]", "Configure a local connection"},
+	{"login", "", "Read a credential from protected stdin"},
+	{"project", "", "Inspect the current project"},
+	{"projects", "[--access-read-only | --access | --diagnostics]", "Inspect project routes"},
+	{"status", "", "Check the active identity and authorization"},
+	{"capabilities", "[--for OP[,OP...]]", "Read live Hub operations and prerequisites"},
+	{"sync-access", "", "Pick up pending access for the current device"},
+	{"doctor", "[--json]", "Diagnose the local setup"},
+	{"hub", "location | remember | relocate | products | discover | discovery", "Inspect or change the Hub address"},
+	{"skill", "list | sync | install | update [NAME]", "Inspect or synchronize bundled skills"},
+	{"overview", "", "Read project information and published requirements"},
+	{"next", "", "List candidate tickets without claiming work"},
+	{"history", "", "Read history with JSON filters on stdin"},
+	{"context", "", "Read a ticket by ticket_key or ticket_id on stdin"},
+	{"compile-context", "", "Preview a handoff from JSON on stdin"},
+	{"context-baseline", "save | forget", "Manage an explicitly viewed local baseline"},
+	{"requirements", "TICKET_UUID", "Inspect requirement changes"},
+	{"manage", "", "Run a Hub operation by JSON kind on stdin"},
+	{"business", "OPERATION", "Run a business operation with JSON input"},
+	{"automation", "ACTION | admin KIND", "Discover or run automation"},
+	{"review", "get | create | revise", "Read or update retrospective reports"},
+	{"memory", "COMMAND", "Use project Memory with an explicit project"},
+	{"vault", "COMMAND", "Use Vault with an explicit project"},
+	{"files", "", "Read or change files by JSON kind on stdin"},
+	{"idea-draft", "", "Prepare an idea draft"},
+	{"prepare", "KEY", "Prepare a general ticket from JSON on stdin"},
+	{"start", "[KEY | --new TITLE]", "Start a ticket or create a draft; bare start reads JSON"},
+	{"take", "KEY --from EXECUTION --confirm", "Continue eligible work"},
+	{"note", "KEY TEXT", "Report progress"},
+	{"done", "KEY [--check]", "Check or submit completion"},
+	{"claim", "", "Claim a ticket using its current snapshot"},
+	{"report", "", "Record progress from JSON"},
+	{"block", "", "Record a blocker"},
+	{"resume", "", "Resume an authorized execution"},
+	{"ack", "", "Acknowledge reviewed requirements"},
+	{"handoff", "", "Hand off an execution"},
+	{"retarget", "", "Change the execution target"},
+	{"evidence", "", "Read ticket evidence"},
+	{"complete", "", "Submit completion or milestone evidence"},
+	{"approve-delivery", "", "Record an authorized release decision"},
+	{"execution", "[UUID]", "Inspect recorded executions"},
+	{"sync", "[--confirm]", "Reconcile queued writes, including completion only with confirmation"},
+	{"activity", "COMMAND", "Manage optional activity reporting"},
+	{"hook", "COMMAND", "Run a session hook"},
+	{"ticket-hook", "ACTION KEY", "Run a ticket workflow hook"},
+	{"desktop", "ACTION PROJECT EXECUTION", "Use a separately bound desktop delegation"},
+	{"desktop-dispatch", "", "Dispatch a desktop request"},
+	{"desktop-status", "", "Check desktop delegation status"},
+	{"desktop-cancel", "", "Request cancellation of a desktop delegation"},
+	{"dsh", "PROJECT COMMAND", "Use an independent DSH session"},
+	{"resume-ticket", "REFERENCE", "Open a ticket handoff"},
+	{"resume-link", "REFERENCE", "Resolve a handoff link"},
+	{"open-uri", "URI", "Handle a local handoff URL"},
+	{"register-uri", "", "Register the local handoff handler"},
+}
+
+func clientVersion() string {
+	version, rev, dirty := "devel", "", ""
+	if b, ok := debug.ReadBuildInfo(); ok {
+		if b.Main.Version != "" && b.Main.Version != "(devel)" {
+			version = b.Main.Version
+		}
+		for _, s := range b.Settings {
+			switch s.Key {
+			case "vcs.revision":
+				rev = " " + s.Value
+			case "vcs.modified":
+				if s.Value == "true" {
+					dirty = " (modified)"
+				}
+			}
+		}
+	}
+	return "wumode " + version + rev + dirty
+}
+
+func offlineHelp(args []string, out io.Writer) (bool, error) {
+	_, rest, err := takeSessionFlag(args)
+	if err != nil {
+		return false, nil // Preserve command-specific validation.
+	}
+	a := packArgs(rest)
+	if len(a) == 0 {
+		return false, nil
+	}
+	write := func(text string) (bool, error) { _, err := fmt.Fprintln(out, text); return true, err }
+	if slices.Equal(a, []string{"--version"}) {
+		return write(clientVersion())
+	}
+	if len(a) == 2 && a[1] == "--help" {
+		a = []string{"help", a[0]}
+	}
+	if a[0] == "describe" {
+		return true, describeOperation(a[1:], out)
+	}
+	if a[0] == "commands" {
+		if !slices.Equal(a, []string{"commands", "--json"}) {
+			return true, fmt.Errorf("usage: wumode commands --json")
+		}
+		return true, json.NewEncoder(out).Encode(commands)
+	}
+	if a[0] != "help" && a[0] != "--help" && a[0] != "-h" {
+		if !strings.HasPrefix(a[0], "-") && !slices.ContainsFunc(commands, func(c commandHelp) bool { return c.Name == a[0] }) {
+			return true, fmt.Errorf("unknown command; run wumode --help")
+		}
+		return false, nil
+	}
+	if len(a) == 1 {
+		var names []string
+		for _, c := range commands {
+			names = append(names, c.Name)
+		}
+		return write("wumode [--format json|compact|human|debug] [--device UUID] [--project UUID] COMMAND\nLocal: --version | help COMMAND | commands --json | describe OPERATION [--schema]\nHub permissions: capabilities --for OP[,OP...]\nViews: status, overview, next, capabilities, context, compile-context\n" + strings.Join(names, " "))
+	}
+	if len(a) == 2 {
+		if a[1] == "compile-context" {
+			_, err := io.WriteString(out, compileContextHelp)
+			return true, err
+		}
+		for _, c := range commands {
+			if c.Name == a[1] {
+				return write(strings.TrimSpace("wumode "+c.Name+" "+c.Usage) + "\n" + c.Summary)
+			}
+		}
+	}
+	return true, fmt.Errorf("unknown help topic; run wumode --help")
+}

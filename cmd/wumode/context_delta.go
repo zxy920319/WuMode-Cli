@@ -9,6 +9,7 @@ import (
 
 	"github.com/google/uuid"
 	pack "github.com/zxy920319/WuMode-Cli/internal/core/contextpack"
+	"github.com/zxy920319/WuMode-Cli/internal/remote"
 )
 
 func bindingDigest(parts ...any) string {
@@ -25,6 +26,29 @@ func (req packRequest) sharedBinding() any {
 	return req.Shared
 }
 
+// Ownership can change without changing the ticket definition. Track it separately
+// from content revisions so an ordinary edit still produces a useful delta.
+type executionScope struct {
+	Assigned, Busy         bool
+	Execution, Continuable uuid.UUID
+}
+
+func scopeOf(r remote.Response) executionScope {
+	s := executionScope{Assigned: r.Assigned, Busy: r.Busy}
+	if r.Execution != nil {
+		s.Execution = *r.Execution
+	}
+	if r.Continuable != nil {
+		s.Continuable = *r.Continuable
+	}
+	return s
+}
+
+func (req packRequest) baselineBinding(ticket, native string, who readerIdentity, scope executionScope, b pack.Basis) string {
+	// Older manifests do not establish topic scope or execution ownership.
+	return bindingDigest("wumode/context-baseline/2", ticket, native, who, scope, req.Purpose, req.Memory, req.sharedBinding(), req.Topics, b.CompilerVersion, b.PolicyVersion)
+}
+
 // Compile against the current identity before opening any stored baseline.
 // Only the explicit save command can reach SaveManifest.
 func baselineOperation(dir, native string, p profile, route projectAccess, req packRequest, call packCall, mem memoryOpener, out io.Writer) error {
@@ -36,14 +60,22 @@ func baselineOperation(dir, native string, p profile, route projectAccess, req p
 		current.Budget = 128000
 	}
 	var saved string
-	result, err := readPackWith(current, p.Project, route, call, func(who readerIdentity, in pack.Input, full pack.Result) (pack.Result, error) {
+	var scope executionScope
+	observe := func(action string, q remote.Request) (remote.Response, error) {
+		r, err := call(action, q)
+		if err == nil && action == "context" && q.Kind == "" {
+			scope = scopeOf(r)
+		}
+		return r, err
+	}
+	result, err := readPackWith(current, p.Project, route, observe, func(who readerIdentity, in pack.Input, full pack.Result) (pack.Result, error) {
 		var zero pack.Result
 		if full.Status != "complete" || full.Mode != "full" {
 			return zero, pack.Fail("required_unavailable")
 		}
 		b := full.Basis
 		ticket := bindingDigest(p.Origin, who.Workspace, who.Project, b.TicketID)
-		binding := bindingDigest("wumode/context-baseline/1", ticket, native, who, req.Purpose, req.Memory, req.sharedBinding(), b.CompilerVersion, b.PolicyVersion)
+		binding := req.baselineBinding(ticket, native, who, scope, b)
 		if delta {
 			m, err := ReadManifest(dir, req.Baseline, binding)
 			if err != nil || m.Ticket != ticket {

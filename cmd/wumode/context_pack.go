@@ -138,6 +138,9 @@ func packFailure(err error) *pack.Problem {
 		return pack.Fail("source_unavailable")
 	}
 }
+
+type compactPackWriter struct{ io.Writer }
+
 func writePack(out io.Writer, r pack.Result, err error) error {
 	code := 0
 	var body any = r
@@ -160,6 +163,9 @@ func writePack(out io.Writer, r pack.Result, err error) error {
 		}
 	} else if r.Status == "partial" {
 		code = 7
+	}
+	if _, ok := out.(compactPackWriter); ok && err == nil {
+		body = r.Compact()
 	}
 	if err := json.NewEncoder(out).Encode(body); err != nil {
 		return err

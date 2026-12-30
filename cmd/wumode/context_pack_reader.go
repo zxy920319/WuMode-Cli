@@ -26,6 +26,9 @@ type packReader struct {
 }
 
 func checkReader(project uuid.UUID, route projectAccess, call packCall) (readerIdentity, error) {
+	return checkReaderFor(project, route, call, "context")
+}
+func checkReaderFor(project uuid.UUID, route projectAccess, call packCall, action string) (readerIdentity, error) {
 	var zero readerIdentity
 	s, err := call("status", remote.Request{})
 	if err != nil {
@@ -55,11 +58,11 @@ func checkReader(project uuid.UUID, route projectAccess, call packCall) (readerI
 	if err != nil {
 		return zero, err
 	}
-	op, ok := c.Operations["board.context"]
+	op, ok := c.Operations["board."+action]
 	if !ok || op.Status == "unsupported" {
 		return zero, pack.Fail("unsupported_version")
 	}
-	if op.Target != "project" || op.Entry != "context" || op.Status != "available" && op.Status != "conditional" {
+	if op.Target != "project" || op.Entry != action || op.Status != "available" && op.Status != "conditional" {
 		return zero, errDenied
 	}
 	allowed := func(kind string) bool {
@@ -291,7 +294,7 @@ func readChecked(req packRequest, project uuid.UUID, id *uuid.UUID, tickets Tick
 		return zero, errDenied
 	}
 	if *fresh.Snapshot != *r.Snapshot || fresh.Version != r.Version || fresh.State != r.State || fresh.TicketKey != r.TicketKey ||
-		fresh.LatestProgress != r.LatestProgress || fresh.ContextChanged != r.ContextChanged ||
+		fresh.LatestProgress != r.LatestProgress || fresh.ContextChanged != r.ContextChanged || scopeOf(fresh) != scopeOf(r) ||
 		v.signature() != again.signature() {
 		return zero, pack.Fail("source_changed")
 	}

@@ -307,11 +307,17 @@ use context and history to verify the original records.
 `
 
 func run(args []string, dir, native string, stdin io.Reader, stdout io.Writer) error {
+	if handled, err := offlineHelp(args, stdout); handled {
+		return err
+	}
 	if len(args) == 3 && args[0] == "memory" && args[1] == "owner" && validOrigin(args[2]) {
 		return (profile{Origin: args[2]}).ownerMemory(stdin, stdout)
 	}
 	if len(args) > 1 && args[0] == "setup" && (args[1] == "--plan" || args[1] == "--pr-template" || args[1] == "--apply") {
 		return workflowHintCommand(".", args[1:], stdout)
+	}
+	if len(args) > 0 && args[0] == "--format" {
+		return formattedRun(args[1:], dir, native, stdin, stdout)
 	}
 	flag, rest, err := takeSessionFlag(args)
 	if err != nil {
@@ -457,6 +463,9 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 	if len(args) > 0 && args[0] == "execution" {
 		return executionCommand(dir, args[1:], stdout)
 	}
+	if a := packArgs(args); len(a) > 1 && a[0] == "capabilities" {
+		return filterCapabilities(args, a[1:], dir, native, stdin, stdout)
+	}
 	if len(args) > 0 && args[0] == "capabilities" {
 		if len(args) != 1 {
 			return invalid
@@ -465,6 +474,9 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 	}
 	if isPackCommand(args) {
 		return contextPackCommand(args, dir, native, stdin, stdout)
+	}
+	if a := packArgs(args); len(a) > 0 && a[0] == "brief" {
+		return briefCommand(args, dir, native, stdout)
 	}
 	args, _, err := applyCheckout(args, dir, native)
 	if err != nil {
