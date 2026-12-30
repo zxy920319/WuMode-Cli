@@ -39,7 +39,7 @@ func (s suggestion) compact() suggestion {
 	}
 	s.Candidates = rows
 	// Keep conflict details, exceptions and any unfamiliar limitations.
-	limits := []string{"Visible dependencies only. Recheck owner, permission and blockers before action."}
+	limits := []string{"Recheck owner, permission and blockers."}
 	for _, warning := range s.Limits {
 		switch warning {
 		case "Visible history only. Compare ready candidates by dependent count, then board order. Other blockers may remain.",
@@ -50,7 +50,9 @@ func (s suggestion) compact() suggestion {
 		case "Sample truncated at eight rows or four ticket reads.":
 			warning = "Partial sample (8 rows/4 reads)."
 		case "Review the referenced publications. Plain text and proposals are not applied here.":
-			warning = "Review sources; proposals excluded."
+			warning = "Check sources; proposals excluded."
+		case "No recent delivery records returned. Progress unknown.":
+			warning = "Progress unknown."
 		}
 		limits = append(limits, warning)
 	}
@@ -67,6 +69,9 @@ func writeCompactSuggestion(raw []byte, out io.Writer) error {
 	dec.UseNumber()
 	if dec.Decode(&s) != nil || s.Candidates == nil || s.Action == "" {
 		return invalid
+	}
+	if g, ok := s.Basis["guidance"].(map[string]any); ok {
+		compactGuidance(g, s.Project.String())
 	}
 	return json.NewEncoder(out).Encode(s.compact())
 }
