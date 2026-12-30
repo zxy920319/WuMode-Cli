@@ -5,7 +5,7 @@ without reopening historical tickets. Zero proposals is valid. Keep suggestions
 separate from owner decisions, implementation and verified effect. Record approved
 actions through normal task planning only when authorized. Check actual client
 support before promising a review command. Report missing capability and preserve
-the review in the requested channel.
+the review in the requested channel. For recurring corrections across selected reports see `wumode guide corrections`.
 
 <!-- topic evidence -->
 ## Headless report and evidence

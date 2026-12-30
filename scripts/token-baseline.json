@@ -25,7 +25,7 @@
     "wumode-ideas": 3319,
     "wumode-memory": 1189,
     "wumode-project": 681,
-    "wumode-review": 417,
+    "wumode-review": 431,
     "wumode-tasks": 5580
   },
   "metadata": {
@@ -65,6 +65,7 @@
     "charter": 155,
     "closure": 662,
     "completion": 531,
+    "corrections": 399,
     "decisions": 150,
     "deck": 199,
     "delegation": 199,
@@ -99,7 +100,7 @@
     "requirements": 456,
     "resources": 207,
     "resume": 292,
-    "review": 88,
+    "review": 102,
     "suggestions": 171,
     "vault": 143,
     "work": 504
