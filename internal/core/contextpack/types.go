@@ -56,6 +56,7 @@ type Metering struct {
 	Budget int `json:"budget_units"`
 }
 type Result struct {
+	selected     []Block          // The same authorized selection, excluded from the wire contract.
 	Schema       string           `json:"schema"`
 	Mode         string           `json:"mode"`
 	Purpose      string           `json:"purpose"`
