@@ -57,7 +57,6 @@ func readBrief(project uuid.UUID, route projectAccess, key string, call packCall
 
 func readBriefIntent(project uuid.UUID, route projectAccess, key, intent string, call packCall) (briefResult, error) {
 	var zero briefResult
-	var description string
 	action := "overview"
 	if key != "" {
 		action = "context"
@@ -66,6 +65,24 @@ func readBriefIntent(project uuid.UUID, route projectAccess, key, intent string,
 	if err != nil {
 		return zero, err
 	}
+	b, err := loadCheckedBrief(who, action, key, intent, call)
+	if err != nil {
+		return zero, err
+	}
+	after, err := checkReaderFor(project, route, call, action)
+	if err != nil {
+		return zero, err
+	}
+	if after != who {
+		return zero, errDenied
+	}
+	return b, nil
+}
+
+func loadCheckedBrief(who readerIdentity, action, key, intent string, call packCall) (briefResult, error) {
+	var zero briefResult
+	var description string
+	project := who.Project
 	f := summaryFields{"project_id": project, "workspace_id": who.Workspace}
 	b := briefResult{Source: "board." + action, Verified: f, Gaps: []string{"Review full requirements and evidence before acting."}}
 	if key == "" {
@@ -163,13 +180,6 @@ func readBriefIntent(project uuid.UUID, route projectAccess, key, intent string,
 		if err := b.addFoundations(who, call, intent, description); err != nil {
 			return zero, err
 		}
-	}
-	after, err := checkReaderFor(project, route, call, action)
-	if err != nil {
-		return zero, err
-	}
-	if after != who {
-		return zero, errDenied
 	}
 	return b, nil
 }
