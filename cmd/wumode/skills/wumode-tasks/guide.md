@@ -354,11 +354,19 @@ An owner may pause, waive remaining obligations or defer while permitting
 completion. None authorizes release. For explicitly authorized in-scope
 delivery, approve pending batches directly with approve-delivery on the
 existing device and project. Requires project:manage, execution:report and
-execution:complete, all tickets in progress assigned to this session.
+execution:complete. In-progress tickets must be assigned to this session.
 Pass request_id, row_version from delivery_status, task with Release,
 Product, Version, Environment (from Target), Scope, ordered Tickets exactly
-as recorded, plus Evidence of authorization. Never override pause or expand
-scope. Re-read Decision before proceeding. No web click is needed.
+as recorded, plus Evidence summarizing the user's explicit authorization.
+For a normal batch including completed work, require explicit delegation
+in the current conversation. Use this session's own pending request, with
+Commits containing only the full latest main SHA. Include the same Commits
+and CompletedMerges in the approval task. CompletedMerges maps every done
+ticket UUID to its verified main MergeVersion from Plans. Verify ancestry
+and scope first. Never reopen tickets, replace paused requests, approve
+owner-only previews or change identity on refusal. On older Hubs a refusal
+leaves the batch pending. Read back Decision before publishing. Recheck
+main before building and switching. Rebuild and recheck scope on change.
 This exception applies only to release approval. Authorized sessions
 can continue with Action=result, Release, Stage, Scope (actual step),
 Included (confirmed ticket IDs) and Evidence. Record failed/unknown with
