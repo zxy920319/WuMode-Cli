@@ -1,7 +1,7 @@
 ## Choose between designs
 
-Use `brief --intent idea` or the matching ticket intent. Check guidance.sources for scope, pinned revisions and exceptions. Verify shared_charter via `memory local-charter` when relevant. Recheck after switching projects. For missing or conflicting sources give conditional advice. On older clients check Hub Instructions and adopted charters.
+For competing approaches or an exception, use the matching Brief intent. Check guidance.sources for scope, pinned revisions and exceptions. Verify relevant shared_charter via `memory local-charter`. Older clients can check Hub Instructions and adopted charters. Recheck after switching projects.
 
-Compare both options against the same constraint. Name the trigger, the decision the principle changes, its cost, the exception and how to confirm the exception. Separate suggestions from policy.
+Compare the same outcome, constraint, cost and reversibility for both options. State which published rule removes an option, why, and what would justify an exception. Use an existing answer directly. If a consequential conflict remains, use `guide clarify` for the affected choice only.
 
-Example only. If assignment requires owner consent, preview the assignee and ask before writing. The extra click preserves control. Automation needs separate authorization for that queue. Recheck each project. Examples grant no authority.
+Example only. Under a notification-only policy, show the cheaper time slot. If the owner explicitly permits delayed starts for laundry, propose scheduling just that appliance. Leave heating alone in both cases. Record the source revision, excluded action and an observable check in the existing ticket. Examples grant no authority.
