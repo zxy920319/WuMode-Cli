@@ -307,6 +307,9 @@ use context and history to verify the original records.
 `
 
 func run(args []string, dir, native string, stdin io.Reader, stdout io.Writer) error {
+	if handled, err := offlineHelp(args, stdout); handled {
+		return err
+	}
 	if len(args) == 3 && args[0] == "memory" && args[1] == "owner" && validOrigin(args[2]) {
 		return (profile{Origin: args[2]}).ownerMemory(stdin, stdout)
 	}
