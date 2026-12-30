@@ -72,6 +72,11 @@ func (hub profile) memory(p profile, device uuid.UUID, action string, in io.Read
 	if action == "status" {
 		return json.NewEncoder(out).Encode(map[string]any{"project_id": p.Project, "scope": "memory:read", "device_id": status.Device, "business_access": scope.Business})
 	}
+	if action == "sources" {
+		return p.memorySources(status, hub.call, func(path string, body []byte) ([]byte, error) {
+			return p.memoryFetch(client, "/api/memory/v1/"+path, body)
+		}, out)
+	}
 	if action == "work" {
 		return hub.memoryWork(in, out)
 	}
