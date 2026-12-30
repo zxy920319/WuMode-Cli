@@ -12,6 +12,13 @@ func TestDecisionGuides(t *testing.T) {
 		if err := guideCommand([]string{topic}, &b); err != nil || !strings.Contains(b.String(), trigger) || strings.Count(b.String(), "## ") != 1 {
 			t.Fatal(topic, err)
 		}
+		if topic != "decisions" {
+			for _, ref := range []string{"guidance.sources", "shared_charter", "memory local-charter"} {
+				if !strings.Contains(b.String(), ref) {
+					t.Fatal(topic, ref)
+				}
+			}
+		}
 	}
 	for _, name := range []string{"ideas", "project", "tasks", "memory"} {
 		data, err := fs.ReadFile(modules, "skills/wumode-"+name+"/SKILL.md")

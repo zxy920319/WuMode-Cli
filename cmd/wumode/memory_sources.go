@@ -23,11 +23,30 @@ type memoryOrigins struct {
 	Next     string    `json:"next"`
 }
 type ruleRef struct {
+	Spaces   []string  `json:"spaces,omitempty"`
+	Fixed    bool      `json:"fixed,omitempty"`
 	Kind     string    `json:"kind"`
 	Source   uuid.UUID `json:"source_project"`
 	Adoption int64     `json:"adoption,omitempty"`
 	ID       uuid.UUID `json:"document_id"`
 	Revision int64     `json:"revision"`
+}
+
+func (r ruleRef) validScope() bool {
+	if r.Kind == "instruction" && (len(r.Spaces) > 0 || r.Fixed) {
+		return false
+	}
+	for _, s := range r.Spaces {
+		if len(s) == 0 || len(s) > 128 {
+			return false
+		}
+		for _, c := range s {
+			if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '-' || c == '_' || c == '.') {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func (p profile) memorySources(status remote.Response, call packCall, fetch func(string, []byte) ([]byte, error), out io.Writer) error {
@@ -77,6 +96,9 @@ func (p profile) memorySources(status remote.Response, call packCall, fetch func
 			return invalid
 		}
 		for _, ref := range f.Sources {
+			if !ref.validScope() {
+				return invalid
+			}
 			if ref.ID == uuid.Nil || ref.Revision <= 0 || ref.Source == uuid.Nil {
 				return invalid
 			}

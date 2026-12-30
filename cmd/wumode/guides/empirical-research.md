@@ -1,6 +1,6 @@
 ## Test an uncertain claim
 
-Use for a contested assumption, consequential choice or retrospective. For a lookup answer directly. Confirm the current goal and source versions. Label evidence for, evidence against and unknowns. Give a falsifiable prediction, baseline, comparison, guardrails, stopping rule and the finding that would reverse your advice. Cite actual observations separately from proposed measurements.
+Answer lookups directly. For disputed claims, check the goal and brief guidance.sources. Verify relevant shared_charter commits via `memory local-charter`. Record supporting and opposing evidence, unknowns, prediction, baseline, comparison, guardrails, stopping rule and reversal criteria. Separate proposals from observations.
 
 Example only. Would automatic ticket assignment shorten time to accepted ownership without increasing reassignments? Historical routing delays could support it. Frequent declines or stale availability could contradict it. Neither has been measured here. Volume, staffing and the manual baseline are unknown.
 
