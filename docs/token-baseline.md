@@ -49,6 +49,14 @@ Scenario totals add the following independent reads once each.
 | interrupted | wumode, wumode-tasks | capabilities, conflict |
 | denied | wumode | denied |
 
+Schema 2 keeps those whole-guide scenarios as a control. The `focused`
+group measures individual topic reads. Locate is unchanged. Handoff and
+interrupted use the tasks entry plus the handoff or recovery topic and
+the same responses. Denied includes the access topic and the base entry.
+The benchmark checks the ten entry budgets, including their metadata.
+Use the snapshot from #49 for historical schema 1 counts. Compare individual
+unchanged inputs across versions, keeping the two scenario definitions separate.
+
 The Go fixture exercises capability validation, ticket selection, access
 failure and preview compilation. It uses three operations and three tickets.
 Real projects vary in size. Keep live observations separate from the fixed

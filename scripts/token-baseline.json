@@ -1,29 +1,44 @@
 {
   "encoding": "o200k_base",
   "entries": {
-    "ticket-rubric": 1155,
-    "wumode": 2083,
-    "wumode-desktop": 71,
-    "wumode-ideas": 72,
-    "wumode-memory": 71,
-    "wumode-review": 72,
-    "wumode-tasks": 75
+    "ticket-rubric": 237,
+    "wumode": 192,
+    "wumode-automation": 122,
+    "wumode-calendar": 131,
+    "wumode-deck": 146,
+    "wumode-ideas": 167,
+    "wumode-memory": 170,
+    "wumode-project": 146,
+    "wumode-review": 124,
+    "wumode-tasks": 308
+  },
+  "focused": {
+    "denied": 965,
+    "handoff": 1550,
+    "interrupted": 962,
+    "locate": 463
   },
   "guides": {
-    "wumode-desktop": 1033,
-    "wumode-ideas": 4226,
-    "wumode-memory": 2117,
-    "wumode-review": 1616,
-    "wumode-tasks": 6681
+    "wumode-automation": 396,
+    "wumode-calendar": 168,
+    "wumode-deck": 203,
+    "wumode-ideas": 3319,
+    "wumode-memory": 1189,
+    "wumode-project": 666,
+    "wumode-review": 417,
+    "wumode-tasks": 5569
   },
   "metadata": {
-    "ticket-rubric": 92,
-    "wumode": 36,
-    "wumode-desktop": 27,
+    "ticket-rubric": 29,
+    "wumode": 23,
+    "wumode-automation": 24,
+    "wumode-calendar": 22,
+    "wumode-deck": 25,
     "wumode-ideas": 28,
-    "wumode-memory": 28,
-    "wumode-review": 29,
-    "wumode-tasks": 31
+    "wumode-memory": 25,
+    "wumode-project": 26,
+    "wumode-review": 22,
+    "wumode-tasks": 28
   },
   "responses": {
     "capabilities": 185,
@@ -33,11 +48,47 @@
     "preview": 254
   },
   "scenarios": {
-    "denied": 2108,
-    "handoff": 9278,
-    "interrupted": 9296,
-    "locate": 2354
+    "denied": 217,
+    "handoff": 6508,
+    "interrupted": 6526,
+    "locate": 463
   },
-  "schema": 1,
-  "tiktoken": "0.14.0"
+  "schema": 2,
+  "tiktoken": "0.14.0",
+  "topics": {
+    "access": 748,
+    "automation": 133,
+    "business": 272,
+    "calendar": 164,
+    "capture": 708,
+    "charter": 117,
+    "closure": 662,
+    "completion": 531,
+    "deck": 199,
+    "delegation": 199,
+    "delivery": 525,
+    "discussion": 936,
+    "evidence": 321,
+    "execution": 528,
+    "files": 680,
+    "handoff": 803,
+    "hooks": 236,
+    "idea-history": 359,
+    "ideas": 615,
+    "maintenance": 268,
+    "memory": 258,
+    "milestone": 181,
+    "move": 354,
+    "planning": 605,
+    "project": 439,
+    "prompts": 255,
+    "publications": 144,
+    "recovery": 197,
+    "relocation": 219,
+    "requirements": 456,
+    "resume": 292,
+    "review": 88,
+    "vault": 143,
+    "work": 504
+  }
 }

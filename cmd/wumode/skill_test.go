@@ -112,10 +112,20 @@ func TestSyncSkill(t *testing.T) {
 	if string(b) != skillCurrent {
 		t.Fatal("missing unified skill")
 	}
-	for _, file := range []string{"wumode/SKILL.md", "wumode-tasks/guide.md"} {
+	for _, file := range []string{"wumode-tasks/guide.md", "wumode/SKILL.md"} {
 		body, err := os.ReadFile(filepath.Join(base, file))
 		if err != nil {
 			t.Fatal(err)
+		}
+		if file == "wumode/SKILL.md" {
+			if !bytes.Contains(body, []byte("guide handoff")) {
+				t.Fatal("missing handoff route")
+			}
+			var handoff strings.Builder
+			if err = guideCommand([]string{"handoff"}, &handoff); err != nil {
+				t.Fatal(err)
+			}
+			body = []byte(handoff.String())
 		}
 		for _, required := range []string{"compile-context", `"mode":"full"`, `"mode":"preview"`, "64000", "include_shared", `"memory":"off"`, "citations", "sources", "ack", "history"} {
 			if !bytes.Contains(body, []byte(required)) {
@@ -251,7 +261,8 @@ func TestSkillInventory(t *testing.T) {
 	if err := manageSkill(home, "list", &out); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Count(out.String(), " current\n") != 17 {
+	report, err := inspectSkills(home, "")
+	if err != nil || !report.Current || strings.Count(out.String(), " current\n") != len(report.Files) {
 		t.Fatal(out.String())
 	}
 	for _, name := range []string{"ticket-rubric/SKILL.md", "ticket-rubric/references/readiness.md", "ticket-rubric/references/scoring.md", "ticket-rubric/references/examples.md", "ticket-rubric/scripts/score.py", "ticket-rubric/agents/openai.yaml"} {
@@ -259,7 +270,7 @@ func TestSkillInventory(t *testing.T) {
 			t.Fatalf("missing bundled ticket-rubric file %s", name)
 		}
 	}
-	for _, name := range []string{"tasks", "ideas", "review", "desktop", "memory"} {
+	for _, name := range []string{"tasks", "ideas", "review", "deck", "memory", "calendar", "automation", "project"} {
 		if !strings.Contains(out.String(), "wumode-"+name+"/guide.md ") {
 			t.Fatal(name)
 		}
@@ -288,15 +299,16 @@ func TestAccessFeedbackInAllManagedSkills(t *testing.T) {
 	if err := manageSkill(home, "sync", io.Discard); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"wumode", "wumode-desktop", "wumode-ideas", "wumode-memory", "wumode-review", "wumode-tasks"} {
-		file := "guide.md"
-		if name == "wumode" {
-			file = skillFile
+	var access strings.Builder
+	if err := run([]string{"guide", "access"}, "", "", nil, &access); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"wumode", "wumode-deck", "wumode-ideas", "wumode-memory", "wumode-review", "wumode-tasks", "wumode-project", "wumode-calendar", "wumode-automation"} {
+		entry, err := os.ReadFile(filepath.Join(home, ".agents", "skills", name, skillFile))
+		if err != nil || !strings.Contains(string(entry), "guide access") {
+			t.Fatal(name, err)
 		}
-		body, err := os.ReadFile(filepath.Join(home, ".agents", "skills", name, file))
-		if err != nil {
-			t.Fatal(err)
-		}
+		body := access.String()
 		for _, rule := range []string{"context.actor_id", "top-level device_id", "context.business_access", "当前项目「春季计划」可用", "请到 Hub 核对是否到期或已撤销", "continuable_execution_id", "unsupported", "owner_required"} {
 			if !strings.Contains(string(body), rule) {
 				t.Errorf("%s missing %s", name, rule)

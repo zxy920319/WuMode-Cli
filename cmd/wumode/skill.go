@@ -159,6 +159,9 @@ func previousSkill(data []byte) bool {
 }
 
 func previousSkillFile(name, file string, data []byte) bool {
+	if historicFile(name, file, data) {
+		return true
+	}
 	if name == "wumode" && file == skillFile {
 		return previousSkill(data)
 	}
@@ -233,12 +236,30 @@ func skillFiles(name string) ([]string, error) {
 }
 
 func manageSelection(home, action, name string, w io.Writer) error {
+	if name == "wumode-desktop" {
+		name = "wumode-deck"
+	}
 	if action != "install" && action != "update" && action != "sync" && action != "list" {
 		return invalid
 	}
 	// Keep standalone install/update compatible with the original single entry.
 	if name == "" && (action == "install" || action == "update") {
 		name = "wumode"
+	}
+	if action == "sync" || action == "update" {
+		report, err := inspectSkills(home, name)
+		if err != nil {
+			return err
+		}
+		for _, f := range report.Files {
+			if action == "update" && f.Path == name+"/"+skillFile && f.Status == "missing" {
+				return modified
+			}
+			switch f.Status {
+			case "custom", "incompatible", "damaged", "unsafe":
+				return fmt.Errorf("%s: %w", f.Path, modified)
+			}
+		}
 	}
 	dirs, err := modules.ReadDir("skills")
 	if err != nil {
@@ -260,7 +281,12 @@ func manageSelection(home, action, name string, w io.Writer) error {
 			if err != nil {
 				return err
 			}
-			if err = writeSkillFile(home, action, dir.Name(), file, string(data), w); err != nil {
+			method := action
+			// A recognized installed entry may acquire new reference files.
+			if method == "update" && file != skillFile {
+				method = "sync"
+			}
+			if err = writeSkillFile(home, method, dir.Name(), file, string(data), w); err != nil {
 				return fmt.Errorf("%s/%s: %w", dir.Name(), file, err)
 			}
 		}
@@ -268,6 +294,9 @@ func manageSelection(home, action, name string, w io.Writer) error {
 	if name != "" && name != "wumode" {
 		if !found {
 			return invalid
+		}
+		if name == "wumode-deck" && action == "sync" {
+			return retireSkill(home, "wumode-desktop")
 		}
 		return nil
 	}
@@ -277,7 +306,7 @@ func manageSelection(home, action, name string, w io.Writer) error {
 	if action != "sync" || name != "" {
 		return nil
 	}
-	for _, name := range []string{"witchup", "witchup-tasks", "witchup-ideas", "witchup-review", "witchup-desktop", "witchup-memory", "witchup-remote", "witchup-codex"} {
+	for _, name := range []string{"wumode-desktop", "witchup", "witchup-tasks", "witchup-ideas", "witchup-review", "witchup-desktop", "witchup-memory", "witchup-remote", "witchup-codex"} {
 		if err := retireSkill(home, name); err != nil {
 			return fmt.Errorf("wumode installed; review preserved %s: %w", name, err)
 		}
@@ -319,7 +348,11 @@ func retireSkill(home, name string) error {
 	if err != nil {
 		return err
 	}
-	if name == "witchup-codex" {
+	if name == "wumode-desktop" {
+		if !historicFile(name, skillFile, data) {
+			return modified
+		}
+	} else if name == "witchup-codex" {
 		// Exact desktop build. Locally generated variants require review.
 		if fmt.Sprintf("%x", sha256.Sum256(data)) != "8ed4872a1d7c83fb5cae5a19b9e6e7fca07a5ee9bbbbb765cede2b929f7435d0" {
 			return modified
@@ -396,7 +429,27 @@ func writeSkillFile(home, action, name, file, content string, w io.Writer) error
 		roots = append(roots, child)
 		root = child
 	}
+	// Stage complete bytes before retiring a known revision. A crash before
+	// publication leaves either the old entry or a recoverable missing file.
+	staged := ".skill-" + uuid.NewString() + ".tmp"
+	f, err := root.OpenFile(staged, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+	if err != nil {
+		return err
+	}
+	defer root.Remove(staged)
+	_, writeErr := io.WriteString(f, content)
+	if err = f.Close(); err != nil {
+		return err
+	}
+	if writeErr != nil {
+		return writeErr
+	}
+	// Verify exclusive linking works here before moving an existing file.
+	probe:=staged+".check"
+	if err=root.Link(staged,probe);err!=nil{return err}
+	if err=root.Remove(probe);err!=nil{return err}
 	existing, err := root.Lstat(leaf)
+	backup := ""
 	if err == nil {
 		if !existing.Mode().IsRegular() || existing.Size() > 1<<20 {
 			return modified
@@ -405,7 +458,7 @@ func writeSkillFile(home, action, name, file, content string, w io.Writer) error
 		if err != nil {
 			return err
 		}
-		if bytes.Equal(data, []byte(content)) {
+		if sameSkill(data, content) {
 			_, err = fmt.Fprintln(w, "already current")
 			return err
 		}
@@ -414,7 +467,7 @@ func writeSkillFile(home, action, name, file, content string, w io.Writer) error
 		}
 		// Move aside before exclusive creation. A concurrent editor's changes
 		// stay in the backup even if the second comparison fails.
-		backup := "previous-" + uuid.NewString() + ".bak"
+		backup = "previous-" + uuid.NewString() + ".bak"
 		if err = root.Rename(leaf, backup); err != nil {
 			return err
 		}
@@ -426,16 +479,15 @@ func writeSkillFile(home, action, name, file, content string, w io.Writer) error
 	} else if !errors.Is(err, os.ErrNotExist) || action == "update" {
 		return modified
 	}
-	f, err := root.OpenFile(leaf, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-	if err != nil {
+	if err = root.Link(staged, leaf); err != nil {
+		if backup != "" {
+			_ = root.Link(backup, leaf)
+		}
 		return err
 	}
-	_, writeErr := io.WriteString(f, content)
-	if err = f.Close(); err != nil {
-		return err
-	}
-	if writeErr != nil {
-		return writeErr
+	data, err := root.ReadFile(leaf)
+	if err != nil || !bytes.Equal(data, []byte(content)) {
+		return modified
 	}
 	_, err = fmt.Fprintln(w, "installed", name, file)
 	return err
@@ -443,13 +495,24 @@ func writeSkillFile(home, action, name, file, content string, w io.Writer) error
 
 // Inventory never creates directories or follows links outside the skill tree.
 func skillStatus(home, name, file, content string) (string, error) {
+	status, _, err := inspectFile(home, name, file, content)
+	switch status {
+	case "custom", "unsafe", "incompatible", "damaged":
+		status = "protected"
+	case "previous":
+		status = "updatable"
+	}
+	return status, err
+}
+
+func inspectFile(home, name, file, content string) (string, string, error) {
 	parts, err := skillFileParts(file)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	root, err := os.OpenRoot(home)
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
 	roots := []*os.Root{root}
 	defer func() {
@@ -461,36 +524,33 @@ func skillStatus(home, name, file, content string) (string, error) {
 	for i, part := range segments {
 		info, err := root.Lstat(part)
 		if errors.Is(err, os.ErrNotExist) {
-			return "missing", nil
+			return "missing", "", nil
 		}
 		if err != nil {
-			return "", err
+			return "", "", err
 		}
 		if info.Mode()&os.ModeSymlink != 0 {
-			return "protected", nil
+			return "unsafe", "", nil
 		}
 		if i == len(segments)-1 {
 			if !info.Mode().IsRegular() || info.Size() > 1<<20 {
-				return "protected", nil
+				return "unsafe", "", nil
 			}
 			data, err := root.ReadFile(part)
 			if err != nil {
-				return "", err
+				return "", "", err
 			}
-			if string(data) == content {
-				return "current", nil
-			}
-			if previousSkillFile(name, file, data) {
-				return "updatable", nil
-			}
-			return "protected", nil
+			return classifySkill(name, file, data, content), skillDigest(data), nil
+		}
+		if !info.IsDir() {
+			return "unsafe", "", nil
 		}
 		child, err := root.OpenRoot(part)
 		if err != nil {
-			return "", err
+			return "", "", err
 		}
 		roots = append(roots, child)
 		root = child
 	}
-	return "", invalid
+	return "", "", invalid
 }

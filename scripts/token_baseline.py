@@ -12,6 +12,12 @@ import tiktoken.load
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = ROOT / "scripts" / "token-baseline.json"
+ENTRY_LIMITS = {
+    "wumode": 350, "wumode-project": 500, "wumode-tasks": 650,
+    "ticket-rubric": 600, "wumode-ideas": 500, "wumode-memory": 500,
+    "wumode-review": 400, "wumode-calendar": 400, "wumode-automation": 500,
+    "wumode-deck": 500,
+}
 SCENARIOS = {
     "locate": ["wumode", "capabilities", "next"],
     "handoff": ["wumode", "wumode-tasks", "capabilities", "preview"],
@@ -94,6 +100,8 @@ def measure(replies):
     source = ROOT / "cmd" / "wumode"
     entries = [source / "SKILL.md", *sorted((source / "skills").glob("*/SKILL.md"))]
     metadata, skills, guides = {}, {}, {}
+    topics = {p.stem: count(p.read_text(encoding="utf-8"))
+              for p in (source / "guides").glob("*.md")}
     for path in entries:
         name = path.parent.name
         text = path.read_text(encoding="utf-8")
@@ -103,12 +111,30 @@ def measure(replies):
         skills[name] = count(text)
         guide = path.with_name("guide.md")
         if guide.exists():
-            guides[name] = count(guide.read_text(encoding="utf-8"))
+            body = guide.read_text(encoding="utf-8")
+            guides[name] = count(body)
+            for section in body.split("<!-- topic ")[1:]:
+                topic, text = section.split(" -->", 1)
+                if topic in topics:
+                    raise ValueError("duplicate guide topic " + topic)
+                topics[topic] = count(text.strip() + "\n")
+    if skills.keys() != ENTRY_LIMITS.keys():
+        raise ValueError("check the official skill inventory")
+    for name, size in skills.items():
+        if size > ENTRY_LIMITS[name]:
+            raise ValueError(f"{name} exceeds entry budget by {size - ENTRY_LIMITS[name]}")
     raw = {name: count(text) for name, text in replies.items()}
     costs = {name: n + guides.get(name, 0) for name, n in skills.items()}
     totals = {name: sum(costs[k] if k in costs else raw[k] for k in parts)
               for name, parts in SCENARIOS.items()}
-    return {"schema": 1, "encoding": codec.name, "tiktoken": tiktoken.__version__,
+    focused = {
+        "locate": totals["locate"],
+        "handoff": skills["wumode-tasks"] + topics["handoff"] + raw["capabilities"] + raw["preview"],
+        "interrupted": skills["wumode-tasks"] + topics["recovery"] + raw["capabilities"] + raw["conflict"],
+        "denied": skills["wumode"] + topics["access"] + raw["denied"],
+    }
+    return {"schema": 2, "encoding": codec.name, "tiktoken": tiktoken.__version__,
+            "topics": topics, "focused": focused,
             "metadata": metadata, "entries": skills, "guides": guides,
             "responses": raw, "scenarios": totals}
 
@@ -117,7 +143,7 @@ def compare(before, after):
     for field in ("schema", "encoding", "tiktoken"):
         if before[field] != after[field]:
             raise ValueError("incompatible " + field)
-    for group in ("metadata", "entries", "guides", "responses", "scenarios"):
+    for group in ("metadata", "entries", "guides", "responses", "scenarios", "topics", "focused"):
         old, new = before[group], after[group]
         for key in sorted(old.keys() | new.keys()):
             a, b = old.get(key), new.get(key)

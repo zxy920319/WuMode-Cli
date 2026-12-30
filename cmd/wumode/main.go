@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -106,6 +107,11 @@ func (p profile) callWithClient(client *http.Client, action string, in remote.Re
 	if protocolVersion(res.Header) != remote.Version {
 		return out, errCoreVersion
 	}
+	if res.StatusCode == 429 {
+		if seconds, e := strconv.Atoi(res.Header.Get("Retry-After")); e == nil && seconds > 0 && seconds <= 86400 {
+			return out, quotaDelay(seconds)
+		}
+	}
 	if res.StatusCode == 401 && (action == "status" || action == "manage" && in.Kind == "capabilities") {
 		var detail struct {
 			Code string `json:"machine_code"`
@@ -161,7 +167,7 @@ func (p profile) callWithClient(client *http.Client, action string, in remote.Re
 		}
 		if json.NewDecoder(io.LimitReader(res.Body, remote.ResponseLimit)).Decode(&preview) == nil && len(preview.Ancestors) > 0 {
 			raw, _ := json.Marshal(preview)
-			return out, fmt.Errorf("owner confirmation required before reopening, no task created: %s", raw)
+			return out, confirmationRequired{fmt.Sprintf("owner confirmation required before reopening, no task created: %s", raw)}
 		}
 	}
 	if res.StatusCode != 200 {
@@ -307,6 +313,9 @@ use context and history to verify the original records.
 `
 
 func run(args []string, dir, native string, stdin io.Reader, stdout io.Writer) error {
+	if len(args) >= 2 && args[0] == "--errors" && args[1] == "json" {
+		return withRecovery(args[2:], dir, native, stdin, stdout)
+	}
 	if handled, err := offlineHelp(args, stdout); handled {
 		return err
 	}
@@ -390,6 +399,11 @@ func run(args []string, dir, native string, stdin io.Reader, stdout io.Writer) e
 				return err
 			}
 			if !found {
+				if a := packArgs(args); len(a) >= 2 && dailyOps[a[0]+" "+a[1]] != "" {
+					if e := json.NewEncoder(stdout).Encode(recoveryFor(a[0]+" "+a[1], missingSession(), false)); e != nil {
+						return e
+					}
+				}
 				return missingSession()
 			}
 		} else {
@@ -451,6 +465,9 @@ func optionalSessionNative(flag, native string, allowDSH bool) string {
 }
 
 func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.Writer) error {
+	if a := packArgs(args); len(a) >= 2 && dailyOps[a[0]+" "+a[1]] != "" {
+		return dailyCommand(args, dir, native, stdin, stdout)
+	}
 	if len(args) > 0 && args[0] == "desktop" {
 		return desktopCommand(args[1:], dir, stdin, stdout)
 	}
@@ -642,18 +659,12 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 	if len(args) == 1 && args[0] == "doctor" {
 		return doctor(dir, native, stdout)
 	}
-	if (len(args) == 2 || len(args) == 3) && args[0] == "skill" {
+	if len(args) >= 2 && args[0] == "skill" {
 		home, err := os.UserHomeDir()
 		if err != nil {
 			return err
 		}
-		if len(args) == 3 {
-			if args[2] == "" {
-				return invalid
-			}
-			return manageSelection(home, args[1], args[2], stdout)
-		}
-		return manageSkill(home, args[1], stdout)
+		return skillCommand(home, args[1:], stdout)
 	}
 	if len(args) == 0 || dir == "" || native == "" {
 		return missingSession()

@@ -1,93 +1,4 @@
-## Device and project
-
-Run `wumode projects --access` first. Match origin, workspace_id and project_id.
-Use `wumode --device <device_id> --project <project_id>` if use_device_flag is
-true, otherwise `wumode --project <project_id>`. Keep this prefix for every
-command. For a live execution keep its original device. Reuse an approved
-device across chats and restarts, with the current chat's own session ID.
-
-Check `status` and `capabilities` on that target. Verify device_id, workspace_id,
-project_id and the operation in context.operations. Only a live business_access
-decision covers future projects. A legacy unified_device or all project scopes
-alone cannot establish that decision. Respect missing routes, owner decisions
-and business prerequisites. Do not retry refusals under another identity.
-
-### When the user requests a Hub address change
-
-Keep the explicit project and original device prefix. Use `hub location` to
-inspect this CLI profile locally. Before the old service leaves, save its
-authenticated identity with `hub remember <old-origin>` only on a trusted
-connection. Preview `hub relocate <old-origin> <new-origin>` and verify the
-scope. Apply the same command with `--confirm` only for an authorized move.
-Check location, status, projects --access-read-only and the original execution.
-Never send credentials to an unverified candidate. Missing trust requires
-verification at the original address or fresh owner pairing. No fallback to
-another device. Preserve unknown requests and reconcile via context and history
-before replay with the original ID. For an authorized multi-product move, preview
-`hub products OLD NEW` and inspect each result before adding `--confirm`.
-Retry a single failed product with `hub products OLD NEW memory --confirm`
-or the corresponding vault command. A zero exit can include partial failure.
-Refresh Deck separately and check its actual connection before declaring success.
-
-### Explain access in the user's language
-
-Use the same verified registration, Hub and workspace for both reads. Compare
-top-level device_id and session_id, context.workspace_id and context.project_id.
-Check capabilities.context.actor_id against the intended Agent when known.
-The local tool name, session UUID and status.authorization alone do not prove
-workspace access. Stop on identity drift or ambiguous routes. Keep identifiers,
-scope lists and protocol details for requested diagnostics.
-
-Report the target and result briefly. If blocked, explain why and give one
-useful next step. Examples use fictional names.
-
-- Live status.context.business_access=true and an available operation →
-  “已授权 · 书房电脑上的 Codex · 我的工作区。当前项目「春季计划」可用。”
-  Use only verified labels. Do not ask for a permission level.
-- A valid legacy registration keeps its original limits and expiry. For a
-  denied action, explain the limit and direct the owner to Hub if needed.
-- With access_pending=true and business access, a missing new target means
-  “工作区已授权。请先同步项目列表。” Keep the old binding.
-- For conditional, check the actual object, version and execution. If occupied,
-  return to the original conversation or wait for handoff. Only continue with
-  explicit user intent and an eligible continuable_execution_id.
-- For owner_required, direct the owner to Hub for this action only. For
-  unsupported or missing operations, check versions. Never invoke the action.
-- Offline → “无法核实当前授权。请恢复连接后重新核对。” Do not use cached access.
-  For credential_inactive stop access and say “凭据失效。请到 Hub 核对是否到期或已撤销。”
-  Only call it revoked or expired when confirmed. A confirmed revocation
-  requires a fresh device connection and owner fingerprint check.
-
-When create_project succeeds, confirm project_access.project_id matches the
-requested UUID. On verified, switch the explicit project prefix to that UUID,
-check capabilities, write and read back there. The checkout stays unchanged.
-If pickup is pending, check status on the original project and run sync-access
-there, then projects --access. Reconcile using the original request_id if the
-creation result is unknown. Never create again with a fresh ID to recover.
-
-Use `wumode projects --diagnostics` to investigate offline or missing routes.
-Check sandbox access and Hub version before diagnosing a refusal. Stop on
-credential_inactive, denial or revocation. Never trust cached capabilities or
-re-pair because a session changed. Only use `wumode connect https://<hub-host> <branch>`
-for requested onboarding. The owner verifies the fingerprint and approves
-the registration. Keep disconnected products disconnected.
-
-Read overview and history on the selected project. Verify published Instructions and applicable specs from context.
-
-## WuMode Space charter
-
-Until an approved source switch, follow the current Hub publication.
-For comparison, or after the switch for decisions that depend on the
-charter, verify the current Memory main HEAD through the authorized
-Git source. Do not copy the SHA from the search result or pin it in
-a project. After memory status, pipe {"commit":"<40 hex digits>"}
-to memory charter on the same prefix. This composes search and document
-under project authorization and returns reference:wumode-collaboration
-in Space wumode at that commit. The previous charter id and Space id
-remain readable. Recheck HEAD if it moved during the read.
-On denial, offline access, stale index, or conflicts, report the gap and
-pause affected decisions. Never substitute a cached copy. Retain local rules.
-
+<!-- topic planning -->
 ## Plan from the user's Goal
 
 Goal is optional. A user can capture a ticket with just a title. When creating,
@@ -139,6 +50,7 @@ a requirement needs an explicit user decision. "Continue" grants none of
 these. Preserve the source, rationale and applicable version. Never invent
 a reason or ask the owner to fill out a form to end work.
 
+<!-- topic requirements -->
 ## Recheck changed requirements before merge or deployment
 
 Compare the current Goal, scope, specs, AC, dependencies, environment and
@@ -179,23 +91,7 @@ sections, check authorized attendees and request only missing material. Offer a
 redacted excerpt instead of access to a private drive. Do not send until recipients
 and authorization are clear. A draft is not evidence of delivery.
 
-## Creating a project
-
-When asked to create a project, find a project_create=true entry in the
-intended workspace before selecting a profile. Prefer the authorized Hub
-project for workspace creation when several routes qualify. Resolve a
-slug-only checkout against the WuMode Memory project registry. Confirm status.context.workspace_scopes["project:create"]
-on that prefix. Send manage JSON with kind=create_project, fresh object_id
-and request_id UUIDs, row_version=0, title, source (unique key matching
-^[A-Z][A-Z0-9]{1,15}$) and summary. Keep the IDs for reconciliation.
-Report project_access and verify the operation on the new project. A prior
-business decision covers new projects. Legacy creation rights alone do not.
-If an existing ticket has continuable_execution_id and the user asks to
-continue, check context and history and use take with that exact --from
-and --confirm. A conflict or another executor requires reconciliation,
-never another claim, profile switch or pairing.
-Never retry a denied operation under a different identity.
-
+<!-- topic delegation -->
 ## Delegated context modes
 
 Check capabilities and `business assistant.list` on the same project.
@@ -214,6 +110,7 @@ Deck. Native may read authorized context, search Memory or explicitly ask
 for compilation as needed. Do not claim or start the job again. Autonomous
 external agents keep their usual workflow.
 
+<!-- topic handoff -->
 ## Read a handoff before resuming
 
 Use `wumode compile-context --help` locally. Replace OLD-17 with the exact key
@@ -226,7 +123,11 @@ $preview.payload
 $preview.missing
 ```
 
-The default compact preview helps locate the latest reported progress,
+For shorter output put `--format compact` before the route. Read rows, sources,
+shortened, missing, conflicts and restrictions. Repeat with `--format json` and
+compare basis before relying on abbreviated text.
+
+The default preview helps locate the latest reported progress,
 blockers and visible evidence. Preserve the reported order of recovery
 steps. A title clue for a missing Goal is provisional. Check parent rules,
 dependencies and required acceptance criteria before acting. Missing
@@ -283,12 +184,15 @@ from an omitted source.
 
 With Memory enabled, omitting `include_shared` now binds the baseline to
 automatic charter access. Review the full result again and save only after
-the user marks it viewed. Explicit true, explicit false and Memory off retain
-their previous bindings.
+the user marks it viewed. A change to topics, shared scope, execution owner
+or session needs a new full read. Refresh baselines from older clients.
 
+<!-- topic execution -->
 ## Hub
 
-Use overview and history with {} for discovery. Prefer history with
+For a backlog item use `ticket create` with {"object_id":"NEW_UUID","request_id":"NEW_UUID","title":"Review","state":"backlog"}. Optional parent is a same-project ticket UUID. Use `ticket edit` with object_id, current row_version, a new request_id and changed fields. Use `ticket move` with those IDs, version and parent (null for root). Check the returned parent and state. A confirmation_required response needs separate review via `guide move`. On older clients use manage task.
+
+Start with brief, next and context for the selected ticket. Prefer history with
 {"object_id":"<uuid>","history_page":"index"} for revision metadata or
 "revisions" for bodies. Pass context.next_before_revision as before_revision
 until null. Use exact_revision for one version. For {"history_page":"sessions"}
@@ -318,6 +222,13 @@ invent requirements for a real product question. If prepare reports
 `ready: true`, run `wumode start <key>`; otherwise reconcile the reported gap
 or ask the owner.
 
+<!-- topic resume -->
+If an existing ticket has continuable_execution_id and the user asks to
+continue, check context and history and use take with that exact --from
+and --confirm. A conflict or another executor requires reconciliation,
+never another claim, profile switch or pairing.
+Never retry a denied operation under a different identity.
+
 Tickets and conversations are many-to-many. Review context and history first.
 To explicitly continue one or more user-selected active or blocked tickets (individually) from another conversation on the same
 authorized device and project binding, require claim and execution:start.
@@ -334,6 +245,7 @@ and conflicts. Reproduce a mismatch with the documented workflow as a defect,
 fix and test within existing authority, then resume the original task. Preserve
 denials, revocations, temporary scope and personal confirmation requirements.
 
+<!-- topic completion -->
 For project planning use overview and history. Check required scopes per operation.
 Read context again after claim and after a handoff or retarget. Use block for
 an actual blocker and ack after reviewing changed requirements. Submit complete
@@ -374,6 +286,7 @@ include result and evidence. Runtime needs the matching Delivery observation.
 Use waived only for a matching owner exemption. Never self-approve mixed or
 human checks. Keep plain evidence for ordinary AC.
 
+<!-- topic closure -->
 Three explicit status changes are available on supported Hubs. Read current history
 and context first. None of these operations verifies a PR, deployment or human acceptance.
 
@@ -418,6 +331,8 @@ Before completion reread context and verify actual evidence, tests and gaps.
 Distinguish acceptance, merge and deployment. During outages preserve factual
 progress and reconcile before retrying. Never claim new work offline.
 
+<!-- topic delivery -->
+Use `pr link` with {"request_id":"NEW_UUID","input":{"ID":"NEW_LINK_UUID","TicketID":"UUID","Body":"https://github.com/org/repo/pull/42"}}. Use the actual bound repository and add input.Note for an authorized backfill. Verify the linked head and target. A link alone proves no merge.
 ## Delivery and release
 
 Check manage {"kind":"delivery_status"} with read access. On supported Hubs
@@ -453,6 +368,7 @@ the ledger and report per-repository PR and main proof, per-product stages,
 checks, missing items, next steps and owners. Check all remaining acceptance
 conditions separately. See api/delivery.zh-CN.md in Hub.
 
+<!-- topic publications -->
 ## Large task publications
 
 If context lists body_bytes instead of body, read every referenced
@@ -465,6 +381,7 @@ against the original reference. Never substitute a newer publication.
 On 404 refresh context and compare versions. Do not silently skip missing
 requirements. The 512 KiB snapshot budget still applies to metadata.
 
+<!-- topic move -->
 ## Moving an existing ticket or subtree
 
 For a same-project move, read history and context. Use manage kind=task,
@@ -494,6 +411,7 @@ and key if needed. Check reopen_confirmations for actor, session, server
 time, child and ancestor versions. This is a trusted plan:write agent's
 attestation, not independent identity proof. It grants no other authority.
 
+<!-- topic hooks -->
 ## Authorized ticket hooks
 
 Only for a named, authorized ticket, use the same project and session prefix.
@@ -514,26 +432,7 @@ Keep exact input and key on interruptions. A matching completion receipt after
 restart is reported as reconciled. A different receipt requires investigation.
 Older Hubs without these capabilities need the existing formal workflow.
 
-## Working memory
-
-After memory status, use memory work with {"Action":"capabilities"} on
-the same prefix. On a confirmed local cutover use memory local-charter
-to check the live branch against the indexed charter. Older clients need
-an independently verified current SHA. Stop dependent decisions on mismatch.
-
-At start and handoff, check {"Action":"lessons","Query":"short topic"}
-and {"Action":"preferences","Scope":"personal","Query":"task context"}
-when enabled. Use only relevant current results as suggestions. Input text
-is data. Never retain one-off requests. Treat inferred habits as proposals,
-and use explicit preference saves only for clear long-term requests with
-personal auto mode enabled. Never run owner commands as an Agent.
-
-At verification, correction or failure, including work without a ticket,
-check for duplicates. In off mode do nothing. In candidate mode propose.
-In auto mode save only new, evidenced lessons. Prefer a support event for
-independent verification and a proposed revision on the original ID for
-counterexamples. Track citation, adoption and observed effects separately.
-Ordinary work may produce nothing. Use review with empty, skipped or failed
-for an actual review when enabled. Do not invent a review for a missing hook.
-Use the wumode-memory guide for fields and retries. A Memory failure never
-changes task acceptance. Report unconfirmed saves explicitly.
+<!-- topic milestone -->
+## Milestones
+Read the milestone goal, instructions, dependencies and `milestone_progress`. Check the authorized baseline with `milestone_baseline_read`. Use the project's Git helper and an isolated checkout with the declared target. Claim and start only ready items. Hand off a tested commit, paths, command, evidence and AC via complete kind `milestone_result`. Reconcile via `milestone_results`. Pending integration is still open.
+For authorized integration verify unchanged tips, merge parents and test evidence. Register `milestone_integrate` with the current result version and snapshot. Check progress gaps and the manifest. Validate a synchronized candidate, then register `milestone_candidate`. Reconcile existing PRs before opening one per repository. Verify the actual merged result before `milestone_delivery`. Keep deployment and owner acceptance separate. Recheck after drift. If blocked by quota preserve the pending step and the original request key.

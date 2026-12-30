@@ -19,6 +19,7 @@ type commandHelp struct {
 var commands = []commandHelp{
 	{"help", "[command]", "Show local help without a profile"},
 	{"commands", "--json", "List CLI entry points, independent of grants"},
+	{"guide", "[TOPIC]", "Read one bundled workflow offline or list topics"},
 	{"describe", "OPERATION [--schema]", "Read a local contract, not live permissions"},
 	{"brief", "[--ticket KEY]", "Read a project or ticket summary without claiming work"},
 	{"init", "[--list | --show-binding]", "Inspect projects or bind this checkout"},
@@ -26,14 +27,21 @@ var commands = []commandHelp{
 	{"connect", "URL [BRANCH]", "Request registration with a Hub"},
 	{"config", "URL PROJECT [CA]", "Configure a local connection"},
 	{"login", "", "Read a credential from protected stdin"},
-	{"project", "", "Inspect the current project"},
+	{"project", "[create]", "Inspect the checkout or create a project from JSON"},
+	{"ticket", "create | edit | move", "Read a versioned ticket request from stdin and check the result"},
+	{"pr", "link", "Associate an existing pull request and check its link"},
+	{"calendar", "agenda YYYY-MM-DD [DAYS] [--page N]", "Read 1 to 42 days. Pages require --format compact"},
+	{"inbox", "pending", "Read pending decisions"},
+	{"waza", "list | get | save", "Read or save a workspace prompt using JSON"},
+	{"combo", "list | get | save", "Read or save ordered prompt IDs using JSON"},
+	{"assistant", "dispatch | history", "Dispatch development or query ticket history using JSON"},
 	{"projects", "[--access-read-only | --access | --diagnostics]", "Inspect project routes"},
 	{"status", "", "Check the active identity and authorization"},
 	{"capabilities", "[--for OP[,OP...]]", "Read live Hub operations and prerequisites"},
 	{"sync-access", "", "Pick up pending access for the current device"},
 	{"doctor", "[--json]", "Diagnose the local setup"},
 	{"hub", "location | remember | relocate | products | discover | discovery", "Inspect or change the Hub address"},
-	{"skill", "list | sync | install | update [NAME]", "Inspect or synchronize bundled skills"},
+	{"skill", "list | status | diff | verify | sync [--check] | install | update [NAME]", "Inspect or synchronize bundled skills"},
 	{"overview", "", "Read project information and published requirements"},
 	{"next", "", "List candidate tickets without claiming work"},
 	{"history", "", "Read history with JSON filters on stdin"},
@@ -119,6 +127,9 @@ func offlineHelp(args []string, out io.Writer) (bool, error) {
 	if a[0] == "describe" {
 		return true, describeOperation(a[1:], out)
 	}
+	if a[0] == "guide" {
+		return true, guideCommand(a[1:], out)
+	}
 	if a[0] == "commands" {
 		if !slices.Equal(a, []string{"commands", "--json"}) {
 			return true, fmt.Errorf("usage: wumode commands --json")
@@ -136,7 +147,7 @@ func offlineHelp(args []string, out io.Writer) (bool, error) {
 		for _, c := range commands {
 			names = append(names, c.Name)
 		}
-		return write("wumode [--format json|compact|human|debug] [--device UUID] [--project UUID] COMMAND\nLocal: --version | help COMMAND | commands --json | describe OPERATION [--schema]\nHub permissions: capabilities --for OP[,OP...]\nViews: status, overview, next, capabilities, context, compile-context\n" + strings.Join(names, " "))
+		return write("wumode [--format json|compact|human|debug] [--device UUID] [--project UUID] COMMAND\nLocal: --version | help COMMAND | commands --json | describe OPERATION [--schema]\nHub permissions: capabilities --for OP[,OP...]\nViews: status, overview, next, capabilities, context, compile-context, brief, calendar, inbox\nRecovery: --errors json [route] COMMAND\n" + strings.Join(names, " "))
 	}
 	if len(a) == 2 {
 		if a[1] == "compile-context" {

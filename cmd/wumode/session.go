@@ -204,7 +204,7 @@ func sessionlessCommand(args []string) bool {
 	case "execution":
 		return len(args) == 1 || len(args) == 2
 	case "skill":
-		return len(args) == 2 || len(args) == 3
+		return len(args) >= 2 && len(args) <= 4
 	default:
 		return false
 	}
@@ -270,6 +270,6 @@ func canonicalUUIDValid(raw string) bool {
 	return ok
 }
 
-func missingSession() error {
-	return errors.New("set a session identity with --session, WUMODE_SESSION_ID, or a supported agent session variable, then supply a command")
-}
+var errMissingSession = errors.New("set a session identity with --session, WUMODE_SESSION_ID, or a supported agent session variable, then supply a command")
+
+func missingSession() error { return errMissingSession }

@@ -55,6 +55,9 @@ func capabilityFailure(out io.Writer, status string) error {
 }
 
 func capabilityProblem(err error) string {
+	if errors.Is(err, coreHTTPError(429)) {
+		return "unavailable"
+	}
 	var problem capabilityError
 	if errors.As(err, &problem) {
 		return string(problem)

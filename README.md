@@ -253,6 +253,47 @@ permissions, execution ownership and selection before comparing fingerprints.
 Older baselines without execution and topic bindings require a new full read
 and explicit save. Never set `context_present` after losing the original text.
 
+## Read one skill topic
+
+Run `wumode guide` offline to list topics. Use `wumode guide access`
+for a route problem or `wumode guide handoff` when resuming work. These
+topics ship in the executable even when only one skill is installed.
+
+`skill status` prints a JSON manifest with SHA-256 digests normalized to LF.
+`skill diff` and `skill sync --check` show only differences. All three are
+read-only. `skill verify` exits nonzero on any difference. Append a skill
+name to narrow the check. A full `skill sync` installs the ten entries,
+including the new project, calendar and automation skills. It retires the
+recognized wumode-desktop entry after installing wumode-deck.
+Review custom, unsafe, incompatible or damaged paths before upgrading.
+Only known official revisions can be replaced. Their backups stay beside
+the new files. Rerun sync after interruption, then verify the inventory.
+
+## Daily commands
+
+Keep the same device, project and session prefix. The following commands
+read JSON from stdin except for calendar and inbox. Use fresh UUIDs for
+new objects and write requests. Preserve those IDs for reconciliation.
+
+| Command | Input and readback |
+| --- | --- |
+| `project create` | Send object_id, request_id, title, source (project key) and optional summary. Inspect project_access and project_verified separately. An unverified pickup does not mean creation failed. |
+| `ticket create` | Send object_id, request_id, title and optional description, priority, tags, goal, state or parent. This short form uses flat fields. The existing `describe ticket.create` documents the nested manage form. |
+| `ticket edit` | Send object_id, request_id, row_version and changed fields. Recheck context on conflict. |
+| `ticket move` | Send object_id, request_id, row_version and parent (UUID or null for root). Reopening an ancestor needs separate confirmation. |
+| `pr link` | Use the workspace.link_pull business envelope from `guide delivery`. A verified association includes the repository, target and head. |
+| `calendar agenda YYYY-MM-DD [DAYS]` | Reads 1–42 days. With `--format compact` read 15 rows at a time and append `--page N` to continue. Apply common values to each row. Check basis for changes. Use full JSON for edits. |
+| `inbox pending` | Read pending decisions without responding. |
+| `waza` or `combo` followed by `list`, `get` or `save` | See `guide prompts` for JSON. Save checks the new version and exact body or ordered step IDs. |
+| `assistant dispatch`, `assistant history` | See `guide deck` for business envelopes. Match the request, device, agent, snapshot and requested context mode. Check history for the actual result. |
+
+Daily operations return structured failures. For legacy reads and writes
+such as `context`, `manage`, `business` or `memory work`, put
+`--errors json` before the route to get code, operation, retryable and next.
+On uncertain delivery read back the object before resending. Use the same
+session, request_id and payload. The CLI never approves an ancestor reopen
+or a merge on your behalf.
+
 ## Read a ticket handoff
 
 Run `wumode compile-context --help` without signing in. For a live read, set

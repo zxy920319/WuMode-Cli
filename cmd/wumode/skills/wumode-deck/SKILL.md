@@ -1,0 +1,8 @@
+---
+name: wumode-deck
+description: WuMode Deck 桌面委派和 Assistant 派发。
+---
+
+Check the intended device, lease and project via `wumode guide access`. Read `guide deck` for desktop delegation and current local limits. Consult `guide delegation` before Assistant dispatch. Preserve the user's device, model, provider, requested context mode and confirmation. Verify the target ticket and version. Keep the dispatch request ID. Use `guide business` for control and history.
+
+A receipt is not a result. Verify actual events and reconcile interruption with `guide recovery`. Agent-side take/result protocols require a live Assistant lease. Never emulate them. Report unsupported local operations without inferring access or execution.

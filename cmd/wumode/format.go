@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 )
 
 // Parse before dispatch: an unsupported display option must never start a write.
@@ -29,15 +30,26 @@ func formattedRun(args []string, dir, native string, in io.Reader, out io.Writer
 		return invalid
 	}
 	switch a[0] {
-	case "status", "overview", "next", "capabilities", "context", "compile-context":
+	case "status", "overview", "next", "capabilities", "context", "compile-context", "calendar", "inbox", "brief":
 	default:
-		return fmt.Errorf("format requires status, overview, next, capabilities, context or compile-context")
+		return fmt.Errorf("unsupported view. Run wumode --help for supported reads")
 	}
 	if mode == "compact" && a[0] == "compile-context" {
 		return run(args, dir, native, in, compactPackWriter{out})
 	}
+	page := 1
+	if mode == "compact" && a[0] == "calendar" && len(args) > 2 && args[len(args)-2] == "--page" {
+		page, err = strconv.Atoi(args[len(args)-1])
+		if err != nil || page < 1 {
+			return invalid
+		}
+		args = args[:len(args)-2]
+	}
 	var buf bytes.Buffer
 	err = run(args, dir, native, in, &buf)
+	if err == nil && mode == "compact" && a[0] == "calendar" {
+		return agendaPage(buf.Bytes(), page, out)
+	}
 	return renderView(mode, a[0], buf.Bytes(), err, out)
 }
 
