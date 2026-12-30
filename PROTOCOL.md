@@ -597,3 +597,35 @@ native item). Redelivery of that exact event was rejected. Leaving the
 window revoked the activation. These numbers exclude Deck and rendering.
 Existing threads may not pick up a newly reviewed hook. Missing callbacks
 must stay silent. No hook or tab is installed automatically.
+
+### Standalone source inventory
+
+`wumode prompt-submit sources` reads the embedded hook catalog and includes
+native session resolvers outside that catalog. Versions are observations on
+the test machine. They do not describe the current user's installed software.
+The standalone command has no live lease and always reports copy_only.
+`integration` records the existing identity or session-start integration.
+Only a verified local host may activate the Windows Codex submission route.
+
+| Source | Observed version | Native evidence and disposition |
+| --- | --- | --- |
+| Codex desktop | 26.1218.14179.0 | UserPromptSubmit, native item, visible thread and window. Verified with runtime 0.180.0-alpha.5.1 and Deck WI-276. |
+| Codex terminal | 0.175.0 | Session and turn candidate. Terminal window mapping unverified. |
+| Cursor | 3.36.4 | [beforeSubmitPrompt](https://cursor.com/docs/agent/hooks) may be vetoed. Conversation and generation identify a candidate only. |
+| CodeBuddy CLI | 2.191.9 | [UserPromptSubmit](https://www.codebuddy.ai/docs/cli/hooks) can block. Require session and generation for diagnostics. No verified target. |
+| DeepSeek Harness CLI and desktop | 0.4.0-rc.1 and 0.4.0.0 | [agent/created](https://github.com/deepseek-ai/deepseek-harness/blob/master/packages/core/agent/README.md) provides agent identity. Queuing, steering and injecting context are different actions. No verified user submit or window. |
+| Antigravity CLI | 1.6.4 | ANTIGRAVITY_CONVERSATION_ID identifies a conversation. Submit and target unverified. |
+| Claude, Copilot, Gemini, Windsurf, OpenCode | unverified | Catalog only. No validated version, signal, identity or target for playback. |
+
+Use `wumode prompt-submit inspect SOURCE` for offline fixtures only, never
+as hook output. Cursor and CodeBuddy accept one native JSON object. DSH
+accepts a projection with event agent/created and agent.id, classified as
+not_user_submit. The old inspect form still selects Codex. The probes reject
+oversize or malformed events. They never echo prompt or identity, write
+configuration, or publish. Missing text, cancellation, repeated or multiline
+input, different sessions and forged targets are covered by contract tests.
+No live submission verification is claimed for the additional harnesses.
+
+After the focus sampling fix, the reviewed Codex tab lost its lease on
+Alt+W, acquired a fresh lease on Escape and revoked it on navigation.
+This test had no submission hook installed. Recheck Enter separately.

@@ -77,13 +77,7 @@ func sendToDeck(p *submission.Panel, got submission.Local, after uint64) bool {
 func watchDeck(p *submission.Panel) {
 	var last string
 	for range time.Tick(60 * time.Millisecond) {
-		w := foreground(nil)
-		var b submission.Binding
-		if inDeck() {
-			p.Suspend(0, time.Now())
-		} else {
-			b, _ = p.Check(w, time.Now())
-		}
+		w, b := observe(p)
 		if b.TargetRef != "" || last != "" {
 			emit(map[string]any{"type": "lease", "hwnd": w.Handle, "target_ref": b.TargetRef, "at_ms": time.Now().UnixMilli()})
 			last = b.TargetRef
