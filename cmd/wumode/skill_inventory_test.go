@@ -69,6 +69,7 @@ func TestInventoryReadOnly(t *testing.T) {
 }
 func TestOfficialMigration(t *testing.T) {
 	for _, tc := range []struct{ rev, name, file string }{
+		{"429827cf", "wumode-project", skillFile},
 		{"8ef6c611", "wumode-tasks", skillFile},
 		{"d387d652", "wumode-project", "guide.md"},
 		{"e4eee4c4", "wumode-tasks", "guide.md"}, {"3202c7a0", "ticket-rubric", skillFile}, {"2c3e4088", "wumode-desktop", skillFile},

@@ -2,6 +2,7 @@
 
 After `wumode --format compact` and the current device/project flags, choose by request.
 
+- Kickoff or an unresolved tradeoff — see `guide clarify` for `brief --intent clarify`. Skip this for lookups.
 - Project direction or proposal — `brief --intent overview` or `brief --intent idea`.
 - Specified task — `brief --ticket KEY` with optional `--intent implement|debug|review|retro`.
 - Catch up — `brief --ticket KEY --intent resume`. Read-only compiler preview. Keep reported progress separate from evidence. Acceptance criteria alone prove no result. Review missing items, conflicts, restrictions and shortened text. Exit 7 is partial. Use `--format json` with the same arguments for detail. Compare versions.

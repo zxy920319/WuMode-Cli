@@ -1,9 +1,9 @@
 ## Pick only the method needed
 
-For a lookup use `brief`. No study is needed. For a choice, confirm the project, permissions and the current source first. Select one topic with `wumode guide TOPIC`.
+For a lookup use `brief`. For a decision, verify current sources and permissions. Select one topic with `wumode guide TOPIC`.
 
-- Competing designs or rule exceptions → `design-principles`.
-- Project direction, idea priority or ticket contribution → `project-goals`.
+- Design choice or rule exception → `design-principles`.
+- Project direction, priority, ticket contribution or acceptance → `project-goals`.
 - Disputed prediction, experiment or retrospective → `empirical-research`.
 
-Combine only when one answer depends on another. First identify the outcome, then apply constraints and test the uncertain claim. If a topic is unavailable, use current project Instructions and ticket context. State the observable outcome, tradeoff and missing evidence. Keep proposals separate from approval. Do not fetch unrelated material.
+Preserve the chosen constraint, measurable outcome and evidence in the current task. Follow another topic only if needed. For consequential unanswered choices use `guide clarify`. If unavailable, check published Instructions and the ticket. Keep proposals separate from approval.
