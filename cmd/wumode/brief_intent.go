@@ -12,6 +12,7 @@ import (
 )
 
 var briefFocus = map[string]string{
+	"clarify":   "Consult guide clarify. Review published sources before asking about one consequential choice.",
 	"overview":  "Confirm the current outcome, audience and applicable exceptions.",
 	"idea":      "Compare expected user outcomes and counterevidence before proposing a trial.",
 	"implement": "Check the required behaviour and authorization boundary before editing.",
@@ -272,7 +273,7 @@ func relevantRule(intent, decision string) bool {
 	case "verification":
 		return intent != "overview"
 	case "review":
-		return intent == "review" || intent == "retro"
+		return intent == "review" || intent == "retro" || intent == "clarify"
 	case "research":
 		return intent == "idea" || intent == "debug" || intent == "retro"
 	}

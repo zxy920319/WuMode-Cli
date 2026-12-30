@@ -15,6 +15,7 @@ import (
 
 type packCall func(string, remote.Request) (remote.Response, error)
 type readerIdentity struct {
+	Draft, Patch                                      string
 	Overview, Context                                 bool
 	Foundations                                       string
 	Project, Workspace, Device, Session, Actor, Grant uuid.UUID
@@ -80,7 +81,17 @@ func checkReaderFor(project uuid.UUID, route projectAccess, call packCall, actio
 	if state != "" && state != "unsupported" && (foundation.Target != "project" || foundation.Entry != "manage foundations") {
 		state = "denied"
 	}
-	return readerIdentity{Overview: board("overview"), Context: board("context"), Foundations: state, Project: project, Workspace: status.Workspace, Device: s.Device, Session: s.Session, Actor: c.Actor, Grant: status.Grant,
+	draftAccess := func(kind string) string {
+		op, ok := c.Operations["projects."+kind]
+		if !ok || op.Status == "unsupported" {
+			return "unsupported"
+		}
+		if op.Target == "project" && op.Entry == "manage "+kind && (op.Status == "available" || op.Status == "conditional") {
+			return "available"
+		}
+		return "denied"
+	}
+	return readerIdentity{Draft: draftAccess("foundation_draft"), Patch: draftAccess("foundation_patch"), Overview: board("overview"), Context: board("context"), Foundations: state, Project: project, Workspace: status.Workspace, Device: s.Device, Session: s.Session, Actor: c.Actor, Grant: status.Grant,
 		Facts: status.Facts && board("context-facts"), Ledger: board("evidence"),
 		GetIdea: allowed("idea_get"), VersionIdea: allowed("idea_version"), Evidence: allowed("idea_evidence"), Memory: status.Memory && status.Unified}, nil
 }
