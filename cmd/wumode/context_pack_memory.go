@@ -160,22 +160,12 @@ func (r packReader) retrieve(c *memoryReadClient, req packRequest, p QueryPlan, 
 	if json.Unmarshal(data, &spaces) != nil || spaces.Project != r.identity.Project {
 		return memoryDenied
 	}
-	if req.Mode == "full" && (spaces.Snapshot == "" || spaces.Commit == "") {
+	if spaces.Snapshot == "" || spaces.Commit == "" {
 		return memoryMissing
 	}
-	if spaces.Commit != "" && spaces.Commit != head.Head {
-		return memoryChanged
-	}
 	charterOnly := len(p.Queries) == 0 && req.readsCharter(v)
-	if spaces.Snapshot != "" || spaces.Commit != "" {
-		// Pin the first authorized view before expanding any result.
-		if err = (memoryReply{Snapshot: spaces.Snapshot, Commit: spaces.Commit}).check(in, head, v); err != nil {
-			return err
-		}
-	} else if charterOnly {
-		// Older preview endpoints omit snapshot from spaces. Only use
-		// the result envelope as a snapshot, never expand its hits.
-		p.Queries = []string{charterID}
+	if err = (memoryReply{Snapshot: spaces.Snapshot, Commit: spaces.Commit}).check(in, head, v); err != nil {
+		return err
 	}
 	var lists [][]memoryHit
 	for _, q := range p.Queries {
@@ -192,9 +182,6 @@ func (r packReader) retrieve(c *memoryReadClient, req packRequest, p QueryPlan, 
 		}
 		if err = res.check(in, head, v); err != nil {
 			return err
-		}
-		if charterOnly {
-			continue
 		}
 		var hits []memoryHit
 		for _, h := range res.Hits {
@@ -291,10 +278,8 @@ func (r packReader) retrieve(c *memoryReadClient, req packRequest, p QueryPlan, 
 			return memoryDenied
 		}
 	}
-	if spaces.Snapshot != "" || spaces.Commit != "" || live.Snapshot != "" || live.Commit != "" {
-		if live.Snapshot != in.Basis.MemorySnapshot || live.Commit != head.Head || live.Snapshot != spaces.Snapshot || spaces.Commit != live.Commit {
-			return memoryChanged
-		}
+	if live.Snapshot != in.Basis.MemorySnapshot || live.Commit != head.Head || live.Snapshot != spaces.Snapshot || spaces.Commit != live.Commit {
+		return memoryChanged
 	}
 	return c.check()
 }

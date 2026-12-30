@@ -35,6 +35,11 @@ func TestPackWindowsJourney(t *testing.T) {
 			return
 		}
 		v, err := h.call(strings.TrimPrefix(r.URL.Path, remote.Prefix), q)
+		if err == coreHTTPError(503) {
+			w.Header().Set("WuMode-Version", remote.Version)
+			w.WriteHeader(503)
+			return
+		}
 		if err != nil {
 			t.Error(err)
 			w.WriteHeader(503)

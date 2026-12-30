@@ -166,16 +166,16 @@ func TestPackFactsPublicationSafety(t *testing.T) {
 	}
 }
 
-func TestPackFactsLegacyMemory(t *testing.T) {
+func TestPackFactsRequireMemorySnapshot(t *testing.T) {
 	for _, mode := range []string{"preview", "full"} {
 		lab, r, v := memoryLab(t)
-		lab.scenario = "legacy"
+		lab.scenario = "missing-snapshot"
 		lab.lists["Waza"] = []memoryHit{lab.hit("reference:authorized", 1, "synthetic")}
 		var in pack.Input
 		if err := r.knowledge(packRequest{Mode: mode, Topics: []string{"Waza"}}, v, &in); err != nil {
 			t.Fatal(err)
 		}
-		if mode == "full" && (len(in.Missing) == 0 || in.Basis.MemorySnapshot != "" || len(in.Blocks) > 0) || mode == "preview" && len(in.Blocks) != 1 {
+		if len(in.Missing) == 0 || in.Basis.MemorySnapshot != "" || len(in.Blocks) > 0 || len(lab.queries) != 0 {
 			t.Fatal(mode, in.Missing)
 		}
 	}

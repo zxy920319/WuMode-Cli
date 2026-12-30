@@ -77,7 +77,7 @@ func memoryLab(t *testing.T) (*recallLab, packReader, packView) {
 				if l.scenario == "lost-membership" && l.heads > 1 {
 					s.Spaces = nil
 				}
-				if l.scenario == "legacy" {
+				if l.scenario == "missing-snapshot" {
 					s.Snapshot = ""
 					s.Commit = ""
 				}

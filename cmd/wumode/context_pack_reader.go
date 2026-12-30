@@ -280,31 +280,22 @@ func readChecked(req packRequest, project uuid.UUID, id *uuid.UUID, tickets Tick
 	reader, live := tickets.(packReader)
 	var facts *checkedFacts
 	if req.Mode != "pointer" {
-		legacy := !live || !reader.identity.Facts || !reader.identity.Ledger
-		if legacy && req.Mode == "full" {
+		if !live || !reader.identity.Facts || !reader.identity.Ledger {
 			return zero, pack.Fail("required_unavailable")
 		}
-		context := r
-		if !legacy {
-			context.LatestProgress = ""
-		}
-		if err = v.projectMode(&in, context, pages, req.Mode == "full"); err != nil {
+		if err = v.projectMode(&in, r, pages, req.Mode == "full"); err != nil {
 			return zero, err
 		}
-		if !legacy {
-			facts, err = reader.projectFacts(req, r, v, &in)
-			if err != nil {
-				return zero, err
-			}
+		facts, err = reader.projectFacts(req, r, v, &in)
+		if err != nil {
+			return zero, err
 		}
-		if live {
-			scoped := v
-			if err = scoped.applyBasis(req, &in); err != nil {
-				return zero, err
-			}
-			if err = reader.recall(req, r, scoped, &in); err != nil {
-				return zero, err
-			}
+		scoped := v
+		if err = scoped.applyBasis(req, &in); err != nil {
+			return zero, err
+		}
+		if err = reader.recall(req, r, scoped, &in); err != nil {
+			return zero, err
 		}
 	}
 	fresh, err := tickets.Ticket("", *id)

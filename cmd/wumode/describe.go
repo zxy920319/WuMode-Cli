@@ -107,7 +107,7 @@ func describeOperation(args []string, out io.Writer) error {
 			}
 		}
 		d["status"] = "unverified"
-		d["next"] = "Unknown or legacy operation. Check capabilities and Hub version."
+		d["next"] = "Unknown operation. Check capabilities."
 		return emit()
 	}
 	for _, c := range commands {

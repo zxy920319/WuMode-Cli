@@ -243,10 +243,6 @@ func (v packView) projectMode(in *pack.Input, r remote.Response, pages Publicati
 	if v.Ancestors == nil {
 		gap("ancestors", "not_returned")
 	}
-	if r.LatestProgress != "" {
-		add("report", "progress", r.LatestProgress, "reported", t.ID.String(), fmt.Sprintf("%x", sha256.Sum256([]byte(r.LatestProgress))))
-	}
-	gap("facts", "not_loaded")
 	add("limits", "limits", "未读取独立验收证据，无已验证进展可展示。下一步请按当前权限查阅完整要求、依赖与证据。", "suggestion", t.ID.String(), r.Snapshot.String())
 	return nil
 }
