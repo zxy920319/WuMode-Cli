@@ -1,11 +1,13 @@
-package main
+package desktophost
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"github.com/google/uuid"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestFixturesOnly(t *testing.T) {
@@ -48,5 +50,27 @@ func TestFixturesOnly(t *testing.T) {
 	o, _ := input("WAZA43-A", "UserPromptSubmit")
 	if !strings.Contains(l.summarize(o), "session=2 repeated_turn=false") {
 		t.Fatal("wrong session")
+	}
+}
+
+func TestFixtureRoundTrip(t *testing.T) {
+	for _, body := range []string{"WAZA43-A", "WAZA43-B\n", "WAZA43-B\r\n", "WAZA43-A\r\nWAZA43-B\r\n"} {
+		id, turn := uuid.New(), uuid.New()
+		b, _ := json.Marshal(map[string]any{"hook_event_name": "UserPromptSubmit", "session_id": id, "turn_id": turn, "prompt": body})
+		o, ok := inspect(strings.NewReader(string(b)))
+		if !ok {
+			t.Fatal("fixture dropped")
+		}
+		c, why := o.candidate()
+		if why != "" {
+			t.Fatal(why)
+		}
+		now := time.Now()
+		entry, _ := json.Marshal(map[string]any{"data": []any{map[string]any{
+			"turnId": turn, "startedAtMs": now.UnixMilli(), "item": map[string]any{"type": "userMessage", "clientId": "local", "id": "msg", "content": []any{map[string]string{"type": "text", "text": body}}},
+		}}})
+		if _, why = c.CheckTurn(bytes.NewReader(entry), now, now); why != "" {
+			t.Fatal("changed fixture input")
+		}
 	}
 }

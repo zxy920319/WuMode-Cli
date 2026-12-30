@@ -37,14 +37,18 @@ func (c Candidate) Corroborate(in io.Reader) (Candidate, string) {
 	if c.text == nil || p.ThreadID != c.session.String() || p.TurnID != c.turn.String() || p.StartedAtMs <= 0 || strings.TrimSpace(p.Item.ID) == "" || len(p.Item.ID) > 512 || p.Item.Content[0].Text != c.text() {
 		return Candidate{}, "uncorroborated"
 	}
+	return c.withItem(p.Item.ID, time.UnixMilli(p.StartedAtMs)), ""
+}
+
+func (c Candidate) withItem(id string, at time.Time) Candidate {
 	// A steer can share a turn. Scope the opaque native item ID to that turn.
 	// No text, timestamp or UI-supplied clientId participates in identity.
-	digest := sha256.Sum256([]byte("codex/item/v1\x00" + p.ThreadID + "\x00" + p.TurnID + "\x00" + p.Item.ID))
+	digest := sha256.Sum256([]byte("codex/item/v1\x00" + c.session.String() + "\x00" + c.turn.String() + "\x00" + id))
 	copy(c.item[:], digest[:16])
 	c.item[6] = c.item[6]&0x0f | 0x80 // RFC 9562 custom UUID
 	c.item[8] = c.item[8]&0x3f | 0x80
-	c.started = time.UnixMilli(p.StartedAtMs)
-	return c, ""
+	c.started = at
+	return c
 }
 
 // Current checks the trusted host's fresh observation again at consumption.

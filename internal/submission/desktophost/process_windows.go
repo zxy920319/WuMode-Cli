@@ -1,4 +1,4 @@
-package main
+package desktophost
 
 import (
 	"golang.org/x/sys/windows"
