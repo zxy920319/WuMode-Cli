@@ -28,11 +28,14 @@ func briefOptions(a []string) (string, string, error) {
 		switch {
 		case a[i] == "--ticket" && key == "" && ticketKeyPattern.MatchString(a[i+1]):
 			key = strings.ToUpper(a[i+1])
-		case a[i] == "--intent" && intent == "" && briefFocus[a[i+1]] != "":
+		case a[i] == "--intent" && intent == "" && (briefFocus[a[i+1]] != "" || a[i+1] == "resume"):
 			intent = a[i+1]
 		default:
 			return "", "", invalid
 		}
+	}
+	if intent == "resume" && key == "" {
+		return "", "", invalid
 	}
 	return key, intent, nil
 }
