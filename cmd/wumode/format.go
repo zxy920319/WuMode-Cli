@@ -90,6 +90,8 @@ func renderView(mode, cmd string, raw []byte, runErr error, out io.Writer) error
 		return invalid
 	}
 	switch cmd {
+	case "brief":
+		return compactBrief(raw, out)
 	case "overview":
 		// Keep current guidance, requirements and unknown fields. History is opt-in.
 		var ctx map[string]json.RawMessage
