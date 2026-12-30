@@ -198,28 +198,21 @@ func (p profile) memorySources(status remote.Response, call packCall, fetch func
 	return encode()
 }
 
-// A missing legacy alias may be retried only after a real 404. Revocation,
-// conflicts and stale snapshots must not issue another document request.
 func (p profile) sharedReference(commit string, fetch func(string, []byte) ([]byte, error)) (string, error) {
-	for _, id := range []string{charterID, legacyCharterID} {
-		search, err := p.searchCharter(commit, id, fetch)
-		if err != nil {
-			if search.Commit != "" && search.Commit != commit {
-				return "", memoryChanged
-			}
-			return "", err
+	id := charterID
+	search, err := p.searchCharter(commit, id, fetch)
+	if err != nil {
+		if search.Commit != "" && search.Commit != commit {
+			return "", memoryChanged
 		}
-		doc, _, err := p.fetchCharterDocument(search, id, fetch)
-		if errors.Is(err, memoryMissing) {
-			continue
-		}
-		if err != nil {
-			return "", err
-		}
-		if !validCharterDocument(doc, id, search) {
-			return "", invalid
-		}
-		return id, nil
+		return "", err
 	}
-	return "", memoryMissing
+	doc, _, err := p.fetchCharterDocument(search, id, fetch)
+	if err != nil {
+		return "", err
+	}
+	if !validCharterDocument(doc, id, search) {
+		return "", invalid
+	}
+	return id, nil
 }

@@ -23,7 +23,6 @@ import (
 )
 
 const uriPrefix = "wumode-core://resume/"
-const legacyURIPrefix = "witchup-core://resume/"
 
 var unavailable = errors.New("resume unavailable: expired, already used or different device")
 var unsupported = errors.New("unsupported Codex session or workspace")
@@ -137,9 +136,6 @@ func issueAction(dir string, a action) (string, error) {
 }
 func takeAction(dir, uri string, now time.Time) (action, error) {
 	id, ok := strings.CutPrefix(uri, uriPrefix)
-	if !ok {
-		id, ok = strings.CutPrefix(uri, legacyURIPrefix)
-	}
 	raw, err := hex.DecodeString(id)
 	if !ok || len(id) != 64 || err != nil || hex.EncodeToString(raw) != id {
 		return action{}, unavailable
@@ -201,15 +197,7 @@ func registeredURIExecutable(value string) string {
 	return fields[0]
 }
 
-func replaceableLegacyURI(value, exe string) bool {
-	if value == uriCommand(exe) {
-		return true
-	}
-	name := strings.ToLower(filepath.Base(registeredURIExecutable(value)))
-	return name == "witchup.exe" || name == "wumode.exe"
-}
-
-func registerURIScheme(scheme, exe string, legacy bool) error {
+func registerURIScheme(scheme, exe string) error {
 	k, existing, err := registry.CreateKey(registry.CURRENT_USER, `Software\Classes\`+scheme, registry.WRITE)
 	if err != nil {
 		return err
@@ -223,10 +211,8 @@ func registerURIScheme(scheme, exe string, legacy bool) error {
 			if readErr == nil && current == uriCommand(exe) {
 				return nil
 			}
-			if !legacy || readErr != nil || !replaceableLegacyURI(current, exe) {
-				return errors.New("existing URI handler preserved")
-			}
-		} else if !legacy {
+			return errors.New("existing URI handler preserved")
+		} else {
 			return errors.New("existing URI handler preserved")
 		}
 	}
@@ -249,12 +235,7 @@ func registerURI() error {
 	if err != nil {
 		return err
 	}
-	if err = registerURIScheme("wumode-core", exe, false); err != nil {
-		return err
-	}
-	// Current clients understand both URI schemes. Register the legacy scheme
-	// too so links issued before the rename do not fall back to a missing CLI.
-	return registerURIScheme("witchup-core", exe, true)
+	return registerURIScheme("wumode-core", exe)
 }
 
 func (a action) command() *exec.Cmd {
@@ -265,7 +246,6 @@ func (a action) command() *exec.Cmd {
 }
 
 const ticketPrefix = "wumode-core://ticket/"
-const legacyTicketPrefix = "witchup-core://ticket/"
 
 func parseTicket(input string, count int) ([]uuid.UUID, error) {
 	parts := strings.Split(input, "/")
@@ -286,7 +266,7 @@ func parseTicket(input string, count int) ([]uuid.UUID, error) {
 func ticketProfile(dir string, ids []uuid.UUID) (profile, error) {
 	device := deviceDir(dir, ids[1])
 	for _, root := range []string{device, dir} {
-		for _, slot := range []string{existingJoin(root, "projects", ids[0].String()), root} {
+		for _, slot := range []string{productJoin(root, "projects", ids[0].String()), root} {
 			p, err := threadProfile(slot, ids[3].String())
 			if err == nil && p.Project == ids[0] {
 				return p, nil
@@ -304,21 +284,20 @@ func resumeCommand(args []string, dir, native string, w io.Writer) error {
 	if !filepath.IsAbs(local) || !filepath.IsAbs(dir) {
 		return invalid
 	}
-	state := writeJoin(local, "actions")
-	legacyState := existingJoin(local, "actions")
+	state := productJoin(local, "actions")
 	var a action
 	var err error
 	open := args[0] == "open-uri"
 	var ids []uuid.UUID
 	var req remote.Request
-	if len(args) == 2 && (open && (strings.HasPrefix(args[1], ticketPrefix) || strings.HasPrefix(args[1], legacyTicketPrefix)) || args[0] == "resume-ticket") {
+	if len(args) == 2 && (open && (strings.HasPrefix(args[1], ticketPrefix)) || args[0] == "resume-ticket") {
 		count := 4
 		if open {
 			count++
 		}
 		value := args[1]
 		if open {
-			value = strings.TrimPrefix(strings.TrimPrefix(value, ticketPrefix), legacyTicketPrefix)
+			value = strings.TrimPrefix(value, ticketPrefix)
 		}
 		ids, err = parseTicket(value, count)
 		if err != nil {
@@ -330,12 +309,6 @@ func resumeCommand(args []string, dir, native string, w io.Writer) error {
 		native = ids[3].String()
 	} else if open && len(args) == 2 {
 		a, err = takeAction(state, args[1], time.Now())
-		if err != nil && legacyState != state {
-			a, err = takeAction(legacyState, args[1], time.Now())
-			if err == nil {
-				state = legacyState
-			}
-		}
 		if err != nil {
 			return err
 		}

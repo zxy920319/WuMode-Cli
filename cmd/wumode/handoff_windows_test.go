@@ -69,7 +69,7 @@ func TestHandoffWindows(t *testing.T) {
 		args := []string{"--project", project.String(), "compile-context"}
 		var out, diagnostics bytes.Buffer
 		code := 0
-		if exe := compatEnv("TEST_CLIENT_EXE"); exe != "" {
+		if exe := productEnv("TEST_CLIENT_EXE"); exe != "" {
 			cmd := exec.Command(exe, args...)
 			cmd.Env = append(os.Environ(), "APPDATA="+root, "LOCALAPPDATA="+root, "CODEX_THREAD_ID="+native)
 			cmd.Stdin = strings.NewReader(input)

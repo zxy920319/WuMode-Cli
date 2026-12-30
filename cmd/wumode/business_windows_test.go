@@ -90,7 +90,7 @@ func TestBusinessCommand(t *testing.T) {
 		var stdout, stderr bytes.Buffer
 		var err error
 		stdin := strings.NewReader(c.body)
-		if exe := compatEnv("TEST_CLIENT_EXE"); exe != "" {
+		if exe := productEnv("TEST_CLIENT_EXE"); exe != "" {
 			if !filepath.IsAbs(exe) {
 				t.Fatal("expected absolute executable path")
 			}

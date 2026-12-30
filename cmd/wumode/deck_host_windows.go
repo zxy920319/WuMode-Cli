@@ -84,7 +84,7 @@ func verifiedDeck(dir string, enroll bool) (string, func(), error) {
 		return "", nil, denied
 	}
 	digest := hex.EncodeToString(hash.Sum(nil))
-	slot := writeJoin(dir, "deck", digest+".dpapi")
+	slot := productJoin(dir, "deck", digest+".dpapi")
 	identity := "WuMode Deck v1\n" + host + "\n" + digest
 	if enroll {
 		supplied, e := ownerPrompt("Enter the independent SHA-256 for WuMode Deck "+inv.Version+" from your trusted release: ", false)
@@ -124,7 +124,7 @@ func deckReceipt(host string, id uuid.UUID, raw []byte) ([]byte, error) {
 	if e != nil {
 		return nil, deckUnavailable
 	}
-	dir := existingJoin(home, "ClientOperations")
+	dir := productJoin(home, "ClientOperations")
 	for _, p := range []string{filepath.Dir(dir), dir} {
 		if raw != nil {
 			if err := os.Mkdir(p, 0700); err != nil && !os.IsExist(err) {
@@ -149,7 +149,7 @@ func deckReceipt(host string, id uuid.UUID, raw []byte) ([]byte, error) {
 	if _, err = io.Copy(hash, f); err != nil {
 		return nil, deckUnavailable
 	}
-	context := []byte("witchup-task-v1/" + id.String() + "/" + strings.ToUpper(hex.EncodeToString(hash.Sum(nil))))
+	context := []byte("wumode-task-v1/" + id.String() + "/" + strings.ToUpper(hex.EncodeToString(hash.Sum(nil))))
 	entropy := windows.DataBlob{Size: uint32(len(context)), Data: &context[0]}
 	path := filepath.Join(dir, id.String()+".bin")
 	save := raw != nil

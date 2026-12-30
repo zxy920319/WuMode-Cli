@@ -19,7 +19,7 @@ import (
 func setupIdentity(root *os.Root, expected string) (string, string, error) {
 	var project, slug string
 	digest := sha256.New()
-	for _, dir := range []string{".wumode", ".witchup"} {
+	for _, dir := range []string{".wumode"} {
 		info, err := root.Lstat(dir)
 		if errors.Is(err, os.ErrNotExist) {
 			continue
@@ -28,9 +28,6 @@ func setupIdentity(root *os.Root, expected string) (string, string, error) {
 			return "", "", invalid
 		}
 		for _, file := range []string{"config.json", "project.yaml"} {
-			if dir == ".witchup" && file == "config.json" {
-				continue
-			}
 			path := filepath.Join(dir, file)
 			st, err := root.Lstat(path)
 			if errors.Is(err, os.ErrNotExist) {

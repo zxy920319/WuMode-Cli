@@ -111,22 +111,9 @@ func TestURIRegistrationIsolated(t *testing.T) {
 	if value, _, err := command.GetStringValue(""); err != nil || value != want {
 		t.Fatal("wrong launch target")
 	}
-	legacy, err := registry.OpenKey(key, legacyHandler+"\\shell\\open\\command", registry.READ|registry.WRITE)
-	if err != nil {
-		t.Fatal("legacy URI scheme not registered")
-	}
-	defer legacy.Close()
-	if value, _, err := legacy.GetStringValue(""); err != nil || value != want {
-		t.Fatal("legacy launch target was not registered")
-	}
-	if err = legacy.SetStringValue("", `"C:\old\witchup.exe" open-uri "%1"`); err != nil {
-		t.Fatal(err)
-	}
-	if err = run(); err != nil {
-		t.Fatalf("legacy CLI handler was not upgraded: %v", err)
-	}
-	if value, _, err := legacy.GetStringValue(""); err != nil || value != want {
-		t.Fatal("legacy launch target was not upgraded")
+	if old, err := registry.OpenKey(key, legacyHandler, registry.READ); err == nil {
+		old.Close()
+		t.Fatal("unexpected second scheme")
 	}
 	if err = command.SetStringValue("", "stale fixture"); err != nil {
 		t.Fatal(err)

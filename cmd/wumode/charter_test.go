@@ -42,7 +42,7 @@ func TestCharterRead(t *testing.T) {
 					}
 					u, e := url.Parse(path)
 					id := strings.TrimPrefix(u.Path, "documents/")
-					if e != nil || (id != charterID && id != legacyCharterID) || u.Query().Get("project_id") != p.Project.String() || u.Query().Get("snapshot") != "s" || body != nil {
+					if e != nil || id != charterID || u.Query().Get("project_id") != p.Project.String() || u.Query().Get("snapshot") != "s" || body != nil {
 						t.Fatal(path)
 					}
 					if tc == "denied" {
@@ -82,7 +82,7 @@ func TestCharterRead(t *testing.T) {
 	}
 }
 
-func TestCharterLegacyFallback(t *testing.T) {
+func TestCharterDenialIsFinal(t *testing.T) {
 	sha := strings.Repeat("a", 40)
 	p := profile{Project: uuid.New()}
 	var out bytes.Buffer
@@ -98,13 +98,10 @@ func TestCharterLegacyFallback(t *testing.T) {
 		if id == charterID {
 			return nil, memoryDenied
 		}
-		if id != legacyCharterID {
-			t.Fatal(path)
-		}
-		origin := map[string]string{"scope": "space", "space_id": legacyCharterSpace}
-		return json.Marshal(map[string]any{"origin": origin, "document_id": legacyCharterID, "snapshot": "s", "commit": sha, "markdown": "legacy " + sha})
+		t.Fatal("unexpected second document request", path)
+		return nil, invalid
 	})
-	if err != nil || !strings.Contains(out.String(), "legacy "+sha) {
+	if err == nil || out.Len() != 0 {
 		t.Fatal(err)
 	}
 }

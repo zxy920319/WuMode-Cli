@@ -160,14 +160,11 @@ func (p profile) vaultCommand(base, dir string, device uuid.UUID, args []string,
 	return errors.New("Vault product unavailable; check status and existing project pickup")
 }
 
-// Vault 0.0.8 reads the Witchup product slot. Expose only the same DPAPI
-// file to it. Never copy a Hub credential or replace an existing binding.
 func (p profile) prepareVault(base, dir string, device uuid.UUID, separate bool) error {
 	name := device.String() + ".dpapi"
-	src := existingJoin(dir, "products", "vault", name)
-	dst := legacyJoin(base, "products", "vault", name)
-	if separate {
-		dst = legacyJoin(base, "devices", device.String(), legacyFolder, "products", "vault", name)
+	src := productJoin(dir, "products", "vault", name)
+	if !safeProductPath(base, src) {
+		return invalid
 	}
 	product, err := load(src)
 	if err != nil || product.Native != device.String() || product.Project != uuid.Nil || product.Origin != p.Origin || len(product.Token) != 43 {
@@ -185,25 +182,9 @@ func (p profile) prepareVault(base, dir string, device uuid.UUID, separate bool)
 	if err != nil || !filepath.IsLocal(from) {
 		return invalid
 	}
-	to, err := filepath.Rel(base, dst)
-	if err != nil || !filepath.IsLocal(to) {
-		return invalid
-	}
 	source, err := root.Lstat(from)
 	if err != nil || !source.Mode().IsRegular() {
 		return invalid
-	}
-	if old, err := root.Lstat(to); !os.IsNotExist(err) {
-		if err == nil && old.Mode().IsRegular() && os.SameFile(source, old) {
-			return nil
-		}
-		return errors.New("existing Vault profile preserved; verify the installed device and Hub")
-	}
-	if err := root.MkdirAll(filepath.Dir(to), 0700); err != nil {
-		return invalid
-	}
-	if err := root.Link(from, to); err != nil {
-		return errors.New("cannot link the protected Vault profile; existing configuration preserved")
 	}
 	return nil
 }

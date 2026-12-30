@@ -198,7 +198,7 @@ func (r packReader) retrieve(c *memoryReadClient, req packRequest, p QueryPlan, 
 		}
 		var hits []memoryHit
 		for _, h := range res.Hits {
-			if !spaces.visible(h.Origin, req.Shared) || h.Document == charterID || h.Document == legacyCharterID {
+			if !spaces.visible(h.Origin, req.Shared) || h.Document == charterID {
 				continue
 			}
 			if !documentID.MatchString(h.Document) || !validChunk.MatchString(h.Chunk) || h.Start <= 0 || h.End < h.Start {
@@ -315,11 +315,6 @@ func readPrinciples(c *memoryReadClient, head branchHead, v packView, spaces mem
 	query := map[string]any{"document_id": charterID, "snapshot": in.Basis.MemorySnapshot, "include_shared": true}
 	id := charterID
 	raw, err := c.read("document", query)
-	if errors.Is(err, memoryMissing) {
-		id = legacyCharterID
-		query["document_id"] = id
-		raw, err = c.read("document", query)
-	}
 	if err != nil {
 		return err
 	}

@@ -293,7 +293,7 @@ func TestInitUsesDSHSessionFromEnvironment(t *testing.T) {
 	t.Chdir(root)
 	t.Setenv("DSH_SESSION_ID", label)
 	t.Setenv("WUMODE_SESSION_ID", "")
-	t.Setenv("WITCHUP_SESSION_ID", "")
+	t.Setenv("WUMODE_SESSION_ID", "")
 	t.Setenv("CODEX_THREAD_ID", "")
 	t.Setenv("ANTIGRAVITY_CONVERSATION_ID", "")
 	t.Setenv("CODEBUDDY_SESSION_ID", "")

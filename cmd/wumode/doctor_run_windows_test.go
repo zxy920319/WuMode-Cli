@@ -47,7 +47,7 @@ func TestDoctorRunHeadless(t *testing.T) {
 	if run([]string{"doctor", "repair", "--all", "--run-id", id}, base, native, nil, io.Discard) == nil || run([]string{"doctor", "resume", id}, base, uuid.NewString(), nil, io.Discard) == nil {
 		t.Fatal("changed route or scope")
 	}
-	data, err := os.ReadFile(writeJoin(base, "doctor", id+".dpapi"))
+	data, err := os.ReadFile(productJoin(base, "doctor", id+".dpapi"))
 	if err != nil || bytes.Contains(data, []byte("skills")) {
 		t.Fatal("unprotected journal")
 	}

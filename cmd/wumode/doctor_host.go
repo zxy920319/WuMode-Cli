@@ -27,7 +27,7 @@ type hostPin struct {
 	Entry                []byte
 }
 
-func (d hostRepair) pinFile() string { return writeJoin(d.base, "doctor-host", d.op+".dpapi") }
+func (d hostRepair) pinFile() string { return productJoin(d.base, "doctor-host", d.op+".dpapi") }
 func (d hostRepair) path() string {
 	if d.op == "cli" {
 		return filepath.Join(d.home, ".local", "bin", "wumode.exe")

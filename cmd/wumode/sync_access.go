@@ -135,7 +135,7 @@ func (p profile) createdProject(dir string, created remote.Response, id uuid.UUI
 			}
 		}
 	}
-	target, err := threadProfile(existingJoin(dir, "projects", id.String()), p.Native)
+	target, err := threadProfile(productJoin(dir, "projects", id.String()), p.Native)
 	if err != nil {
 		return result
 	}
@@ -258,7 +258,7 @@ func (p profile) receiveAccess(dir string, live remote.Response, info pickupStat
 		if id == uuid.Nil || secret == "" || id == p.Project {
 			return invalid
 		}
-		slot := existingJoin(dir, "projects", id.String())
+		slot := productJoin(dir, "projects", id.String())
 		path := writeDevicePath(filepath.Join(root, "projects", id.String()))
 		if reliable {
 			candidate := profile{Origin: p.Origin, Project: id, Token: secret, Native: p.Native, Roots: p.Roots}
@@ -288,7 +288,7 @@ func (p profile) receiveAccess(dir string, live remote.Response, info pickupStat
 			return invalid
 		}
 		path := filepath.Join(root, "products", "memory", id.String()+".dpapi")
-		previous := existingJoin(dir, "products", "memory", id.String()+".dpapi")
+		previous := productJoin(dir, "products", "memory", id.String()+".dpapi")
 		if _, e := os.Lstat(previous); !os.IsNotExist(e) {
 			if old, e := load(previous); e != nil || old.Native != device.String() || old.Origin != p.Origin || old.Project != id {
 				return invalid
@@ -307,7 +307,7 @@ func (p profile) receiveAccess(dir string, live remote.Response, info pickupStat
 		// A crash before acknowledgment can replay this exact receipt. Check
 		// the route a subsequent command will actually select before ACK.
 		for id, secret := range b.Hub {
-			saved, err := threadProfile(existingJoin(dir, "projects", id.String()), p.Native)
+			saved, err := threadProfile(productJoin(dir, "projects", id.String()), p.Native)
 			if err != nil || saved.Project != id || saved.Origin != p.Origin || saved.Token != secret {
 				return errors.New("pickup profile conflict; existing profile preserved")
 			}

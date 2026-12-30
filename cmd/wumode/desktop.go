@@ -30,8 +30,8 @@ func desktopCommand(args []string, dir string, in io.Reader, out io.Writer) erro
 	if e != nil || bad != nil || project == uuid.Nil || execution == uuid.Nil {
 		return invalid
 	}
-	slot := existingJoin(dir, "desktop", project.String(), execution.String()+".dpapi")
-	writeSlot := writeJoin(dir, "desktop", project.String(), execution.String()+".dpapi")
+	slot := productJoin(dir, "desktop", project.String(), execution.String()+".dpapi")
+	writeSlot := productJoin(dir, "desktop", project.String(), execution.String()+".dpapi")
 	if op == "init" {
 		if len(args) != 4 && len(args) != 5 || !validOrigin(args[3]) {
 			return invalid

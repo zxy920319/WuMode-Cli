@@ -68,16 +68,16 @@ func installBundle(dir, origin string, b bundle) error {
 }
 
 func deviceDir(dir string, id uuid.UUID) string {
-	return existingJoin(dir, "devices", id.String())
+	return productJoin(dir, "devices", id.String())
 }
 
 func writeDeviceDir(dir string, id uuid.UUID) string {
-	return writeJoin(dir, "devices", id.String())
+	return productJoin(dir, "devices", id.String())
 }
 
 func installConnected(dir, origin string, b bundle) (bool, error) {
 	for p := range b.Hub {
-		slot := existingJoin(dir, "projects", p.String())
+		slot := productJoin(dir, "projects", p.String())
 		if _, err := os.Stat(slot); !os.IsNotExist(err) {
 			return true, installBundle(writeDeviceDir(dir, b.Device), origin, b)
 		}

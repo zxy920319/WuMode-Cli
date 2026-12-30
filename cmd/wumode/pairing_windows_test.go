@@ -43,7 +43,7 @@ func TestDeckBrowserExchange(t *testing.T) {
 	old := http.DefaultTransport
 	http.DefaultTransport = &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots}}
 	defer func() { http.DefaultTransport = old }()
-	for _, key := range []string{"CODEX_THREAD_ID", "WUMODE_SESSION_ID", "WITCHUP_SESSION_ID", "DSH_SESSION_ID"} {
+	for _, key := range []string{"CODEX_THREAD_ID", "WUMODE_SESSION_ID", "DSH_SESSION_ID"} {
 		t.Setenv(key, "")
 	}
 	dir := t.TempDir()

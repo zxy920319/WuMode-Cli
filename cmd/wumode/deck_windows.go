@@ -18,7 +18,7 @@ func deckInventory() deckStatus { return deckRegistration(deckProcess) }
 type deckMSI struct{ version, dir, worker string }
 
 func readDeckMSI(key string) (deckMSI, error) {
-	k, err := registry.OpenKey(registry.CURRENT_USER, `Software\Witchup\`+key, registry.QUERY_VALUE|registry.WOW64_64KEY)
+	k, err := registry.OpenKey(registry.CURRENT_USER, `Software\WuMode\`+key, registry.QUERY_VALUE|registry.WOW64_64KEY)
 	if err != nil {
 		return deckMSI{}, err
 	}

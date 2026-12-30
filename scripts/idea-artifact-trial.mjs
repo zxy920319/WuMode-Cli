@@ -9,8 +9,8 @@ import assert from "node:assert/strict";
 const [, , exe, dir] = process.argv;
 assert.ok(
   dir &&
-    (process.env.WUMODE_ARTIFACT_TRIAL || process.env.WITCHUP_ARTIFACT_TRIAL) === dir &&
-    (exe.endsWith("wumode.exe") || exe.endsWith("witchup.exe")),
+    (process.env.WUMODE_ARTIFACT_TRIAL) === dir &&
+    (exe.endsWith("wumode.exe")),
 );
 function cli(cmd, input = {}, thread = process.env.CODEX_THREAD_ID) {
   return JSON.parse(

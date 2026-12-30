@@ -23,9 +23,9 @@ func dshCommand(args []string, dir, session string, in io.Reader, out io.Writer)
 	}
 	session = label
 	native := "dsh:" + session
-	root := existingJoin(dir, "dsh", project.String())
+	root := productJoin(dir, "dsh", project.String())
 	path := profilePath(root, native)
-	writeRoot := writeJoin(dir, "dsh", project.String())
+	writeRoot := productJoin(dir, "dsh", project.String())
 	writePath := writeProfilePath(writeRoot, native)
 	if args[1] == "login" {
 		if len(args) != 3 && len(args) != 4 || !validOrigin(args[2]) {

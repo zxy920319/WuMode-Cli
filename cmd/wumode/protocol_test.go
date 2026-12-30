@@ -11,25 +11,25 @@ import (
 	"github.com/zxy920319/WuMode-Cli/internal/remote"
 )
 
-func TestProtocolVersionPrefersWuModeThenLegacy(t *testing.T) {
+func TestProtocolVersionOnlyWuMode(t *testing.T) {
 	h := make(http.Header)
-	h.Set(legacyVersionHeader, "1")
-	if protocolVersion(h) != "1" {
+	h.Set("Witchup-Version", "1")
+	if protocolVersion(h) != "" {
 		t.Fatal(protocolVersion(h))
 	}
 	h.Set(versionHeader, "1")
-	h.Set(legacyVersionHeader, "2")
+	h.Set("Witchup-Version", "2")
 	if protocolVersion(h) != "1" {
 		t.Fatal(protocolVersion(h))
 	}
 }
 
-func TestRemoteContractAcceptsLegacyVersionHeader(t *testing.T) {
+func TestRemoteContractUsesWuModeVersionHeader(t *testing.T) {
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get(versionHeader) != remote.Version || r.Header.Get(legacyVersionHeader) != remote.Version {
+		if r.Header.Get(versionHeader) != remote.Version || r.Header.Get("Witchup-Version") != "" || r.Header.Get("Witchup-Native") != "" {
 			t.Error("missing protocol version headers")
 		}
-		w.Header().Set(legacyVersionHeader, remote.Version)
+		w.Header().Set(versionHeader, remote.Version)
 		json.NewEncoder(w).Encode(map[string]any{"device_id": uuid.New(), "session_id": uuid.New()})
 	}))
 	defer server.Close()

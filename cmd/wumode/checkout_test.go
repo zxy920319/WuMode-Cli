@@ -9,16 +9,16 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestFindCheckoutReadsWuModeThenLegacyYAML(t *testing.T) {
+func TestFindCheckoutReadsWuModeYAML(t *testing.T) {
 	root := t.TempDir()
 	nested := filepath.Join(root, "src", "pkg")
 	if err := os.MkdirAll(nested, 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(root, ".witchup"), 0700); err != nil {
+	if err := os.MkdirAll(filepath.Join(root, ".wumode"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(root, ".witchup", "project.yaml"), []byte("project_slug: demo-hub\n"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(root, ".wumode", "project.yaml"), []byte("project_slug: demo-hub\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	got, err := findCheckout(nested)
@@ -54,20 +54,8 @@ func TestRemoteMatchesGitHubForms(t *testing.T) {
 	if remoteMatches("https://example.com/zxy920319/WuMode-Deck.git", name) || remoteMatches("https://github.com/other/WuMode-Deck.git", name) {
 		t.Fatal("accepted unbound remote")
 	}
-	for old, current := range map[string]string{
-		"zxy920319/Witchup":        "zxy920319/WuMode-Deck",
-		"zxy920319/Witchup-Hub":    "zxy920319/WuMode-Hub",
-		"zxy920319/Witchup-Memory": "zxy920319/WuMode-Memory",
-		"zxy920319/Witchup-Client": "zxy920319/WuMode-Cli",
-	} {
-		for _, remote := range []string{
-			"https://github.com/" + old + ".git",
-			"https://github.com/" + current + ".git",
-		} {
-			if !remoteMatches(remote, current) || !remoteMatches(remote, old) {
-				t.Fatalf("renamed remote %s did not match %s", remote, current)
-			}
-		}
+	if remoteMatches("https://github.com/zxy920319/Witchup.git", name) {
+		t.Fatal("retired remote accepted")
 	}
 }
 
