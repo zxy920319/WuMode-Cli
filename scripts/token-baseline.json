@@ -10,12 +10,12 @@
     "wumode-memory": 167,
     "wumode-project": 174,
     "wumode-review": 124,
-    "wumode-tasks": 345
+    "wumode-tasks": 317
   },
   "focused": {
     "denied": 965,
-    "handoff": 1587,
-    "interrupted": 999,
+    "handoff": 1559,
+    "interrupted": 971,
     "locate": 463
   },
   "guides": {
@@ -49,8 +49,8 @@
   },
   "scenarios": {
     "denied": 217,
-    "handoff": 6556,
-    "interrupted": 6574,
+    "handoff": 6528,
+    "interrupted": 6546,
     "locate": 463
   },
   "schema": 2,
@@ -58,7 +58,7 @@
   "topics": {
     "access": 748,
     "automation": 133,
-    "brief": 158,
+    "brief": 236,
     "business": 272,
     "calendar": 164,
     "capture": 708,
@@ -101,7 +101,7 @@
     "resources": 207,
     "resume": 292,
     "review": 102,
-    "suggestions": 171,
+    "suggestions": 199,
     "vault": 143,
     "work": 504
   }
