@@ -19,6 +19,8 @@ type commandHelp struct {
 var commands = []commandHelp{
 	{"help", "[command]", "Show local help without a profile"},
 	{"commands", "--json", "List CLI entry points, independent of grants"},
+	{"describe", "OPERATION [--schema]", "Read a local contract, not live permissions"},
+	{"brief", "[--ticket KEY]", "Read a project or ticket summary without claiming work"},
 	{"init", "[--list | --show-binding]", "Inspect projects or bind this checkout"},
 	{"setup", "--plan | --apply | --pr-template", "Configure checkout workflow hints"},
 	{"connect", "URL BRANCH", "Request registration with a Hub"},
@@ -27,7 +29,7 @@ var commands = []commandHelp{
 	{"project", "", "Inspect the current project"},
 	{"projects", "[--access-read-only | --diagnostics]", "Inspect project routes"},
 	{"status", "", "Check the active identity and authorization"},
-	{"capabilities", "", "Read live Hub operations and prerequisites"},
+	{"capabilities", "[--for OP[,OP...]]", "Read live Hub operations and prerequisites"},
 	{"sync-access", "", "Pick up pending access for the current device"},
 	{"doctor", "[--json]", "Diagnose the local setup"},
 	{"hub", "location | remember | relocate | products", "Inspect or change the Hub address"},
@@ -107,6 +109,9 @@ func offlineHelp(args []string, out io.Writer) (bool, error) {
 	if slices.Equal(a, []string{"--version"}) {
 		return write(clientVersion())
 	}
+	if a[0] == "describe" && !slices.Equal(a, []string{"describe", "--help"}) {
+		return true, describeOperation(a[1:], out)
+	}
 	if a[0] == "commands" {
 		if !slices.Equal(a, []string{"commands", "--json"}) {
 			return true, fmt.Errorf("usage: wumode commands --json")
@@ -127,7 +132,7 @@ func offlineHelp(args []string, out io.Writer) (bool, error) {
 		for _, c := range commands {
 			names = append(names, c.Name)
 		}
-		return write("wumode [--device UUID] [--project UUID] COMMAND\nLocal: --version | help COMMAND | commands --json\nHub permissions: capabilities\n" + strings.Join(names, " "))
+		return write("wumode [--format json|compact|human|debug] [--device UUID] [--project UUID] COMMAND\nLocal: --version | help COMMAND | commands --json | describe OPERATION [--schema]\nHub permissions: capabilities --for OP[,OP...]\nViews: status, overview, next, capabilities, context, compile-context\n" + strings.Join(names, " "))
 	}
 	if len(a) == 2 {
 		if a[1] == "compile-context" {
