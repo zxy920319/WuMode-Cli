@@ -1,0 +1,147 @@
+"""Count shipped skill text and synthetic Go responses. See docs/token-baseline.md."""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+from unittest.mock import patch
+
+import tiktoken
+import tiktoken.load
+
+ROOT = Path(__file__).resolve().parents[1]
+BASELINE = ROOT / "scripts" / "token-baseline.json"
+SCENARIOS = {
+    "locate": ["wumode", "capabilities", "next"],
+    "handoff": ["wumode", "wumode-tasks", "capabilities", "preview"],
+    "interrupted": ["wumode", "wumode-tasks", "capabilities", "conflict"],
+    "denied": ["wumode", "denied"],
+}
+
+
+def samples():
+    cmd = ["go", "test", "./cmd/wumode", "-run", "^TestTokenSamples$", "-count=1", "-v"]
+    result = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE, encoding="utf-8",
+                            env=dict(os.environ, GOPROXY="off", GOTOOLCHAIN="local"))
+    if result.returncode:
+        raise ValueError("Go fixtures failed. Run " + " ".join(cmd))
+    replies = {}
+    for line in result.stdout.splitlines():
+        if line.startswith("TOKEN_SAMPLE "):
+            _, name, raw = line.split(" ", 2)
+            if name in replies:
+                raise ValueError("duplicate sample " + name)
+            replies[name] = raw
+    return replies
+
+
+def validate(replies):
+    """Keep these expectations independent of the measured token budget."""
+    data = {k: json.loads(v) for k, v in replies.items()}
+    catalog = data["capabilities"]
+    context = catalog["context"]
+    if (context["project_id"] != data["next"]["project_id"]
+            or context["project_id"] != data["preview"]["basis"]["project_id"]
+            or context["project_id"] != data["conflict"]["basis"]["project_id"]
+            or not all((catalog["session_id"], catalog["device_id"], context["workspace_id"], context["actor_id"]))):
+        raise ValueError("identity or project mismatch")
+    ops = context["operations"]
+    owner = ops["access.approve"]
+    if (owner["status"] != "owner_required" or owner.get("entry") or
+            owner["reason"] != "owner_only" or not owner["next"]):
+        raise ValueError("owner confirmation lost")
+    if ops["board.context"]["status"] != "conditional" or not ops["board.context"]["next"]:
+        raise ValueError("context prerequisite lost")
+    denied = data["denied"]
+    if denied["status"] != "credential_inactive" or "Do not retry" not in denied["next"]:
+        raise ValueError("revocation guidance lost")
+    if [(t["key"], t["state"], t["row_version"]) for t in data["next"]["tickets"]] != [
+            ("DEMO-3", "todo", 2), ("DEMO-2", "blocked", 3)]:
+        raise ValueError("ticket selection changed")
+    for name, state in [("preview", "complete"), ("conflict", "partial")]:
+        r = data[name]
+        if (r["status"] != state or r["basis"]["state"] != "blocked" or r["advice"] != "wait"
+                or "导出尚未验证" not in r["payload"]
+                or not {"requires_fresh_context", "no_egress", "preview_only"} <= set(r["restrictions"])):
+            raise ValueError(name + " restrictions lost")
+        refs = [r["sources"][i] for i in r["citations"]["ticket"] if type(i) is int and i >= 0]
+        if not any((ref["object_id"], ref["version"], ref["locator"]) == ("b", "3", "ticket")
+                   for ref in refs):
+            raise ValueError(name + " lost the ticket source")
+    conflict = data["conflict"]
+    if ({"kind": "version", "reason": "source_changed"} not in conflict["conflicts"]
+            or {"kind": "receipt", "reason": "unknown"} not in conflict["missing"]
+            or {"kind": "evidence", "reason": "unavailable"} not in conflict["missing"]
+            or "停止重试并对账" not in conflict["payload"]):
+        raise ValueError("conflict or recovery guidance lost")
+
+
+def tokenizer():
+    # tiktoken checks the cached vocabulary digest before using it. Never fetch
+    # a missing vocabulary implicitly during an offline benchmark.
+    with patch.object(tiktoken.load, "read_file", side_effect=ValueError("warm the tokenizer cache first")):
+        return tiktoken.get_encoding("o200k_base")
+
+
+def measure(replies):
+    validate(replies)
+    codec = tokenizer()
+
+    def count(text):
+        return len(codec.encode_ordinary(text))
+
+    source = ROOT / "cmd" / "wumode"
+    entries = [source / "SKILL.md", *sorted((source / "skills").glob("*/SKILL.md"))]
+    metadata, skills, guides = {}, {}, {}
+    for path in entries:
+        name = path.parent.name
+        text = path.read_text(encoding="utf-8")
+        if not text.startswith("---\n") or "\n---\n" not in text:
+            raise ValueError("missing front matter in " + name)
+        metadata[name] = count(text.split("\n---\n", 1)[0][3:] + "\n")
+        skills[name] = count(text)
+        guide = path.with_name("guide.md")
+        if guide.exists():
+            guides[name] = count(guide.read_text(encoding="utf-8"))
+    raw = {name: count(text) for name, text in replies.items()}
+    costs = {name: n + guides.get(name, 0) for name, n in skills.items()}
+    totals = {name: sum(costs[k] if k in costs else raw[k] for k in parts)
+              for name, parts in SCENARIOS.items()}
+    return {"schema": 1, "encoding": codec.name, "tiktoken": tiktoken.__version__,
+            "metadata": metadata, "entries": skills, "guides": guides,
+            "responses": raw, "scenarios": totals}
+
+
+def compare(before, after):
+    for field in ("schema", "encoding", "tiktoken"):
+        if before[field] != after[field]:
+            raise ValueError("incompatible " + field)
+    for group in ("metadata", "entries", "guides", "responses", "scenarios"):
+        old, new = before[group], after[group]
+        for key in sorted(old.keys() | new.keys()):
+            a, b = old.get(key), new.get(key)
+            if a != b:
+                yield f"{group}/{key}: {a} -> {b}"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--compare", action="store_true", help="show changes against the checked-in snapshot")
+    mode.add_argument("--check", action="store_true", help="also fail on count changes")
+    args = parser.parse_args()
+    report = measure(samples())
+    if args.compare or args.check:
+        differences = list(compare(json.loads(BASELINE.read_text(encoding="utf-8")), report))
+        print("\n".join(differences) or "All counts match.")
+        return int(args.check and bool(differences))
+    print(json.dumps(report, indent=2, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (ValueError, KeyError, TypeError, IndexError, OSError) as exc:
+        sys.exit(f"Token benchmark failed: {exc}")

@@ -1,0 +1,43 @@
+{
+  "encoding": "o200k_base",
+  "entries": {
+    "ticket-rubric": 1155,
+    "wumode": 2083,
+    "wumode-desktop": 71,
+    "wumode-ideas": 72,
+    "wumode-memory": 71,
+    "wumode-review": 72,
+    "wumode-tasks": 75
+  },
+  "guides": {
+    "wumode-desktop": 1033,
+    "wumode-ideas": 4226,
+    "wumode-memory": 2117,
+    "wumode-review": 1616,
+    "wumode-tasks": 6681
+  },
+  "metadata": {
+    "ticket-rubric": 92,
+    "wumode": 36,
+    "wumode-desktop": 27,
+    "wumode-ideas": 28,
+    "wumode-memory": 28,
+    "wumode-review": 29,
+    "wumode-tasks": 31
+  },
+  "responses": {
+    "capabilities": 185,
+    "conflict": 272,
+    "denied": 25,
+    "next": 86,
+    "preview": 254
+  },
+  "scenarios": {
+    "denied": 2108,
+    "handoff": 9278,
+    "interrupted": 9296,
+    "locate": 2354
+  },
+  "schema": 1,
+  "tiktoken": "0.14.0"
+}

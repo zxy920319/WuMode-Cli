@@ -27,6 +27,8 @@ go test ./...
 go build -trimpath -o wumode.exe ./cmd/wumode
 ```
 
+To compare skill and response sizes with fixed offline examples, see the [token baseline](docs/token-baseline.md).
+
 `go test ./cmd/wumode` skips the Docker Hub fixture unless `WUMODE_TEST_REMOTE=1` and `WUMODE_TEST_HUB_ROOT` points at a Hub checkout that contains `cmd/core`. The previous `WITCHUP_TEST_*` names are still accepted. Pass `WUMODE_TEST_CLIENT_EXE` to run a specific client binary. `TestDPAPICompatWindows` also needs `WUMODE_TEST_CLIENT_EXE_OLD` for the previous client executable.
 
 ## Secrets
