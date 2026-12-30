@@ -68,7 +68,8 @@ func TestInventoryReadOnly(t *testing.T) {
 	}
 }
 func TestOfficialMigration(t *testing.T) {
-	for _, tc := range []struct{ rev, name, file string }{{"e4eee4c4", "wumode-tasks", "guide.md"}, {"3202c7a0", "ticket-rubric", skillFile}, {"2c3e4088", "wumode-desktop", skillFile}} {
+	for _, tc := range []struct{ rev, name, file string }{{"e4eee4c4", "wumode-tasks", "guide.md"}, {"3202c7a0", "ticket-rubric", skillFile}, {"2c3e4088", "wumode-desktop", skillFile},
+		{"d1262a0e", "wumode-project", skillFile}, {"d1262a0e", "wumode-deck", skillFile}, {"d1262a0e", "wumode-tasks", skillFile}} {
 		t.Run(tc.name, func(t *testing.T) {
 			data, err := exec.Command("git", "show", tc.rev+":cmd/wumode/skills/"+tc.name+"/"+tc.file).Output()
 			if err != nil {

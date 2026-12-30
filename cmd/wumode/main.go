@@ -319,6 +319,12 @@ func run(args []string, dir, native string, stdin io.Reader, stdout io.Writer) e
 	if handled, err := offlineHelp(args, stdout); handled {
 		return err
 	}
+	if len(args) > 0 && args[0] == "deck" {
+		return deckCommand(dir, args[1:], stdin, stdout)
+	}
+	if len(args) > 0 && args[0] == "owner" {
+		return ownerCommand(args[1:], stdin, stdout)
+	}
 	if len(args) == 3 && args[0] == "memory" && args[1] == "owner" && validOrigin(args[2]) {
 		return (profile{Origin: args[2]}).ownerMemory(stdin, stdout)
 	}
@@ -465,6 +471,9 @@ func optionalSessionNative(flag, native string, allowDSH bool) string {
 }
 
 func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.Writer) error {
+	if a := packArgs(args); len(a) > 1 && a[0] == "history" {
+		return dailyCommand(args, dir, native, stdin, stdout)
+	}
 	if a := packArgs(args); len(a) >= 2 && dailyOps[a[0]+" "+a[1]] != "" {
 		return dailyCommand(args, dir, native, stdin, stdout)
 	}

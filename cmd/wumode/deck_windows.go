@@ -14,7 +14,8 @@ import (
 
 // Match the per-user Deck MSI contract, including its legacy registry name.
 // This is diagnostic information only. Never open or launch a registered path.
-func deckInventory() deckStatus {
+func deckInventory() deckStatus { return deckRegistration(deckProcess) }
+func deckRegistration(lookup func(string) string) deckStatus {
 	k, err := registry.OpenKey(registry.CURRENT_USER, `Software\Witchup\DesktopPreview`, registry.QUERY_VALUE|registry.WOW64_64KEY)
 	if errors.Is(err, registry.ErrNotExist) {
 		return deckStatus{Installation: "not_installed", Process: "untracked"}
@@ -30,7 +31,7 @@ func deckInventory() deckStatus {
 		}
 		return s
 	}
-	return registeredDeck(read("InstallLocation"), read("Manifest"), read("Worker"), deckProcess)
+	return registeredDeck(read("InstallLocation"), read("Manifest"), read("Worker"), lookup)
 }
 
 func registeredDeck(dir, version, worker string, lookup func(string) string) deckStatus {
