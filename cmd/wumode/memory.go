@@ -45,6 +45,10 @@ func (p profile) memoryCheck(client *http.Client, device uuid.UUID) error {
 }
 
 func (hub profile) memory(p profile, device uuid.UUID, action string, in io.Reader, out io.Writer) error {
+	return hub.memoryMode(p, device, action, in, out, false)
+}
+
+func (hub profile) memoryMode(p profile, device uuid.UUID, action string, in io.Reader, out io.Writer, strict bool) error {
 	if hub.memoryIdentity(p) != nil {
 		return memoryDenied
 	}
@@ -97,9 +101,9 @@ func (hub profile) memory(p profile, device uuid.UUID, action string, in io.Read
 		action = "charter"
 	}
 	if action == "charter" {
-		return p.readCharter(in, out, func(path string, body []byte) ([]byte, error) {
+		return p.readCharterMode(in, out, func(path string, body []byte) ([]byte, error) {
 			return p.memoryFetch(client, "/api/memory/v1/"+path, body)
-		})
+		}, strict)
 	}
 	path, body, err := p.memoryRequest(action, in)
 	if err != nil {

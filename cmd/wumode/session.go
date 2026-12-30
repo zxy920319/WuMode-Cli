@@ -192,7 +192,7 @@ func sessionlessCommand(args []string) bool {
 	case "desktop":
 		return true
 	case "doctor":
-		return len(args) == 1 || len(args) == 2 && args[1] == "--json"
+		return true
 	case "idea-draft":
 		return len(args) == 1
 	case "open-uri", "resume-ticket", "resume-link":
