@@ -478,6 +478,13 @@ func optionalSessionNative(flag, native string, allowDSH bool) string {
 }
 
 func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.Writer) error {
+	if a := packArgs(args); len(a) == 2 && a[0] == "project" && a[1] == "save-draft" {
+		p, route, err := packProfile(args, dir, native)
+		if err != nil {
+			return err
+		}
+		return saveProjectDraft(p.Project, route, p.call, stdin, stdout)
+	}
 	if a := packArgs(args); len(a) > 1 && a[0] == "history" {
 		return dailyCommand(args, dir, native, stdin, stdout)
 	}

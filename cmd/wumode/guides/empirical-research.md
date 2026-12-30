@@ -1,7 +1,7 @@
 ## Test an uncertain claim
 
-Answer lookups directly. For disputed claims, check the goal and brief guidance.sources. Verify relevant shared_charter commits via `memory local-charter`. Record supporting and opposing evidence, unknowns, prediction, baseline, comparison, guardrails, stopping rule and reversal criteria. Separate proposals from observations.
+Answer lookups directly. For a disputed prediction or retrospective, read the goal and guidance.sources. Verify relevant shared_charter via `memory local-charter`. Name the prediction, baseline, comparison, guardrails, stopping rule and reversal criteria. Check supporting and opposing evidence in the same scope. Propose the smallest authorized test.
 
-Example only. Would automatic ticket assignment shorten time to accepted ownership without increasing reassignments? Historical routing delays could support it. Frequent declines or stale availability could contradict it. Neither has been measured here. Volume, staffing and the manual baseline are unknown.
+Illustrative replay only. One heating command during a laundry-only trial violates the boundary. Stop, keep automation off and investigate. With no heating commands but missing cost data, report the safety check separately and leave savings unknown. Neither result authorizes rollout.
 
-Defer rollout. Propose a small authorized offline replay against comparable manual cases with identifiers removed. It can disprove routing quality but cannot prove faster acceptance. Stop on any permission mismatch or worse routing. If replay passes, propose a consented pilot with agreed thresholds and duration. Adopt only after measured improvement with stable guardrails and explicit approval. Otherwise defer. Never run an experiment, assign work or save a lesson on the strength of a recommendation.
+Report observed versus expected results, limitations and the next decision in the original review. Check repeated corrections against existing candidates and counterexamples via `guide corrections`. Use `guide work` for separately authorized Memory proposals. One reply cannot establish policy. Verify adoption and subsequent effect independently.

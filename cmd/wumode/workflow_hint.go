@@ -17,6 +17,7 @@ import (
 const instructionStart = "<!-- wumode:workflow:start -->"
 const instructionEnd = "<!-- wumode:workflow:end -->"
 const workflowHint = `## WuMode project workflow
+- For project kickoff or unresolved tradeoffs use wumode guide clarify. Ask only what changes the plan.
 - For questions, read only. Confirm the project and run wumode brief --intent overview (older CLI: overview). Without access use the matching Hub project or ask for its entry, never credentials.
 - Before changes recheck published Instructions and source versions. Follow brief guidance and verify shared terms via memory local-charter when needed. Resolve conflicts first. Keep the same session and project prefix.
 - Only for requested changes, use wumode next or Hub Board to match the goal. Check current context, ownership and dependencies. Never start the first item by default. Leave Deck-managed ticket operations and delivery to Deck.
