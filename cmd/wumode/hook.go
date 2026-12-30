@@ -330,7 +330,11 @@ func hookCommand(args []string, dir string, stdin io.Reader, stdout io.Writer) e
 	if harness == "cursor" {
 		// Cursor's sessionStart response is the additional_context envelope.
 		// Keep stdout limited to that single field.
-		return json.NewEncoder(stdout).Encode(map[string]string{"additional_context": result.AdditionalContext})
+		err := json.NewEncoder(stdout).Encode(map[string]string{"additional_context": result.AdditionalContext})
+		if err == nil {
+			recordCursorEvent(dir)
+		}
+		return err
 	}
 	return json.NewEncoder(stdout).Encode(result)
 }

@@ -29,6 +29,7 @@ type deckFailure string
 func (e deckFailure) Error() string { return "deck_" + string(e) }
 
 var deckActions = map[string]string{
+	"agent status": "repair_agent", "agent select": "repair_select",
 	"storage verify": "storage_verify", "cleanup cache": "cleanup_cache", "cleanup cache-apply": "cleanup_cache_apply", "cleanup holds": "cleanup_holds", "cleanup hold": "cleanup_hold", "cleanup restore": "cleanup_restore",
 	"status": "status", "capabilities": "capabilities", "workspace": "workspace_trees", "workspace trees": "workspace_trees", "workspace sessions": "workspace_sessions", "workspace hub": "workspace_hub",
 	"usage": "usage", "task context": "task_context", "task binding": "workspace_access", "task instances": "instances",
@@ -63,7 +64,13 @@ type bindingQuery struct {
 	Operation  string     `json:"operation"`
 	Ticket     *uuid.UUID `json:"ticket_id,omitempty"`
 }
+type agentChange struct {
+	Action   string   `json:"action"`
+	Revision *uint32  `json:"revision"`
+	ID       [16]byte `json:"request_id"`
+}
 type deckRequest struct {
+	Repair *agentChange  `json:"repair,omitempty"`
 	Target *bindingQuery `json:"target,omitempty"`
 	Cache  string        `json:"cache,omitempty"`
 	Entry  int64         `json:"entry,omitempty"`
@@ -208,6 +215,17 @@ func deckCommand(dir string, args []string, in io.Reader, out io.Writer) error {
 func deckInput(op string, in io.Reader) (deckRequest, error) {
 	q := deckRequest{Action: deckActions[op]}
 	switch op {
+	case "agent select":
+		var v struct {
+			Action   string    `json:"action"`
+			Revision *uint32   `json:"revision"`
+			ID       uuid.UUID `json:"request_id"`
+		}
+		b, e := dailyInput(in)
+		if e != nil || len(b) > 512 || strictInput(b, &v) != nil || v.Revision == nil || v.ID == uuid.Nil || !slices.Contains([]string{"default", "codex", "disable", "revoke"}, v.Action) {
+			return q, invalid
+		}
+		q.Repair = &agentChange{v.Action, v.Revision, v.ID}
 	case "task binding":
 		var target bindingQuery
 		b, err := dailyInput(in)
@@ -334,7 +352,7 @@ func deckExchange(call deckCall, q deckRequest) (deckReply, error) {
 	}
 	if q.Action != "storage_scan" {
 		result, err := send(q)
-		if err != nil && slices.Contains([]string{"resources_stop", "resources_unload", "resources_configure", "cleanup_hold", "cleanup_restore", "cleanup_cache_apply"}, q.Action) && err != deckOld && err != deckFailure("denied") && err != deckFailure("stale_target") && err != deckFailure("invalid_request") {
+		if err != nil && slices.Contains([]string{"repair_select", "resources_stop", "resources_unload", "resources_configure", "cleanup_hold", "cleanup_restore", "cleanup_cache_apply"}, q.Action) && err != deckOld && err != deckFailure("denied") && err != deckFailure("stale_target") && err != deckFailure("invalid_request") {
 			return empty, errors.Join(err, unknownWrite)
 		}
 		return result, err
@@ -388,7 +406,10 @@ func deckExchange(call deckCall, q deckRequest) (deckReply, error) {
 }
 
 func deckPipe(host, mode string, run func(deckCall) error) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+	return deckPipeTimeout(host, mode, 30*time.Minute, run)
+}
+func deckPipeTimeout(host, mode string, timeout time.Duration, run func(deckCall) error) error {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, host, mode)
 	cmd.Dir = filepath.Dir(host)
