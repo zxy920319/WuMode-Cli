@@ -22,6 +22,22 @@ func TestClarifyEntry(t *testing.T) {
 	}
 }
 
+func TestDecisionRoute(t *testing.T) {
+	for intent, topic := range map[string]string{"idea": "design-principles", "review": "project-goals", "retro": "empirical-research"} {
+		if !strings.Contains(briefFocus[intent], topic) {
+			t.Fatal(intent)
+		}
+		var compact strings.Builder
+		if err := compactBrief(wireJSON(summaryFields{"verified": summaryFields{"intent": intent}}), &compact); err != nil || !strings.Contains(compact.String(), topic) {
+			t.Fatal("lost guide in compact mode", topic, err)
+		}
+	}
+	var compact strings.Builder
+	if err := compactBrief([]byte(`{"source":"board.overview","verified":{"clarification":{"action":"review_sources"}},"next":"Recover access"}`), &compact); err != nil || !strings.Contains(compact.String(), "Recover access") {
+		t.Fatal("lost recovery", err)
+	}
+}
+
 func TestDecisionGuides(t *testing.T) {
 	for topic, trigger := range map[string]string{"design-principles": "exception", "project-goals": "baseline", "empirical-research": "stopping rule", "decisions": "For a lookup"} {
 		var b strings.Builder
