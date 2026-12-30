@@ -26,7 +26,7 @@ func TestIntentOptions(t *testing.T) {
 }
 
 func TestIntentBrief(t *testing.T) {
-	for _, tc := range []string{"overview", "debug", "idea", "implement", "review", "retro", "conflict", "revoked", "legacy_hub", "switch", "drift", "task_change", "instruction_change", "private", "owner_required"} {
+	for _, tc := range []string{"overview", "debug", "idea", "implement", "review", "retro", "conflict", "revoked", "legacy_hub", "switch", "drift", "task_change", "instruction_change", "private", "owner_required", "shared", "lag", "bad_ref"} {
 		t.Run(tc, func(t *testing.T) {
 			h := fixtureHub(t)
 			h.workspace = uuid.MustParse("12ed59b4-40a4-4c87-88ea-145dda779dc7")
@@ -91,6 +91,16 @@ func TestIntentBrief(t *testing.T) {
 						data["status"] = "conflict"
 						data["conflicts"] = []any{map[string]any{"decision": "release", "scope": "web", "sources": []int{0, 0}}}
 					}
+					if tc == "shared" || tc == "bad_ref" {
+						data["shared_charter"] = map[string]string{"status": "verified", "document_id": charterID, "commit": strings.Repeat("a", 40), "markdown": "sensitive-value"}
+						if tc == "bad_ref" {
+							data["shared_charter"].(map[string]string)["status"] = "not_visible"
+						}
+						data["sources"] = []any{src, map[string]any{"kind": "charter.inherited", "document_id": uuid.New(), "source_project": uuid.New(), "revision": 2, "adoption": 1, "spaces": []string{"wumode"}, "fixed": true}}
+					}
+					if tc == "lag" {
+						data["shared_charter"] = map[string]string{"status": "index_changed"}
+					}
 					r.Context = wireJSON(data)
 				default:
 					t.Fatalf("unexpected call %s %s", action, in.Kind)
@@ -99,7 +109,7 @@ func TestIntentBrief(t *testing.T) {
 			}
 			b, err := readBriefIntent(h.project, projectAccess{}, key, intent, call)
 			switch tc {
-			case "switch", "drift", "task_change", "instruction_change", "revoked", "owner_required":
+			case "switch", "drift", "task_change", "instruction_change", "revoked", "owner_required", "bad_ref":
 				if err == nil || b.Verified != nil {
 					t.Fatal("stale response", b)
 				}
@@ -110,6 +120,20 @@ func TestIntentBrief(t *testing.T) {
 			}
 			raw, _ := json.Marshal(b)
 			text := string(raw)
+			if tc == "shared" {
+				var preview strings.Builder
+				if compactBrief(raw, &preview) != nil {
+					t.Fatal("compact")
+				}
+				for _, want := range []string{charterID, strings.Repeat("a", 40), `"spaces":["wumode"]`, `"fixed":true`} {
+					if !strings.Contains(preview.String(), want) || !strings.Contains(text, want) {
+						t.Fatal(want)
+					}
+				}
+			}
+			if tc == "lag" && (!strings.Contains(text, "memory local-charter") || strings.Contains(text, charterID)) {
+				t.Fatal(text)
+			}
 			if strings.Contains(text, "sensitive-value") {
 				t.Fatal("private content")
 			}
