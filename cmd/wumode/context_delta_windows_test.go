@@ -29,7 +29,7 @@ func TestContextDeltaWindows(t *testing.T) {
 	t.Chdir(t.TempDir())
 	next := uuid.New()
 	const changed = "Count eligible output only."
-	var edited, drift, revoked, wider atomic.Bool
+	var edited, drift, revoked, wider, transferred atomic.Bool
 	var checks atomic.Int32
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("WuMode-Version", remote.Version)
@@ -60,6 +60,9 @@ func TestContextDeltaWindows(t *testing.T) {
 			t.Error(err)
 			w.WriteHeader(503)
 			return
+		}
+		if transferred.Load() && action == "context" {
+			res.Assigned = !res.Assigned
 		}
 		if update {
 			replace := func(body []byte) []byte {
@@ -149,6 +152,9 @@ func TestContextDeltaWindows(t *testing.T) {
 		if strings.Contains(out.String(), id) || strings.Contains(out.String(), "canary") || strings.Contains(diagnostics.String(), "OLD-17") || want != 0 && (len(got.Payload) != 0 || strings.Contains(out.String(), "Count ")) {
 			t.Fatal("private or incomplete context exposed")
 		}
+		if testing.Verbose() && got.Mode == "delta" && edited.Load() && !wider.Load() {
+			t.Logf("SYNTHETIC_AC_DELTA %s", bytes.TrimSpace(out.Bytes()))
+		}
 		return got
 	}
 
@@ -195,6 +201,12 @@ func TestContextDeltaWindows(t *testing.T) {
 	issue(native, compile, delta, 8)
 	delta["baseline_id"] = base
 	issue(other, compile, delta, 8)
+	transferred.Store(true)
+	issue(native, compile, delta, 8)
+	transferred.Store(false)
+	delta["topics"] = []string{"another topic"}
+	issue(native, compile, delta, 8)
+	delete(delta, "topics")
 	same := issue(native, compile, delta, 0)
 	if same.Mode != "delta" || !bytes.Contains(same.Payload, []byte("无变化")) {
 		t.Fatal("unchanged baseline reported changes")

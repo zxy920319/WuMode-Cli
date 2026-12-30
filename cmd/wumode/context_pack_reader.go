@@ -291,7 +291,7 @@ func readChecked(req packRequest, project uuid.UUID, id *uuid.UUID, tickets Tick
 		return zero, errDenied
 	}
 	if *fresh.Snapshot != *r.Snapshot || fresh.Version != r.Version || fresh.State != r.State || fresh.TicketKey != r.TicketKey ||
-		fresh.LatestProgress != r.LatestProgress || fresh.ContextChanged != r.ContextChanged ||
+		fresh.LatestProgress != r.LatestProgress || fresh.ContextChanged != r.ContextChanged || scopeOf(fresh) != scopeOf(r) ||
 		v.signature() != again.signature() {
 		return zero, pack.Fail("source_changed")
 	}

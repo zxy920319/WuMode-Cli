@@ -207,6 +207,52 @@ Copied protocol packages:
 
 When Hub changes the remote or Desktop wire format, update these copies from Hub and keep the compatibility tests.
 
+## Start with a small read
+
+Run `wumode --help`, `--version`, `help COMMAND` or `commands --json` offline.
+`describe OPERATION` returns the local contract when available. Add `--schema`
+for a JSON Schema of the documented input. Reuse it for that operation while
+its `schema_id` matches. For example, try `describe ticket.create --schema`
+or `describe compile-context`. Generate your own fresh IDs for a new write.
+The create example covers the minimal form. A usage-only or unverified result
+does not supply a schema. Always check live authorization separately.
+
+```powershell
+wumode --project $project capabilities --for 'board.overview,board.history,board.context'
+wumode --project $project brief
+wumode --project $project brief --ticket OLD-17
+'{"ticket_key":"OLD-17"}' | wumode --format compact --project $project compile-context
+```
+
+Keep the selected device and project. The filter uses the complete live
+catalog internally. Inspect `aliases`, `unknown` and `non_cli` alongside the
+operations. A conditional entry still requires target and version checks.
+Brief calls read the current Hub state. Treat reported progress as a lead.
+Open context for ownership, active blockers and complete requirements.
+
+The global `--format` goes first. Omit it or use `json` for the original
+contract. The other views support status, overview, next, capabilities,
+context and compile-context. Use `human` for indented successful responses
+or `debug` for command, output size and exit code only. Compact drops
+Recent and TicketKeys from overview, limits next to five candidates and
+otherwise preserves standard read fields outside the handoff projection.
+Use capabilities filtering or brief for narrower reads.
+
+Compact preview and delta rows carry authority, state, source references,
+text and an optional block ID (defaults to the first locator). All indexes
+start at zero. Resolve each reference against `sources`, replacing `{id}`
+in the locator with the object ID unless the reference ends in `literal`.
+Check `shortened` for abbreviated row indexes, and check original omissions,
+missing evidence, restrictions and conflicts even after a successful read.
+Repeat the same input with `--format json` to expand. Compare the basis
+before relying on the result. A new basis requires a fresh review.
+Pointer exposes only the lookup and its constraints. Full stays unchanged.
+
+Only save a full view you actually read. Delta revalidates the live identity,
+permissions, execution ownership and selection before comparing fingerprints.
+Older baselines without execution and topic bindings require a new full read
+and explicit save. Never set `context_present` after losing the original text.
+
 ## Read a ticket handoff
 
 Run `wumode compile-context --help` without signing in. For a live read, set
