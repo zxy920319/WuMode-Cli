@@ -27,7 +27,7 @@ var folderName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_ -]{0,62}$`)
 
 func (d workspaceRepair) root() string { return filepath.Join(d.home, "Workspaces") }
 func (d workspaceRepair) path() string { return filepath.Join(d.root(), "WuMode.code-workspace") }
-func (d workspaceRepair) pin() string  { return writeJoin(d.base, "doctor-host", "workspace.dpapi") }
+func (d workspaceRepair) pin() string  { return productJoin(d.base, "doctor-host", "workspace.dpapi") }
 func digestWorkspace(b []byte) string  { return fmt.Sprintf("%x", sha256.Sum256(b)) }
 func (d workspaceRepair) document(name string) string {
 	if !folderName.MatchString(name) || strings.HasSuffix(name, " ") || !filepath.IsLocal(name) {

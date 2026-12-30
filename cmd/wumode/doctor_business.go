@@ -45,7 +45,7 @@ type messageRef struct {
 
 func messagePath(dir string, p profile, id uuid.UUID) string {
 	scope := sha256.Sum256([]byte(p.Native + "\x00" + p.Origin + "\x00" + p.Project.String()))
-	return filepath.Join(writeJoin(dir, "doctor-messages"), fmt.Sprintf("%x-%s.dpapi", scope, id))
+	return filepath.Join(productJoin(dir, "doctor-messages"), fmt.Sprintf("%x-%s.dpapi", scope, id))
 }
 func rememberMessage(dir string, p profile, q remote.Request) {
 	if q.Key == uuid.Nil || q.Object == uuid.Nil || q.Recipient == uuid.Nil || q.Summary == "" || !filepath.IsAbs(dir) {
