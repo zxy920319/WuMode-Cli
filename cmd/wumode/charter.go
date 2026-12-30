@@ -8,6 +8,8 @@ import (
 	"strings"
 )
 
+var errCharterLag = errors.New("Memory index differs from expected commit; verify the branch and retry after sync")
+
 const charterID = "reference:wumode-collaboration"
 const legacyCharterID = "reference:witchup-collaboration"
 const charterSpace = "wumode"
@@ -20,6 +22,9 @@ func acceptedCharterSpace(space string) bool {
 // The caller obtains the expected commit from the authoritative branch,
 // independently of the search index. Never fall back to a cached document.
 func (p profile) readCharter(in io.Reader, out io.Writer, fetch func(string, []byte) ([]byte, error)) error {
+	return p.readCharterMode(in, out, fetch, false)
+}
+func (p profile) readCharterMode(in io.Reader, out io.Writer, fetch func(string, []byte) ([]byte, error), strict bool) error {
 	var request struct{ Commit string }
 	raw, err := io.ReadAll(io.LimitReader(in, 1025))
 	if err != nil || len(raw) > 1024 || json.Unmarshal(raw, &request) != nil || len(request.Commit) != 40 {
@@ -30,7 +35,7 @@ func (p profile) readCharter(in io.Reader, out io.Writer, fetch func(string, []b
 	}
 	search, err := p.searchCharter(request.Commit, charterID, fetch)
 	if err != nil {
-		if search.Commit != "" && search.Commit != request.Commit {
+		if strict && !errors.Is(err, memoryMissing) || search.Commit != "" && search.Commit != request.Commit {
 			return err
 		}
 		search, err = p.searchCharter(request.Commit, legacyCharterID, fetch)
@@ -43,11 +48,17 @@ func (p profile) readCharter(in io.Reader, out io.Writer, fetch func(string, []b
 		_, err = out.Write(append(raw, '\n'))
 		return err
 	}
+	if strict && err != nil && !errors.Is(err, memoryMissing) {
+		return err
+	}
 	if foundNew {
 		return invalid
 	}
 	raw, _, err = p.fetchCharterDocument(search, legacyCharterID, fetch)
-	if err != nil || !validCharterDocument(raw, legacyCharterID, search) {
+	if err != nil {
+		return err
+	}
+	if !validCharterDocument(raw, legacyCharterID, search) {
 		return invalid
 	}
 	_, err = out.Write(append(raw, '\n'))
@@ -68,7 +79,7 @@ func (p profile) searchCharter(commit, id string, fetch func(string, []byte) ([]
 		return search, invalid
 	}
 	if search.Commit != commit {
-		return search, errors.New("Memory index differs from expected commit; verify the branch and retry after sync")
+		return search, errCharterLag
 	}
 	return search, nil
 }

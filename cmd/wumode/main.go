@@ -535,6 +535,10 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 	if len(args) > 0 && args[0] == "projects" && (len(args) == 1 || len(args) == 2 && (args[1] == "--access" || args[1] == "--access-read-only" || args[1] == "--diagnostics")) {
 		return projects(dir, native, stdout, device, args[len(args)-1])
 	}
+	if len(args) > 1 && args[0] == "doctor" && args[1] != "--json" {
+		home, _ := os.UserHomeDir()
+		return operationCommand(doctorTarget{dir, home, native, checkScope{Device: device}}, args[1:], stdout)
+	}
 	if len(args) == 2 && args[0] == "doctor" && args[1] == "--json" {
 		return doctorJSON(dir, native, device, uuid.Nil, stdout)
 	}
@@ -547,6 +551,10 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 		args = args[2:]
 		if len(args) == 2 && args[0] == "doctor" && args[1] == "--json" {
 			return doctorJSON(dir, native, device, id, stdout)
+		}
+		if len(args) > 1 && args[0] == "doctor" {
+			home, _ := os.UserHomeDir()
+			return operationCommand(doctorTarget{dir, home, native, checkScope{id, device}}, args[1:], stdout)
 		}
 		if len(args) > 0 && args[0] == "init" {
 			return initCommand(localBase, native, "", device, id, args[1:], stdout)
