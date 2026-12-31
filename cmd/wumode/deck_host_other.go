@@ -8,7 +8,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func verifiedDeck(string, bool) (string, func(), error) {
+func verifiedDeck(string) (string, func(), error) {
 	return "", nil, errors.New("Deck requires Windows")
 }
 func deckReceipt(string, uuid.UUID, []byte) ([]byte, error) { return nil, deckUnavailable }

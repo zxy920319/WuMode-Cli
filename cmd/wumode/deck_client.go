@@ -96,7 +96,7 @@ type deckReply struct {
 }
 type deckCall func(any, any) error
 
-func deckCommand(dir string, args []string, in io.Reader, out io.Writer) error {
+func deckCommand(args []string, in io.Reader, out io.Writer) error {
 	var ref string
 	if len(args) == 3 && args[0] == "task" && slices.Contains([]string{"submit", "status", "cancel", "prepare", "recover"}, args[1]) {
 		ref = args[2]
@@ -111,31 +111,39 @@ func deckCommand(dir string, args []string, in io.Reader, out io.Writer) error {
 		}
 	}
 	op := strings.Join(args, " ")
+	if len(args) == 1 && deckActions[op] == "" {
+		return invalid
+	}
 	inv := deckInventory()
 	if op == "status" {
 		next := "Install Deck from its official MSI or repair the registration."
+		verified := false
 		if inv.Installation == "registered" {
-			next = "Run deck capabilities after verifying this release with deck trust."
+			if _, release, err := verifiedDeck(inv.Version); err == nil {
+				release()
+				verified = true
+				next = "Use deck agent status to check the local connection."
+			} else {
+				next = "Repair the official signed Deck installation."
+			}
 		}
 		if inv.Installation == "unsupported" {
 			next = "Deck local commands require Windows."
 		}
 		return json.NewEncoder(out).Encode(struct {
 			deckStatus
-			Next string `json:"next"`
-		}{inv, next})
+			Verified bool   `json:"verified"`
+			Next     string `json:"next"`
+		}{inv, verified, next})
 	}
 	if inv.Installation != "registered" {
 		return fmt.Errorf("deck_%s: install or repair Deck before using local operations", inv.Installation)
 	}
-	host, release, err := verifiedDeck(dir, op == "trust")
+	host, release, err := verifiedDeck(inv.Version)
 	if err != nil {
 		return err
 	}
 	defer release()
-	if op == "trust" {
-		return json.NewEncoder(out).Encode(map[string]any{"verified": inv.Version})
-	}
 	if op == "update status" {
 		root, err := deckDataRoot()
 		if err != nil {

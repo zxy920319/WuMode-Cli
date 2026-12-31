@@ -327,7 +327,7 @@ func run(args []string, dir, native string, stdin io.Reader, stdout io.Writer) e
 		return promptSubmitCommand(args[1:], stdin, stdout)
 	}
 	if len(args) > 0 && args[0] == "deck" {
-		return deckCommand(dir, args[1:], stdin, stdout)
+		return deckCommand(args[1:], stdin, stdout)
 	}
 	if len(args) > 0 && args[0] == "owner" {
 		return ownerCommand(args[1:], stdin, stdout)

@@ -12,9 +12,9 @@ func (t doctorTarget) connectDeck(version string) (deckReply, error) {
 	if inv.Installation != "registered" || inv.Version != version || inv.Process != "not_running" {
 		return deckReply{}, deckUnavailable
 	}
-	host, release, err := verifiedDeck(t.base, false)
+	host, release, err := verifiedDeck(inv.Version)
 	if err != nil {
-		return deckReply{}, deckFailure("denied")
+		return deckReply{}, deckFailure("unverified")
 	}
 	defer release()
 	var info struct {
@@ -57,9 +57,9 @@ func (e repairEngine) restoreEndpoint(j *repairJournal, item *repairItem, connec
 			return nil
 		}
 		result, err := connect(item.Before.Installed)
-		if err == deckFailure("denied") {
-			item.State = "authorization_required"
-			item.Reason = "deck_trust_required"
+		if err == deckFailure("unverified") {
+			item.State = "blocked"
+			item.Reason = "deck_identity_unverified"
 			return nil
 		}
 		if err != nil || result.Code != "ok" || result.Epoch == 0 || result.State != "ready" || !slices.Contains(result.Actions, "capabilities") {
