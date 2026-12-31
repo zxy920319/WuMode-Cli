@@ -55,12 +55,12 @@ func resolveDeck(root string, read func(string) (deckMSI, error), lookup func(st
 		return deckStatus{Installation: "incomplete", Process: "unknown"}
 	}
 	dir := filepath.Join(root, "Programs", "WuMode "+current.version)
-	return registeredDeck(dir, current.version, current.version, lookup)
+	return registeredDeck(dir, current.version, lookup)
 }
 
-func registeredDeck(dir, version, worker string, lookup func(string) string) deckStatus {
+func registeredDeck(dir, version string, lookup func(string) string) deckStatus {
 	if len(dir) < 3 || !filepath.IsAbs(dir) || len(filepath.VolumeName(dir)) != 2 ||
-		strings.ContainsAny(dir[2:], ":\r\n") || version != worker || !regexp.MustCompile("^[0-9]{1,5}([.][0-9]{1,5}){2,3}$").MatchString(version) {
+		strings.ContainsAny(dir[2:], ":\r\n") || !msiVersion.MatchString(version) {
 		return deckStatus{Installation: "incomplete", Process: "unknown"}
 	}
 	for _, part := range strings.FieldsFunc(dir, func(r rune) bool { return r == '\\' || r == '/' }) {
