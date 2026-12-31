@@ -6,7 +6,7 @@ device across chats and restarts, with the current chat's own session ID.
 
 Check `status` and `capabilities --for OP` on that target. Verify device_id, workspace_id,
 project_id and the operation in context.operations. Only a live business_access
-decision covers future projects. A legacy unified_device or all project scopes
+decision covers future projects. The unified_device flag or all project scopes
 alone cannot establish that decision. Respect missing routes, owner decisions
 and business prerequisites. Do not retry refusals under another identity.
 
@@ -25,7 +25,7 @@ useful next step. Examples use fictional names.
 - Live status.context.business_access=true and an available operation →
   “已授权 · 书房电脑上的 Codex · 我的工作区。当前项目「春季计划」可用。”
   Use only verified labels. Do not ask for a permission level.
-- A valid legacy registration keeps its original limits and expiry. For a
+- An existing registration keeps its original limits and expiry. For a
   denied action, explain the limit and direct the owner to Hub if needed.
 - With access_pending=true and business access, a missing new target means
   “工作区已授权。请先同步项目列表。” Keep the old binding.

@@ -172,8 +172,8 @@ context, ownership and any stop before acting. Share only an authorized
 If `full` lacks required current sources, restore them or explicitly request
 `"mode":"preview"` for diagnosis. Exit 7 is partial. On `source_changed`,
 compare fresh context and recompile. On `budget_required`, raise `budget_units`
-within the limit. Stop on denial. If an older CLI or Hub lacks support,
-read context and history directly and identify what could not be verified.
+within the limit. Stop on denial. If a required capability is missing,
+report the limitation. Verify available evidence with context and history before proceeding.
 
 For changes in the same session, use `"mode":"delta"` with the saved
 `baseline_id` and `"context_present":true` only if the original full result

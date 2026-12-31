@@ -161,8 +161,7 @@ func deckCommand(dir string, args []string, in io.Reader, out io.Writer) error {
 	if op == "update check" {
 		return deckOnce(host, op, in, out)
 	}
-	// Probe before passing a new switch. Old desktop hosts can open a window
-	// when given unknown command-line options.
+	// Check the installed protocol before opening a local transport.
 	var info struct {
 		Protocol int
 		Headless int `json:"headless_protocol"`
@@ -206,7 +205,10 @@ func deckCommand(dir string, args []string, in io.Reader, out io.Writer) error {
 		return err
 	}
 	mode := "--headless-service"
-	if info.Doctor == 1 && strings.HasPrefix(op, "agent ") {
+	if strings.HasPrefix(op, "agent ") {
+		if info.Doctor != 1 {
+			return deckOld
+		}
 		mode = "--doctor-service"
 	}
 	return deckPipe(host, mode, func(call deckCall) error {

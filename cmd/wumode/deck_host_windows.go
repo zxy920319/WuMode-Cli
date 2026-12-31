@@ -26,7 +26,7 @@ func verifiedDeck(dir string, enroll bool) (string, func(), error) {
 	}
 	root, err := windows.KnownFolderPath(windows.FOLDERID_LocalAppData, 0)
 	versioned := msiVersion.MatchString(inv.Version) && strings.EqualFold(host, filepath.Join(root, "Programs", "WuMode "+inv.Version, "WuMode.exe"))
-	if err != nil || (!versioned && !strings.EqualFold(host, filepath.Join(root, "WuMode Preview", "WuMode.exe"))) {
+	if err != nil || !versioned {
 		return "", nil, denied
 	}
 	var held []*os.File
@@ -41,10 +41,7 @@ func verifiedDeck(dir string, enroll bool) (string, func(), error) {
 			release()
 		}
 	}()
-	paths := []string{filepath.Dir(host), host}
-	if versioned {
-		paths = append([]string{filepath.Join(root, "Programs")}, paths...)
-	}
+	paths := []string{filepath.Join(root, "Programs"), filepath.Dir(host), host}
 	for _, p := range paths {
 		name, e := windows.UTF16PtrFromString(p)
 		if e != nil {

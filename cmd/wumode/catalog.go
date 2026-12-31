@@ -45,7 +45,7 @@ var commands = []commandHelp{
 	{"skill", "list | status | diff | verify | sync [--check] | install | update [NAME]", "Inspect or synchronize bundled skills"},
 	{"overview", "", "Read project information and published requirements"},
 	{"next", "[--suggest]", "List candidates or explain a read-only suggestion without claiming work"},
-	{"history", "[--recent N] [--ticket KEY] [--type KIND] [--since RFC3339] [--search TEXT] [--cursor TOKEN] [--expand]", "Query a bounded event page. No flags preserves legacy JSON stdin"},
+	{"history", "[--recent N] [--ticket KEY] [--type KIND] [--since RFC3339] [--search TEXT] [--cursor TOKEN] [--expand]", "Query a bounded event page. Use JSON stdin for document and ticket history"},
 	{"owner", "URL messages|maintenance|storage|decision ACTION [--tailnet]", "Use an isolated interactive owner session. Send JSON via stdin"},
 	{"deck", "status | trust | capabilities | agent status|select | workspace [trees|sessions|hub] | usage | update status|check | task ACTION | cleanup ACTION | storage ACTION | resources ACTION", "Use a verified local Deck. See guide local-deck for inputs"},
 	{"context", "", "Read a ticket by ticket_key or ticket_id on stdin"},
