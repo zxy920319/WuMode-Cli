@@ -40,7 +40,7 @@ type agentTransport func(uuid.UUID, *repairTurn) (agentAnswer, error)
 
 func (t doctorTarget) askDeck(id uuid.UUID, turn *repairTurn) (agentAnswer, error) {
 	var result agentAnswer
-	host, release, err := verifiedDeck(t.base, false)
+	host, release, err := verifiedDeck(deckInventory().Version)
 	if err != nil {
 		return result, err
 	}
@@ -111,7 +111,7 @@ func (e repairEngine) delegate(j *repairJournal, item *repairItem, o doctorObser
 	}
 	a, err := e.ask(j.Run.ID, nil)
 	if err != nil {
-		return fail("blocked", "check_trusted_deck")
+		return fail("blocked", "check_deck_installation")
 	}
 	if !a.authorized() {
 		return fail("authorization_required", "check_deck_repair_permission")

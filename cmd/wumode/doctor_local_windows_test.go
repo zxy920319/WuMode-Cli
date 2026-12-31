@@ -158,14 +158,14 @@ func TestDoctorStandaloneDeck(t *testing.T) {
 					t.Fatal("version changed")
 				}
 				if mode == "denied" {
-					return deckReply{}, deckFailure("denied")
+					return deckReply{}, deckFailure("unverified")
 				}
 				if mode == "lost" && attempts == 2 {
 					return deckReply{}, deckUnavailable
 				}
 				return deckReply{Code: "ok", Epoch: uint64(attempts), State: "ready", Actions: []string{"capabilities"}}, nil
 			})
-			if err != nil || item.State != map[string]string{"ok": "verified", "denied": "authorization_required", "lost": "unverified"}[mode] || mode == "denied" && attempts != 1 {
+			if err != nil || item.State != map[string]string{"ok": "verified", "denied": "blocked", "lost": "unverified"}[mode] || mode == "denied" && attempts != 1 {
 				t.Fatal(err, item, attempts)
 			}
 		})

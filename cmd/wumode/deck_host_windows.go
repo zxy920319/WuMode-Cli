@@ -14,19 +14,16 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// The registry is discovery only. Require an authenticated release digest
-// for this host and Windows signature validation, including for enrollment.
-// Hold both the directory and image against replacement until exit.
-func verifiedDeck(dir string, enroll bool) (string, func(), error) {
-	var host string
-	inv := deckRegistration(func(path string) string { host = path; return "" })
-	denied := errors.New("deck_unverified: check MSI, signature and release digest")
-	if inv.Installation != "registered" || dir == "" {
+// The registry selects a version, never an executable or a trust anchor.
+// Hold the directories and signed image against replacement until exit.
+func verifiedDeck(version string) (string, func(), error) {
+	denied := errors.New("deck_unverified: repair the official signed Deck installation")
+	root, err := windows.KnownFolderPath(windows.FOLDERID_LocalAppData, 0)
+	if err != nil || !msiVersion.MatchString(version) {
 		return "", nil, denied
 	}
-	root, err := windows.KnownFolderPath(windows.FOLDERID_LocalAppData, 0)
-	versioned := msiVersion.MatchString(inv.Version) && strings.EqualFold(host, filepath.Join(root, "Programs", "WuMode "+inv.Version, "WuMode.exe"))
-	if err != nil || !versioned {
+	host := filepath.Join(root, "Programs", "WuMode "+version, "WuMode.exe")
+	if !registeredVersion(version) {
 		return "", nil, denied
 	}
 	var held []*os.File
@@ -63,55 +60,16 @@ func verifiedDeck(dir string, enroll bool) (string, func(), error) {
 			return "", nil, denied
 		}
 	}
-	file := held[len(held)-1]
-	path, _ := windows.UTF16PtrFromString(host)
-	info := windows.WinTrustFileInfo{Size: uint32(unsafe.Sizeof(windows.WinTrustFileInfo{})), FilePath: path, File: windows.Handle(file.Fd())}
-	trust := windows.WinTrustData{Size: uint32(unsafe.Sizeof(windows.WinTrustData{})), UIChoice: windows.WTD_UI_NONE, UnionChoice: windows.WTD_CHOICE_FILE, StateAction: windows.WTD_STATEACTION_VERIFY, FileOrCatalogOrBlobOrSgnrOrCert: unsafe.Pointer(&info)}
-	err = windows.WinVerifyTrustEx(windows.InvalidHWND, &windows.WINTRUST_ACTION_GENERIC_VERIFY_V2, &trust)
-	trust.StateAction = windows.WTD_STATEACTION_CLOSE
-	closed := windows.WinVerifyTrustEx(windows.InvalidHWND, &windows.WINTRUST_ACTION_GENERIC_VERIFY_V2, &trust)
-	if err != nil || closed != nil {
-		return "", nil, denied
-	}
-	hash := sha256.New()
-	if _, err = file.Seek(0, 0); err != nil {
-		return "", nil, denied
-	}
-	if _, err = io.Copy(hash, file); err != nil {
-		return "", nil, denied
-	}
-	digest := hex.EncodeToString(hash.Sum(nil))
-	slot := productJoin(dir, "deck", digest+".dpapi")
-	identity := "WuMode Deck v1\n" + host + "\n" + digest
-	if enroll {
-		supplied, e := ownerPrompt("Enter the independent SHA-256 for WuMode Deck "+inv.Version+" from your trusted release: ", false)
-		if e != nil || !strings.EqualFold(supplied, digest) {
-			return "", nil, denied
-		}
-		raw, e := protect([]byte(identity), false)
-		if e != nil || os.MkdirAll(filepath.Dir(slot), 0700) != nil {
-			return "", nil, denied
-		}
-		f, e := os.OpenFile(slot, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
-		if e == nil {
-			_, e = f.Write(raw)
-			if f.Close() != nil || e != nil {
-				return "", nil, denied
-			}
-		} else if !os.IsExist(e) {
-			return "", nil, denied
-		}
-	}
-	raw, err := os.ReadFile(slot)
-	if err != nil {
-		return "", nil, errors.New("deck_untrusted: run wumode deck trust with the verified release SHA-256")
-	}
-	b, e := protect(raw, true)
-	if e != nil || string(b) != identity {
+	if !officialDeck(held[len(held)-1], version) || !registeredVersion(version) {
 		return "", nil, denied
 	}
 	ok = true
 	return host, release, nil
+}
+
+func registeredVersion(version string) bool {
+	current, err := readDeckMSI("WuMode042")
+	return err == nil && current.version == version
 }
 
 // Share Deck's ClientOperations receipt format. Handles never leave the
