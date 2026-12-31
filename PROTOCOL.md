@@ -435,7 +435,7 @@ Each expires after seven days. Expired records are rejected on read and
 pruned on a subsequent save. The manifest contains a random ID, time, binding
 digest, hashed keys and digests. It stores no source text or prompts. If
 protection is unavailable, persistence is disabled. See the [PowerShell
-walkthrough](README.md#check-what-changed-in-the-same-session) for an
+walkthrough](CLI-GUIDE.md#check-what-changed-in-the-same-session) for an
 explicit save, comparison and offline removal.
 
 ## Context Mode v1
