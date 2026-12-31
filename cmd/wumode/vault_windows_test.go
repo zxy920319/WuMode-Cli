@@ -44,7 +44,7 @@ func TestVaultChecksOnlySelectedProduct(t *testing.T) {
 		}
 		old, err := load(target)
 		if err != nil || old.Origin != "https://other.example" {
-			t.Fatal("legacy profile changed")
+			t.Fatal("unrelated profile changed")
 		}
 	}
 }

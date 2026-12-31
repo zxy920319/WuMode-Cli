@@ -45,11 +45,8 @@ independent Owner gate opens, then offers full. It withdraws full, closes
 the Owner gate, withdraws CLI preview and checks the original context
 again for manual handoff. Every phase rejects a denied caller after one
 request. The transport rejects writes, replay keys and unlisted actions.
-Owner behavior requires the separate Hub test. Set WUMODE_PILOT_OLD_EXE
-to the absolute CC-02 Windows binary for the extra TestHandoffWindows
-old-client check against the updated TLS fixture. No production flag changes
-or real ticket transitions are made. This read-only test does not exercise
-the old client's write protocol.
+Owner behavior requires the separate Hub test. No production flag changes
+or real ticket transitions are made.
 
 A32 scans package and metric output for seeded private material and
 synthetic session and device IDs. The isolated working directory remains

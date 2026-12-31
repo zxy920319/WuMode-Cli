@@ -98,15 +98,6 @@ func TestHandoffWindows(t *testing.T) {
 		return out.String()
 	}
 	ptr := issue(uuid.NewString(), `{"ticket_key":"OLD-17","mode":"pointer"}`, 0)
-	if previous := os.Getenv("WUMODE_PILOT_OLD_EXE"); previous != "" {
-		t.Run("previous client with new capability catalog", func(t *testing.T) {
-			t.Setenv("WUMODE_TEST_CLIENT_EXE", previous)
-			body := issue(uuid.NewString(), `{"ticket_key":"OLD-17","mode":"preview"}`, 7)
-			if !strings.Contains(body, "AC-1") || strings.Contains(body, "facts_revision") {
-				t.Fatal("old preview lost scope or claimed a new capability")
-			}
-		})
-	}
 	if !strings.Contains(ptr, project.String()) || !strings.Contains(ptr, "OLD-17") || strings.Contains(ptr, "Count the reports") {
 		t.Fatal("not a minimal pointer")
 	}

@@ -8,7 +8,7 @@ Connect a coding agent to [WuMode Hub](https://github.com/zxy920319/WuMode-Hub) 
 
 ## History, Hub owner actions and local Deck
 
-Start with `wumode help history`, `wumode guide owner` or `wumode guide local-deck`. Read the [M3 compatibility and validation notes](docs/client-m3.md) before using companion builds. Keep approval prompts, private handles and credentials out of chat.
+Start with `wumode help history`, `wumode guide owner` or `wumode guide local-deck`. Use matching current Hub and Deck builds. Keep approval prompts, private handles and credentials out of chat.
 
 ## Connect an authorized checkout
 
@@ -35,7 +35,7 @@ go build -trimpath -o wumode.exe ./cmd/wumode
 
 To compare skill and response sizes with fixed offline examples, see the [token baseline](docs/token-baseline.md).
 
-`go test ./cmd/wumode` skips the Docker Hub fixture unless `WUMODE_TEST_REMOTE=1` and `WUMODE_TEST_HUB_ROOT` points at a Hub checkout that contains `cmd/core`. Pass `WUMODE_TEST_CLIENT_EXE` to run a specific client binary. `TestDPAPICompatWindows` also needs `WUMODE_TEST_CLIENT_EXE_OLD` for the previous client executable.
+`go test ./cmd/wumode` skips the Docker Hub fixture unless `WUMODE_TEST_REMOTE=1` and `WUMODE_TEST_HUB_ROOT` points at a Hub checkout that contains `cmd/core`. Pass `WUMODE_TEST_CLIENT_EXE` to run a specific client binary.
 
 ## Secrets
 
@@ -122,9 +122,9 @@ wumode --project <UUID> hub products https://old.example https://new.example mem
 wumode --project <UUID> memory status
 ```
 
-Read every entry under `products` even on exit 0. The CLI profile is saved first. Memory uses this project. Vault uses this device across projects. Both require their own credential checks against the verified target. No job, pairing or delivery is dispatched. A linked Vault 0.0.8 profile must remain the same file. A conflicting independent configuration is preserved.
+Read every entry under `products` even on exit 0. The CLI profile is saved first. Memory uses this project. Vault uses this device across projects. Both require their own credential checks against the verified target. No job, pairing or delivery is dispatched. Profiles belonging to a different device stay unchanged.
 
-- `verified_preview`, `applied` and `unchanged` refer to the profile. For retries use the original order of addresses and specify `memory` or `vault`. Resolve a lock or changed file before retrying. For `retry_compatibility`, retry Vault and check the legacy link.
+- `verified_preview`, `applied` and `unchanged` refer to the profile. For retries use the original order of addresses and specify `memory` or `vault`. Resolve a lock or changed file before retrying.
 - `not_configured` only describes this slot. `unauthorized` requires an owner check. For `verification_unavailable`, check TLS, Hub version and connectivity. Leave other bindings and incompatible paths untouched.
 - If you use Deck, start in **Change Hub address** in Deck. A compatible build calls the same preview, asks once, updates its own receiver, then checks the project and reports each result. Retry only the failed connection. Running the CLI alone leaves Deck at `refresh_required`. Verify with `projects --access-read-only` and explicit `status` after refresh and restart.
 - `deck_inventory` reports the current Windows user's MSI registration and the matching host in this session. `registered_version` comes from matching manifest and worker entries. A running process is no proof of connectivity. `not_installed` means no per-user MSI registration, with portable copies untracked. Incomplete metadata or denied process queries stay explicit. This check never launches a registered path or returns local paths. Memory and Vault use the reported client version and their own product grants.
