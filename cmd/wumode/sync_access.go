@@ -59,14 +59,14 @@ func (p profile) pickupStatus(device uuid.UUID) (remote.Response, pickupStatus, 
 	if err != nil {
 		return live, info, err
 	}
-	if json.Unmarshal(live.Context, &info) != nil || info.Project != p.Project || device != uuid.Nil && live.Device != device || info.Business && info.Workspace == uuid.Nil {
+	if json.Unmarshal(live.Context, &info) != nil || info.Project != p.Project || device != uuid.Nil && live.Device != device || info.Workspace == uuid.Nil {
 		return live, info, capabilityError("target_mismatch")
 	}
 	return live, info, nil
 }
 
 func (p profile) pickupActor(live remote.Response, info pickupStatus) (uuid.UUID, error) {
-	if !info.Business || !info.Unified || !live.CodexDevice {
+	if !info.Unified || !live.CodexDevice {
 		return uuid.Nil, capabilityError("unauthorized")
 	}
 	if info.CapabilityVersion != 1 {
@@ -180,37 +180,31 @@ func (p profile) syncAccess(dir string, device uuid.UUID, out io.Writer) error {
 	if !info.Pending {
 		return writePickupCounts(out, live.Device, bundle{})
 	}
-	var actor uuid.UUID
-	if info.Business {
-		actor, err = p.pickupActor(live, info)
-		if err != nil {
-			return err
-		}
+	actor, err := p.pickupActor(live, info)
+	if err != nil {
+		return err
 	}
 	return p.receiveAccess(dir, live, info, actor, out)
 }
 
 func (p profile) receiveAccess(dir string, live remote.Response, info pickupStatus, actor uuid.UUID, out io.Writer) error {
 	device := live.Device
-	if info.Business && info.Version != 1 {
+	if info.Version != 1 {
 		return capabilityError("unsupported")
 	}
 	client, err := p.httpsClient()
 	if err != nil {
 		return err
 	}
-	reliable := info.Business && info.Version == 1
-	if reliable && info.Workspace == uuid.Nil {
+	if info.Workspace == uuid.Nil {
 		return invalid
 	}
 	exchange := func(ack uuid.UUID, b *bundle) error {
 		data := map[string]any{"Device": device, "Project": p.Project}
-		if reliable {
-			data["ReceiptVersion"] = 1
-			data["Native"] = p.Native
-			if ack != uuid.Nil {
-				data["Acknowledge"] = ack
-			}
+		data["ReceiptVersion"] = 1
+		data["Native"] = p.Native
+		if ack != uuid.Nil {
+			data["Acknowledge"] = ack
 		}
 		body, _ := json.Marshal(data)
 		req, err := http.NewRequest("POST", p.Origin+remote.Prefix+"sync-access", bytes.NewReader(body))
@@ -223,10 +217,7 @@ func (p profile) receiveAccess(dir string, live remote.Response, info pickupStat
 		setVersionHeader(req.Header, remote.Version)
 		res, err := client.Do(req)
 		if err != nil {
-			if reliable {
-				return errors.New("sync interrupted; recheck live status and repeat sync-access on this device and project")
-			}
-			return errors.New("sync interrupted; check Hub access history before retrying")
+			return errors.New("sync interrupted; recheck live status and repeat sync-access on this device and project")
 		}
 		defer res.Body.Close()
 		if protocolVersion(res.Header) != remote.Version {
@@ -236,10 +227,7 @@ func (p profile) receiveAccess(dir string, live remote.Response, info pickupStat
 			return coreHTTPError(res.StatusCode)
 		}
 		if json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(b) != nil {
-			if reliable {
-				return errors.New("incomplete sync response; recheck live status and repeat sync-access on this device and project")
-			}
-			return invalid
+			return errors.New("incomplete sync response; recheck live status and repeat sync-access on this device and project")
 		}
 		if b.Device != device {
 			return capabilityError("target_mismatch")
@@ -250,7 +238,7 @@ func (p profile) receiveAccess(dir string, live remote.Response, info pickupStat
 	if err := exchange(uuid.Nil, &b); err != nil {
 		return err
 	}
-	if reliable && b.Receipt == uuid.Nil && (len(b.Hub) > 0 || len(b.Memory) > 0 || b.Vault != "") {
+	if b.Receipt == uuid.Nil && (len(b.Hub) > 0 || len(b.Memory) > 0 || b.Vault != "") {
 		return invalid
 	}
 	root := productRoot(dir)
@@ -260,7 +248,7 @@ func (p profile) receiveAccess(dir string, live remote.Response, info pickupStat
 		}
 		slot := productJoin(dir, "projects", id.String())
 		path := writeDevicePath(filepath.Join(root, "projects", id.String()))
-		if reliable {
+		{
 			candidate := profile{Origin: p.Origin, Project: id, Token: secret, Native: p.Native, Roots: p.Roots}
 			if err := candidate.verifyPickup(device, info.Workspace, actor); err != nil {
 				return err
@@ -271,7 +259,7 @@ func (p profile) receiveAccess(dir string, live remote.Response, info pickupStat
 			if err != nil || old.Origin != p.Origin || old.Project != id {
 				return invalid
 			}
-			if reliable && old.Token == secret {
+			if old.Token == secret {
 				continue
 			}
 			old.Native = p.Native
@@ -303,7 +291,7 @@ func (p profile) receiveAccess(dir string, live remote.Response, info pickupStat
 			return err
 		}
 	}
-	if reliable && b.Receipt != uuid.Nil {
+	if b.Receipt != uuid.Nil {
 		// A crash before acknowledgment can replay this exact receipt. Check
 		// the route a subsequent command will actually select before ACK.
 		for id, secret := range b.Hub {
