@@ -304,7 +304,7 @@ and context first. None of these operations verifies a PR, deployment or human a
   affected titles, IDs and versions and obtain explicit consent to return
   those ancestors to In progress and make prior acceptance historical.
   Otherwise reuse the explicit request. Never self-authorize.
-  Within 15 minutes in the same session send manage kind=continue_work with
+  In the same session send manage kind=continue_work with
   the same object_id and row_version, new request_id, source=context.preview,
   summary of the authorization and task={"ticket_key":"EXACT-KEY","owner_authorized":true}.
   Reconcile uncertain delivery via history with object_id (chat_continuations)
@@ -320,8 +320,8 @@ and context first. None of these operations verifies a PR, deployment or human a
   request_id, source=context.preview, summary containing the minimal authorization
   statement and task={"ticket_key":"EXACT-KEY","owner_authorized":true}.
   Never self-authorize or infer permission from a normal completion request.
-  The preview binds the agent session and expires in 15 minutes. Review changed
-  risks before retrying. Reconcile uncertain delivery with the original request.
+  The preview binds the agent session, ticket version and effects. Refresh it
+  if the version or effects change. Reuse approval within its original scope. Reconcile uncertain delivery with the original request.
   Check context and history with object_id for chat_closures or parent_closures.
 
 Before completion reread context and verify actual evidence, tests and gaps.

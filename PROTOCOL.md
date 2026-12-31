@@ -108,8 +108,8 @@ credential pickup.
 Choose an operation with a `manage business <operation>` entry in the live
 catalog. Use `wumode [--device DEVICE] --project PROJECT business <operation>`
 in the current session. Device selection follows `projects --access`. Read
-`status` and `capabilities` on the same target. Legacy clients with generic
-`manage` support may send the wire envelope below to a compatible Hub.
+`status` and `capabilities` on the same target. Use the current CLI command
+for the operation. The envelope below describes the Hub request.
 Never infer access from the catalog alone. Each request checks current
 credentials, target and native product constraints.
 
