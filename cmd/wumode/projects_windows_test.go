@@ -175,21 +175,35 @@ func TestRevokedProfileShadowsLegacyAccess(t *testing.T) {
 func TestApprovedAccessPickup(t *testing.T) {
 	dir, native := t.TempDir(), uuid.NewString()
 	d, a, b := uuid.New(), uuid.New(), uuid.New()
-	var picked atomic.Bool
+	var picked, acked atomic.Bool
+	workspace, actor, receipt := uuid.New(), uuid.New(), uuid.New()
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("WuMode-Version", remote.Version)
 		if r.URL.Path == remote.Prefix+"sync-access" {
-			if r.Header.Get("Authorization") != "Bearer fixture-primary" || picked.Swap(true) {
+			var request struct {
+				ReceiptVersion int
+				Native         string
+				Acknowledge    uuid.UUID
+			}
+			if json.NewDecoder(r.Body).Decode(&request) != nil || request.ReceiptVersion != 1 || request.Native != native || r.Header.Get("Authorization") != "Bearer fixture-primary" {
+				t.Error("wrong protocol")
+			}
+			if request.Acknowledge == receipt {
+				acked.Store(true)
+				json.NewEncoder(w).Encode(bundle{Device: d})
+				return
+			}
+			if picked.Swap(true) {
 				t.Error("wrong pickup")
 			}
-			json.NewEncoder(w).Encode(bundle{Device: d, Hub: map[uuid.UUID]string{b: "fixture-new"}, Memory: map[uuid.UUID]string{b: "fixture-memory"}})
+			json.NewEncoder(w).Encode(bundle{Device: d, Receipt: receipt, Hub: map[uuid.UUID]string{b: "fixture-new"}, Memory: map[uuid.UUID]string{b: "fixture-memory"}})
 			return
 		}
 		var in remote.Request
 		if json.NewDecoder(r.Body).Decode(&in) != nil || in.Native != native || r.Header.Get("Authorization") != "Bearer "+map[uuid.UUID]string{a: "fixture-primary", b: "fixture-new"}[in.Project] {
 			t.Error("route mismatch")
 		}
-		c, _ := json.Marshal(map[string]any{"project_id": in.Project, "managed_by": d, "unified_device": true, "access_pending": in.Project == a && !picked.Load()})
+		c, _ := json.Marshal(map[string]any{"project_id": in.Project, "managed_by": d, "unified_device": true, "access_pending": in.Project == a && !picked.Load(), "workspace_id": workspace, "actor_id": actor, "capabilities_version": 1, "access_receipt_version": 1, "protocol_version": 1, "operations": map[string]any{"board.overview": map[string]string{"entry": "overview", "status": "available", "target": "project"}}})
 		json.NewEncoder(w).Encode(remote.Response{Session: in.Project, Device: d, CodexDevice: true, Context: c})
 	}))
 	defer server.Close()
@@ -207,7 +221,7 @@ func TestApprovedAccessPickup(t *testing.T) {
 		t.Fatal(err)
 	}
 	var routes []projectAccess
-	if json.Unmarshal(out.Bytes(), &routes) != nil || !picked.Load() || len(routes) != 2 || bytes.Contains(out.Bytes(), []byte("fixture-")) {
+	if json.Unmarshal(out.Bytes(), &routes) != nil || !picked.Load() || !acked.Load() || len(routes) != 2 || bytes.Contains(out.Bytes(), []byte("fixture-")) {
 		t.Fatal("missing or unsafe pickup")
 	}
 	if m, e := load(filepath.Join(root, "WuMode", "products", "memory", b.String()+".dpapi")); e != nil || m.Native != d.String() || m.Token != "fixture-memory" {
