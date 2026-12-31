@@ -7,7 +7,6 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 	"path/filepath"
@@ -27,7 +26,7 @@ type hubAnchor struct {
 }
 
 var (
-	errTrust   = errors.New("cannot establish continuity; verify the original Hub or pair again through a trusted channel")
+	errTrust   = errors.New("cannot establish continuity; check the original Hub identity, project and device before changing the address")
 	errChanged = errors.New("binding changed; run hub location and preview again")
 	errProbe   = errors.New("Hub probe failed; check the HTTPS address, certificate, network and Hub version, then retry")
 )
@@ -126,6 +125,7 @@ func hubCommand(dir, native string, device, project uuid.UUID, args []string, ou
 	result := map[string]any{"project_id": project, "origin": p.Origin, "remembered": p.Anchor != nil, "scope": "selected_cli_profile"}
 	if p.Anchor != nil {
 		result["device_id"] = p.Anchor.Device
+		result["workspace_id"] = p.Anchor.Workspace
 	}
 	pending := 0
 	for _, item := range loadQueue(dir) {
@@ -158,6 +158,9 @@ func hubCommand(dir, native string, device, project uuid.UUID, args []string, ou
 		if len(args) != 1 {
 			return invalid
 		}
+		if p.Anchor != nil && p.PreviousOrigin != p.Origin && validOrigin(p.PreviousOrigin) {
+			result["previous_origin"] = p.PreviousOrigin
+		}
 		return finish("local")
 	case "remember":
 		if len(args) != 2 || args[1] != p.Origin {
@@ -172,6 +175,7 @@ func hubCommand(dir, native string, device, project uuid.UUID, args []string, ou
 			return e
 		}
 		result["device_id"] = anchor.Device
+		result["workspace_id"] = anchor.Workspace
 		if p.Anchor != nil {
 			return finish("remembered")
 		}
@@ -191,7 +195,7 @@ func hubCommand(dir, native string, device, project uuid.UUID, args []string, ou
 			return e
 		}
 		if _, e = currentAnchor(p, device, client); e != nil {
-			return fmt.Errorf("target authorization unavailable; check the original grant: %w", e)
+			return e
 		}
 		if before.Origin == p.Origin {
 			return finish("unchanged")

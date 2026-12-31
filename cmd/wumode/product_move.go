@@ -75,7 +75,7 @@ func productMove(base, dir, slot, native string, device uuid.UUID, project uuid.
 		}
 	}
 	states := map[string]string{"cli": "verified_preview", "deck": "refresh_required"}
-	result := map[string]any{"project_id": project, "device_id": anchor.Device, "source": old, "target": next, "confirmed": apply, "products": states, "client_version": version, "deck_inventory": deckInventory(), "deck_next": "For Deck connections, confirm in Deck > Change Hub address. Verify projects --access-read-only and status for this project and device."}
+	result := map[string]any{"project_id": project, "workspace_id": anchor.Workspace, "device_id": anchor.Device, "source": old, "target": next, "confirmed": apply, "products": states, "client_version": version, "deck_inventory": deckInventory(), "deck_next": "For a paired Deck, use Connections > Change Hub address and verify the same device and workspace. Verify projects --access-read-only and status for this project and device."}
 	if p.Origin == next {
 		states["cli"] = "unchanged"
 	}

@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"encoding/pem"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -52,6 +53,14 @@ func TestHubRelocate(t *testing.T) {
 				}
 				sig := ed25519.Sign(k, append([]byte("wumode/origin/v1\x00https://"+r.Host+"\x00"), in.Challenge...))
 				json.NewEncoder(w).Encode(map[string]any{"signature": sig})
+				return
+			}
+			if mode == "unavailable" {
+				w.WriteHeader(503)
+				return
+			}
+			if mode == "restricted" {
+				w.WriteHeader(403)
 				return
 			}
 			if mode == "denied" {
@@ -111,13 +120,14 @@ func TestHubRelocate(t *testing.T) {
 		return string(b)
 	}
 	untouched := snapshot(other)
-	runHub := func(expect string, args ...string) {
+	runHub := func(expect string, args ...string) error {
 		t.Helper()
 		var buf bytes.Buffer
 		err := run(append([]string{"--project", pin.Project.String(), "hub"}, args...), dir, native, nil, &buf)
 		if (expect == "") != (err != nil) || !strings.Contains(buf.String(), expect) || strings.Contains(buf.String(), p.Token) {
 			t.Fatalf("unexpected result for %s: %v", args[0], err)
 		}
+		return err
 	}
 	runHub("", "relocate", original.URL, next.URL, "--confirm")
 	runHub("remembered", "remember", original.URL)
@@ -152,13 +162,17 @@ func TestHubRelocate(t *testing.T) {
 	if snapshot(path) != saved {
 		t.Fatal("transport error changed binding")
 	}
-	for _, mode := range []string{"fake", "replay", "redirect", "denied", "wrong-device", "wrong-grant"} {
+	for mode, want := range map[string]error{"denied": coreHTTPError(401), "restricted": coreHTTPError(403), "unavailable": coreHTTPError(503), "wrong-device": errTrust, "wrong-grant": errTrust} {
+		got := runHub("", "relocate", original.URL, endpoint(mode).URL, "--confirm")
+		if !errors.Is(got, want) || got.Error() != want.Error() || snapshot(path) != saved {
+			t.Fatalf("unexpected address change or diagnosis for %s: %v", mode, got)
+		}
+	}
+	for _, mode := range []string{"fake", "replay", "redirect"} {
 		start := credentials.Load()
 		runHub("", "relocate", original.URL, endpoint(mode).URL, "--confirm")
-		if mode == "fake" || mode == "replay" || mode == "redirect" {
-			if credentials.Load() != start {
-				t.Fatal("unverified credential forwarding")
-			}
+		if credentials.Load() != start {
+			t.Fatal("unverified credential forwarding")
 		}
 		if snapshot(path) != saved {
 			t.Fatal("refusal changed binding")
@@ -179,7 +193,7 @@ func TestHubRelocate(t *testing.T) {
 	}
 	memory := productJoin(dir, "products", "memory", pin.Project.String()+".dpapi")
 	vault := productJoin(dir, "products", "vault", pin.Device.String()+".dpapi")
-	compat := filepath.Join(dir, "other", "products", "vault", pin.Device.String()+".dpapi")
+	unrelatedSlot := filepath.Join(dir, "other", "products", "vault", pin.Device.String()+".dpapi")
 	product := p
 	product.Native = pin.Device.String()
 	product.Token = "denied"
@@ -188,7 +202,7 @@ func TestHubRelocate(t *testing.T) {
 	}
 	product.Token = uuid.NewString()
 	product.Project = uuid.Nil
-	if save(vault, product) != nil || os.MkdirAll(filepath.Dir(compat), 0700) != nil || save(compat, product) != nil {
+	if save(vault, product) != nil || os.MkdirAll(filepath.Dir(unrelatedSlot), 0700) != nil || save(unrelatedSlot, product) != nil {
 		t.Fatal("setup vault")
 	}
 	a, b := snapshot(memory), snapshot(vault)
@@ -201,14 +215,17 @@ func TestHubRelocate(t *testing.T) {
 	moved := snapshot(path)
 	runHub("unchanged", "relocate", original.URL, next.URL, "--confirm")
 	runHub(next.URL, "location")
+	runHub(pin.Workspace.String(), "location")
+	runHub(pin.Workspace.String(), "products", original.URL, next.URL)
+	runHub("\"previous_origin\":\""+original.URL+"\"", "location")
 	if moved == saved || moved != snapshot(path) || strings.Contains(moved, p.Token) || snapshot(other) != untouched {
 		t.Fatal("unexpected persisted change")
 	}
 	runHub("", "products", "https://unrelated.invalid", next.URL, "--confirm")
 	runHub("unauthorized", "products", original.URL, next.URL, "--confirm")
-	aliasBefore := snapshot(compat)
+	unrelatedBefore := snapshot(unrelatedSlot)
 	same := func() {
-		if snapshot(compat) != aliasBefore {
+		if snapshot(unrelatedSlot) != unrelatedBefore {
 			t.Fatal("unrelated binding changed")
 		}
 	}
@@ -240,12 +257,12 @@ func TestHubRelocate(t *testing.T) {
 		t.Fatal("not idempotent")
 	}
 	product.Token = "other"
-	if save(compat, product) != nil {
+	if save(unrelatedSlot, product) != nil {
 		t.Fatal("setup conflict")
 	}
-	conflict := snapshot(compat)
+	conflict := snapshot(unrelatedSlot)
 	runHub("unchanged", "products", original.URL, next.URL, "--confirm")
-	if snapshot(compat) != conflict || snapshot(vault) != b {
+	if snapshot(unrelatedSlot) != conflict || snapshot(vault) != b {
 		t.Fatal("overwrote unrelated alias")
 	}
 }
