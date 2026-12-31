@@ -95,8 +95,8 @@ and authorization are clear. A draft is not evidence of delivery.
 ## Delegated context modes
 
 Check capabilities and `business assistant.list` on the same project.
-Use only the selected device's advertised `context_modes` key for the
-purpose and tool. For a requested dispatch, pass `input.context_mode`
+For a direct ticket snapshot use `input.context_mode="snapshot"`.
+For adapter modes check the selected device and tool in `context_modes`. For a requested dispatch, pass `input.context_mode`
 as `clean`, `normal` or `native` to `business assistant.review` or
 `business assistant.develop`. Clean review requires `input.clean_brief`
 with just the independent goal, test object and success criteria. Never

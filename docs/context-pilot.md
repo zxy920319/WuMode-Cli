@@ -33,17 +33,11 @@ The tests use the CC-05 OLD-17 fixture, remote v1, context-facts v1 and
 a synthetic Memory index. They call the production readPack path with
 in-process transports. There is no scheduler, installation or deployment.
 
-## Compatibility and rollback
+## Required sources and privacy
 
-A20 checks the unchanged legacy context body byte for byte, an older Hub's
-partial preview and rejection of full without facts. In the shadow step
-the caller receives the same legacy body. Only units, counts, byte totals,
-elapsed time and bounded gap categories reach the shadow log.
-
-The test enables CLI preview, leaves its access unchanged while the
-independent Owner gate opens, then offers full. It withdraws full, closes
-the Owner gate, withdraws CLI preview and checks the original context
-again for manual handoff. Every phase rejects a denied caller after one
+A20 rejects preview and full when required facts are missing. It exercises
+preview, independent Owner access and full read, then withdraws full and
+returns to preview. Every phase rejects a denied caller after one
 request. The transport rejects writes, replay keys and unlisted actions.
 Owner behavior requires the separate Hub test. No production flag changes
 or real ticket transitions are made.

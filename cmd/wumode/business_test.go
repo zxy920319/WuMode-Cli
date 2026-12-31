@@ -67,10 +67,7 @@ func TestBusinessResourceInputs(t *testing.T) {
 
 func TestBusinessContextModes(t *testing.T) {
 	for _, op := range []string{"assistant.review", "assistant.develop"} {
-		for _, mode := range []string{"clean", "normal", "native", ""} {
-			if mode == "clean" && op == "assistant.develop" {
-				continue
-			}
+		for _, mode := range []string{"clean", "normal", "native", "snapshot", ""} {
 			input := map[string]any{"TicketID": uuid.NewString(), "LeaseID": uuid.NewString(), "SnapshotID": uuid.NewString(), "DeviceID": uuid.NewString()}
 			if mode != "" {
 				input["context_mode"] = mode
@@ -81,6 +78,12 @@ func TestBusinessContextModes(t *testing.T) {
 			key := uuid.New()
 			wire, _ := json.Marshal(map[string]any{"request_id": key, "input": input})
 			req, err := businessRequest([]string{op}, strings.NewReader(string(wire)))
+			if mode == "" || mode == "clean" && op == "assistant.develop" {
+				if err == nil {
+					t.Fatal("accepted invalid context mode", op, mode)
+				}
+				continue
+			}
 			var out struct {
 				Input     json.RawMessage
 				Operation string

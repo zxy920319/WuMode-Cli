@@ -158,7 +158,7 @@ For example, use `business workspace.bind` with the following stdin.
 ```
 
 Verify the binding with `overview`. A 409 requires checking the current
-target and version. A legacy intermediate response is an error. Reconcile
+target and version. A pending decision without a write receipt is an error. Reconcile
 the target before continuing after a Hub upgrade.
 
 On Windows, `go test -count=1 ./cmd/wumode -run TestBusiness` exercises the
@@ -442,7 +442,7 @@ explicit save, comparison and offline removal.
 
 Check `business assistant.list` for a `context_modes` entry such as
 `review.local.clean` or `develop.codex.native`. A missing key means
-unavailable. Never retry by dropping the mode. Omission retains legacy behavior.
+unavailable. Never retry by dropping the mode. A missing mode is invalid. For a direct ticket snapshot, explicitly set `context_mode` to `snapshot` on the business command. It has no compiled context receipt. The daily `assistant dispatch` command verifies a binding and requires normal or native.
 
 Send `context_mode` inside `input` to `business assistant.review` or
 `business assistant.develop`. Keep the existing lease, snapshot, project,
