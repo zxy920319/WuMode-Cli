@@ -43,7 +43,7 @@ func failInit(out io.Writer, result initResult) error {
 }
 
 func classifyNoAccess(failures map[string]int) string {
-	hasDenied := failures["revoked_or_invalid"] > 0 || failures["access_denied"] > 0
+	hasDenied := failures["credential_inactive"] > 0 || failures["unauthorized"] > 0 || failures["access_denied"] > 0
 	hasOffline := failures["timeout"] > 0 || failures["probe_failed"] > 0
 	if hasOffline && !hasDenied {
 		return "offline"
@@ -55,7 +55,7 @@ func initDeniedNext(failures map[string]int) string {
 	switch {
 	case len(failures) == 0:
 		return "wumode connect <https-origin> <branch>"
-	case failures["revoked_or_invalid"] > 0 || failures["access_denied"] > 0:
+	case failures["credential_inactive"] > 0 || failures["unauthorized"] > 0 || failures["access_denied"] > 0:
 		return "check this device and Agent in Hub Access management before retrying"
 	default:
 		return "wumode projects --diagnostics"

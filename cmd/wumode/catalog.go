@@ -36,7 +36,7 @@ var commands = []commandHelp{
 	{"waza", "list | get | save", "Read or save a workspace prompt using JSON"},
 	{"combo", "list | get | save", "Read or save ordered prompt IDs using JSON"},
 	{"assistant", "dispatch | history", "Dispatch development or query ticket history using JSON"},
-	{"projects", "[--access-read-only | --access | --diagnostics]", "Inspect project routes"},
+	{"projects", "[--access-read-only | --access | --diagnostics | --catalog]", "Inspect project routes"},
 	{"status", "", "Check the active identity and authorization"},
 	{"capabilities", "[--for OP[,OP...]]", "Read live Hub operations and prerequisites"},
 	{"sync-access", "", "Pick up pending access for the current device"},

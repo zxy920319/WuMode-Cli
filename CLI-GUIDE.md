@@ -439,3 +439,7 @@ To remove this baseline locally, even offline, run the following command.
 ## License
 
 First-party work in this version is available under the [MIT + No Capture License 1.1](LICENSE) (`LicenseRef-MITNC-1.1`), a source-available license. Third-party materials retain their own licenses. For earlier versions, see the license shipped with that version.
+
+### Device-aware discovery
+
+`projects --catalog` is a read-only local integration. It returns verified routes and separate failed probes by origin, slot and known device/workspace. A missing route or HTTP 401 alone cannot establish revocation. Keep diagnostic exports aggregated using `projects --diagnostics`.

@@ -30,7 +30,15 @@ type projectAccess struct {
 	Workspace uuid.UUID `json:"workspace_id,omitzero"`
 }
 
+type routeIssue struct {
+	Origin    string    `json:"origin"`
+	Device    uuid.UUID `json:"device_id,omitzero"`
+	Workspace uuid.UUID `json:"workspace_id,omitzero"`
+	Explicit  bool      `json:"use_device_flag"`
+	Reason    string    `json:"reason"`
+}
 type projectProbe struct {
+	issue            routeIssue
 	selection        *checkoutFile
 	path, root       string
 	pending          bool
@@ -40,11 +48,26 @@ type projectProbe struct {
 }
 
 func projects(dir, native string, out io.Writer, device uuid.UUID, mode string) error {
-	if mode == "--access-read-only" {
+	if mode == "--access-read-only" || mode == "--catalog" {
 		// Unlike --access, a Deck refresh must never consume a pending receipt.
-		rows, _, err := probeAccess(dir, native, device)
+		probes, err := collectProfiles(dir, native, device, nil)
 		if err != nil {
 			return err
+		}
+		probeProjects(probes, native, 10*time.Second, 4*time.Second)
+		rows := []projectAccess{}
+		failed := []routeIssue{}
+		for _, p := range probes {
+			if p.failure == "" {
+				rows = append(rows, p.access)
+			} else if p.failure != "shadowed" {
+				issue := p.issue
+				issue.Reason = p.failure
+				failed = append(failed, issue)
+			}
+		}
+		if device == uuid.Nil {
+			rows = managedRoutes(rows)
 		}
 		type route struct {
 			projectAccess
@@ -53,6 +76,9 @@ func projects(dir, native string, out io.Writer, device uuid.UUID, mode string) 
 		result := make([]route, 0, len(rows))
 		for _, row := range rows {
 			result = append(result, route{row, row.pending})
+		}
+		if mode == "--catalog" {
+			return json.NewEncoder(out).Encode(map[string]any{"routes": result, "failures": failed})
 		}
 		return json.NewEncoder(out).Encode(result)
 	}
@@ -227,9 +253,6 @@ func probeProjects(probes []projectProbe, native string, total, perProbe time.Du
 }
 
 func (probe *projectProbe) check(native string, deadline time.Time, limit time.Duration) string {
-	if time.Until(deadline) <= 0 {
-		return "timeout"
-	}
 	if probe.expected != uuid.Nil && probe.root != "" && probe.path != productJoin(probe.root, "projects", probe.expected.String()) {
 		return "shadowed"
 	}
@@ -250,6 +273,14 @@ func (probe *projectProbe) check(native string, deadline time.Time, limit time.D
 			return "shadowed"
 		}
 	}
+	probe.issue = routeIssue{Origin: p.Origin, Device: probe.device, Explicit: probe.device != uuid.Nil}
+	if p.Anchor != nil && p.Anchor.Project == p.Project && (probe.device == uuid.Nil || p.Anchor.Device == probe.device) {
+		probe.issue.Device = p.Anchor.Device
+		probe.issue.Workspace = p.Anchor.Workspace
+	}
+	if time.Until(deadline) <= 0 {
+		return "timeout"
+	}
 	client, err := p.httpsClient()
 	if err != nil {
 		return "invalid_profile"
@@ -267,8 +298,10 @@ func (probe *projectProbe) check(native string, deadline time.Time, limit time.D
 			return capabilityProblem(err)
 		}
 		switch err {
-		case errCredentialInactive, coreHTTPError(401):
-			return "revoked_or_invalid"
+		case errCredentialInactive:
+			return "credential_inactive"
+		case coreHTTPError(401):
+			return "unauthorized"
 		case coreHTTPError(403), coreHTTPError(404):
 			return "access_denied"
 		}
