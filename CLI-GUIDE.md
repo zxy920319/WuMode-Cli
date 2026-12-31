@@ -443,3 +443,11 @@ First-party work in this version is available under the [MIT + No Capture Licens
 ### Device-aware discovery
 
 `projects --catalog` is a read-only local integration. It returns verified routes and separate failed probes by origin, slot and known device/workspace. A missing route or HTTP 401 alone cannot establish revocation. Keep diagnostic exports aggregated using `projects --diagnostics`.
+
+### Resume device connection
+
+Run the same connect command after interruption. The current Windows user retains
+the protected request until acknowledgement or Ctrl+C. The same receipt can be
+confirmed again after a lost response. An empty workspace needs an active project.
+Deck retains the request across restarts and discards the acknowledgement journal
+after recording the result. A revoked device stops pickup.

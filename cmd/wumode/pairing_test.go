@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 )
 
@@ -24,9 +25,26 @@ func TestPairingWithoutSession(t *testing.T) {
 		t.Fatalf("bad origin: %v", err)
 	}
 	device := uuid.New()
+	var pickups, confirms atomic.Int32
+	receipt := uuid.New()
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		var body map[string]string
-		if json.NewDecoder(r.Body).Decode(&body) != nil || body["Branch"] != "unbound" || body["Path"] != "wumode://unbound" || body["Native"] == "" {
+		var body map[string]any
+		if json.NewDecoder(r.Body).Decode(&body) != nil || body["ReceiptVersion"] != float64(1) {
+			t.Error("receipt required")
+			return
+		}
+		if body["Acknowledge"] != nil {
+			if body["Acknowledge"] != receipt.String() {
+				t.Error("wrong confirmation")
+			}
+			if confirms.Add(1) == 1 {
+				w.WriteHeader(503)
+				return
+			}
+			json.NewEncoder(w).Encode(map[string]bool{"confirmed": true})
+			return
+		}
+		if body["Branch"] != "unbound" || body["Path"] != "wumode://unbound" || body["Native"] == "" {
 			t.Error("unexpected checkout or missing pairing identity")
 		}
 		raw, err := hex.DecodeString(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer "))
@@ -40,7 +58,8 @@ func TestPairingWithoutSession(t *testing.T) {
 		if !strings.Contains(r.URL.Path, "/connect") {
 			t.Error("route")
 		}
-		json.NewEncoder(w).Encode(bundle{Device: device, Hub: map[uuid.UUID]string{uuid.New(): "test-only"}})
+		pickups.Add(1)
+		json.NewEncoder(w).Encode(bundle{Receipt: receipt, Device: device, Hub: map[uuid.UUID]string{uuid.New(): "test-only"}})
 	}))
 	defer server.Close()
 	old := http.DefaultTransport
@@ -72,7 +91,29 @@ func TestPairingWithoutSession(t *testing.T) {
 			t.Fatalf("install: %v", err)
 		}
 	}
-	checkInstall(run(poll, dir, "", bytes.NewReader(bytes.Repeat([]byte{2}, 32)), &out))
+	pollAgain := func() error { return run(poll, dir, "", bytes.NewReader(bytes.Repeat([]byte{2}, 32)), &out) }
+	result := pollAgain()
+	if runtime.GOOS == "windows" {
+		if result != nil || !strings.Contains(out.String(), "retry") {
+			t.Fatal("lost ack")
+		}
+		out.Reset()
+		result = pollAgain()
+		if pickups.Load() != 1 || confirms.Load() != 2 {
+			t.Fatal("repeated install")
+		}
+		checkInstall(result)
+		out.Reset()
+		checkInstall(pollAgain())
+		if pickups.Load() != 1 {
+			t.Fatal("lost stdout caused new pickup")
+		}
+		if run([]string{"connect", server.URL, "--deck-finish"}, dir, "", bytes.NewReader(bytes.Repeat([]byte{2}, 32)), &out) != nil {
+			t.Fatal("cleanup")
+		}
+	} else {
+		checkInstall(result)
+	}
 	out.Reset()
 	checkInstall(pairDevice(t.TempDir(), []string{server.URL}, nil, &out, func(link string) error {
 		prefix := server.URL + "/owner/#connect="
