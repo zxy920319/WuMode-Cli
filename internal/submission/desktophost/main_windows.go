@@ -1,4 +1,4 @@
-// Package desktophost implements a single-session opt-in Windows adapter.
+// Package desktophost implements a user-scoped opt-in Windows adapter.
 package desktophost
 
 import (
@@ -23,6 +23,7 @@ type observation struct {
 	Reason        string
 	WindowField   bool
 	ThreadEnv     bool
+	Window        submission.Window
 	Chain         bool
 	Foreground    bool
 }
@@ -103,7 +104,11 @@ func Run(args []string) {
 			o, ok = inspect(os.Stdin)
 		}
 		if ok {
+			o.Window = foreground(nil)
 			o.Chain, o.Foreground = ancestry()
+			if production && (!o.Chain || !o.Foreground || o.Window.Handle == 0 || o.Window != foreground(nil)) {
+				return
+			}
 			b, _ := json.Marshal(o)
 			var n uint32
 			_ = windows.WriteFile(h, b, &n, nil)
@@ -113,7 +118,9 @@ func Run(args []string) {
 			return
 		}
 		deck = production
-		time.AfterFunc(15*time.Minute, func() { os.Exit(0) })
+		if !production {
+			time.AfterFunc(15*time.Minute, func() { os.Exit(0) })
+		}
 		if !experiment(name, production) {
 			os.Exit(1)
 		}
@@ -155,6 +162,9 @@ func listen(name *uint16, handle func(observation), production bool) bool {
 	defer windows.CloseHandle(h)
 	if !production {
 		fmt.Println("ready: synthetic fixtures only, 15 minutes or 12 connections")
+	}
+	if production {
+		emit(map[string]string{"type": "ready"})
 	}
 	var l ledger
 	for i := 0; production || i < 12; i++ {

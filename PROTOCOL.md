@@ -467,7 +467,7 @@ remain separate from execution modes.
 ## PromptSubmitted v1 (local adapter preview)
 
 Run `wumode prompt-submit capabilities` offline. Unbound sources report `copy_only`.
-On Windows the desktop source also advertises opt-in `thread_panel_v1`.
+On Windows the desktop source also advertises opt-in `native_turn_v1`.
 The diagnostic `inspect` consumes one native event on stdin (maximum 2 MiB).
 It never publishes, opens transcripts, supplies model context or installs a hook.
 
@@ -488,10 +488,10 @@ source, manual origin, active thread and unique window activation. A title,
 PID, foreground window or field from hook JSON cannot establish this.
 Never take a target from the Hub or forward the event to activity.
 
-For desktop, require a live project-scoped async hook and an independent
+For desktop, require a live user-scoped async hook and an independent
 native item. The Windows host uses [App Server](https://developers.openai.com/codex/app-server/)
-over private local stdio. It verifies the root thread and working directory
-before binding. A hook for the bound session authorizes a bounded lookup
+over private local stdio. It verifies the root thread for each live event.
+A hook for the submitted session authorizes a bounded lookup
 of that turn only via `thread/items/list`. Compare a unique fresh user item
 with a client ID, native ID, timestamp and exactly one text part to the
 transient salted digest of the submitted text. No background history scan.
@@ -549,17 +549,17 @@ or select a thread. Do not copy it into other windows or threads.
 
 ### Opt-in Windows Deck bridge
 
-One local session, at most 15 minutes. No global installation. The parent
-WuMode.exe starts the same CLI image used by a reviewed project hook.
-Use a fresh UUID for the local pipe. Supply the same startup object as the
-diagnostic and keep the private stdin pipe open for the entire session.
+Deck starts a private receiver while automatic playback is enabled. Its
+stable pipe UUID is shared with the reviewed user hook. Pass only runtime
+in the startup object. EOF ends the connection. No timer ends consent.
 
 - Parent invokes `wumode prompt-submit host <uuid>` with inherited stdin
   and stdout pipes. A terminal or file redirection is not a supported sink.
 - Async hook invokes `wumode prompt-submit hook <uuid>` on native input.
   It writes nothing on stdout. If the receiver is absent or busy, drop.
 - Parent consumes UTF-8 JSON lines in memory, never logs these lines.
-  `type=panel` supplies `url` for the scoped tab. `type=lease` supplies
+  `type=ready` confirms that the listener exists. `type=lease` supplies
+  `session_ref`,
   `hwnd`, `target_ref` and `at_ms`. Empty reference, stale receipt (240 ms),
   loss of foreground or child exit invalidates the target. A lease is not a
   submission. `type=submit` supplies the v1 `event`, native `hwnd` and
@@ -567,15 +567,11 @@ diagnostic and keep the private stdin pipe open for the entire session.
   Require a matching live lease, recheck native foreground and authorization
   at playback and cancel on invalidation. Close stdin on stop or revocation.
 
-The host binds a single-use tab through a trusted click, foreground Codex
-window, geometry, process lifetime and frame sequence. A hidden tab, gap,
-navigation or lost foreground requires a fresh click. While the verified
-Deck parent has focus, suppress all deliveries. Return to the same window
-with an uninterrupted tab requires a new frame and rotates the activation.
-The cooperative desktop and local parent are trusted. Image paths and window
-ownership alone do not authenticate a submission. This is not a defense
-against a compromised local user or desktop. The tab must stay attached to
-the selected conversation. Default unattended operation stays disabled.
+Each hook captures the foreground Codex HWND, process and creation time,
+checks desktop ancestry and verifies the native item before emitting a new
+activation. This verifies the submitting process and current foreground
+window, not the identity of a visible tab. Focus loss ends playback. The
+panel and its timer belong only to the fixture diagnostic.
 
 ### Observed desktop evidence
 

@@ -58,3 +58,6 @@ func (v Local) Current(live Binding, now time.Time) bool {
 		v.Session == live.Session && v.TargetRef != "" && v.TargetRef == live.TargetRef &&
 		!v.SubmittedAt.Before(live.Since) && !now.Before(v.SubmittedAt) && now.Sub(v.SubmittedAt) < MaxAge && now.Before(live.Expires)
 }
+
+// Binding returns the immutable target established during native verification.
+func (v Local) Binding() Binding { return v.bound }

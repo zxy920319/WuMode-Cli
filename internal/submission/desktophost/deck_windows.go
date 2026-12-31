@@ -1,12 +1,15 @@
 package desktophost
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/google/uuid"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/zxy920319/WuMode-Cli/internal/submission"
@@ -52,35 +55,117 @@ func emit(data any) {
 	}
 }
 
-func sendToDeck(p *submission.Panel, got submission.Local, after uint64) bool {
-	output.Lock()
-	defer output.Unlock()
-	w := foreground(nil)
-	live, n := p.Check(w, time.Now())
-	if n <= after {
-		return false
-	}
-	text := got.TextIfCurrent(live, time.Now())
-	if text == "" {
-		return false
-	}
-	// This is a private pipe frame, never a serializable log/event or Hub DTO.
-	err := json.NewEncoder(os.Stdout).Encode(struct {
-		Type   string           `json:"type"`
-		Event  submission.Event `json:"event"`
-		Window uintptr          `json:"hwnd"`
-		Text   string           `json:"text"`
-	}{"submit", got.Event, w.Handle, text})
-	return err == nil
-}
+// A live hook identifies one turn. Never use a previous conversation or
+// a window title as the source, and never query for unsolicited turns.
+type lookup func(string, any) (json.RawMessage, bool)
 
-func watchDeck(p *submission.Panel) {
-	var last string
-	for range time.Tick(60 * time.Millisecond) {
-		w, b := observe(p)
-		if b.TargetRef != "" || last != "" {
-			emit(map[string]any{"type": "lease", "hwnd": w.Handle, "target_ref": b.TargetRef, "at_ms": time.Now().UnixMilli()})
-			last = b.TargetRef
+func confirm(call lookup, o observation, at time.Time, current func() bool) (submission.Local, bool) {
+	var zero submission.Local
+	if !o.Chain || !o.Foreground || o.Window.Handle == 0 || o.Session == uuid.Nil || o.Turn == uuid.Nil ||
+		o.Witness.Session != o.Session || o.Witness.Turn != o.Turn || o.Fixture != 0 || !current() {
+		return zero, false
+	}
+	meta, ok := call("thread/read", map[string]any{"threadId": o.Session, "includeTurns": false})
+	var info struct {
+		Thread struct {
+			ID, SessionID  uuid.UUID
+			ParentThreadID *string
 		}
 	}
+	if !ok || json.Unmarshal(meta, &info) != nil || info.Thread.ID != o.Session || info.Thread.SessionID != o.Session || info.Thread.ParentThreadID != nil {
+		return zero, false
+	}
+	for _, delay := range []time.Duration{0, 60, 130, 260, 400, 480} {
+		time.Sleep(delay * time.Millisecond)
+		if !current() || time.Since(at) >= submission.MaxAge {
+			break
+		}
+		raw, ok := call("thread/items/list", map[string]any{"threadId": o.Session, "turnId": o.Turn, "limit": 6, "sortDirection": "desc", "deferImages": true, "deferOutput": map[string]bool{"commandExecution": true, "mcpToolCall": true}})
+		if !ok {
+			continue
+		}
+		c, why := o.Witness.CheckTurn(bytes.NewReader(raw), at, time.Now())
+		if why == "item_unavailable" {
+			continue
+		}
+		if why != "" || !current() {
+			break
+		}
+		// The native item can precede receipt of the async hook by up to
+		// one second. CheckTurn enforces the corresponding timestamp bound.
+		b := submission.Binding{Source: submission.Desktop, Session: o.Session, TargetRef: uuid.NewString(), Since: at.Add(-time.Second), Expires: at.Add(submission.MaxAge)}
+		ready := make(chan submission.Local, 1)
+		if c.TryPublish(submission.Desktop, b, at, time.Now(), ready) != "published" {
+			break
+		}
+		return <-ready, true
+	}
+	return zero, false
+}
+
+type recent map[uuid.UUID]time.Time
+
+func (r recent) accept(v submission.Local, now time.Time) bool {
+	for k, t := range r {
+		if now.Sub(t) >= submission.MaxAge {
+			delete(r, k)
+		}
+	}
+	if _, seen := r[v.Submission]; seen || now.Before(v.SubmittedAt) || now.Sub(v.SubmittedAt) >= submission.MaxAge {
+		return false
+	}
+	r[v.Submission] = v.SubmittedAt
+	return true
+}
+
+func automatic(name *uint16, r *localReader) bool {
+	var busy atomic.Bool
+	var leaseMu sync.Mutex
+	var generation uint64
+	seen := recent{}
+	return listen(name, func(o observation) {
+		if !busy.CompareAndSwap(false, true) {
+			return
+		}
+		at := time.Now()
+		go func() {
+			defer busy.Store(false)
+			// Deck restarts this child on a broken or stalled app-server.
+			watchdog := time.AfterFunc(5*time.Second, func() { os.Exit(1) })
+			defer watchdog.Stop()
+			current := func() bool { return foreground(nil) == o.Window }
+			got, ok := confirm(r.call, o, at, current)
+			if !ok || !current() || !seen.accept(got, time.Now()) {
+				return
+			}
+			leaseMu.Lock()
+			defer leaseMu.Unlock()
+			generation++
+			gen := generation
+			lease := func(ref string) {
+				emit(map[string]any{"type": "lease", "hwnd": o.Window.Handle, "target_ref": ref, "session_ref": got.Session, "at_ms": time.Now().UnixMilli()})
+			}
+			lease(got.TargetRef)
+			emit(map[string]any{"type": "submit", "event": got.Event, "hwnd": o.Window.Handle, "text": got.TextIfCurrent(got.Binding(), time.Now())})
+			// Renew only during a potential effect. Idle hosts do no polling.
+			go func() {
+				ticker := time.NewTicker(60 * time.Millisecond)
+				defer ticker.Stop()
+				for range ticker.C {
+					leaseMu.Lock()
+					if generation != gen {
+						leaseMu.Unlock()
+						return
+					}
+					if time.Since(at) > 30*time.Second || !current() {
+						lease("")
+						leaseMu.Unlock()
+						return
+					}
+					lease(got.TargetRef)
+					leaseMu.Unlock()
+				}
+			}()
+		}()
+	}, true)
 }
