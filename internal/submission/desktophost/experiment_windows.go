@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync/atomic"
+	"syscall"
 	"time"
 
 	"github.com/google/uuid"
@@ -27,6 +28,9 @@ func (r *localReader) call(method string, params any) (json.RawMessage, bool) {
 	r.seq++
 	req := map[string]any{"method": method, "params": params, "id": r.seq}
 	if json.NewEncoder(r.in).Encode(req) != nil {
+		if deck {
+			os.Exit(1)
+		}
 		return nil, false
 	}
 	for r.out.Scan() {
@@ -38,6 +42,9 @@ func (r *localReader) call(method string, params any) (json.RawMessage, bool) {
 			return response.Result, response.Result != nil
 		}
 	}
+	if deck {
+		os.Exit(1)
+	}
 	return nil, false
 }
 
@@ -46,14 +53,20 @@ func experiment(name *uint16, production bool) bool {
 		Session uuid.UUID
 		Runtime string
 	}
-	if json.NewDecoder(os.Stdin).Decode(&input) != nil || input.Session == uuid.Nil {
+	if json.NewDecoder(os.Stdin).Decode(&input) != nil || (!production && input.Session == uuid.Nil) {
 		return false
 	}
 	path := strings.ToLower(filepath.Clean(input.Runtime))
 	if !filepath.IsAbs(path) || !strings.HasPrefix(path, strings.ToLower(os.Getenv("ProgramFiles"))+`\windowsapps\openai.codex_`) || !strings.HasSuffix(path, `__2p2nqsd0c76g0\app\resources\codex.exe`) {
 		return false
 	}
+	var startup *time.Timer
+	if production {
+		startup = time.AfterFunc(15*time.Second, func() { os.Exit(1) })
+		go func() { _, _ = io.Copy(io.Discard, os.Stdin); os.Exit(0) }()
+	}
 	cmd := exec.Command(input.Runtime, "app-server")
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	w, e := cmd.StdinPipe()
 	if e != nil {
 		return false
@@ -68,11 +81,15 @@ func experiment(name *uint16, production bool) bool {
 	defer func() { w.Close(); _ = cmd.Wait() }()
 	r := &localReader{in: w, out: bufio.NewScanner(out)}
 	r.out.Buffer(nil, 3<<20)
-	if _, ok := r.call("initialize", map[string]any{"clientInfo": map[string]string{"name": "waza_binding_lab", "title": "Waza Lab", "version": "0.1.0"}, "capabilities": map[string]bool{"experimentalApi": true}}); !ok {
+	if _, ok := r.call("initialize", map[string]any{"clientInfo": map[string]string{"name": "waza_local", "title": "Waza", "version": "0.1.0"}, "capabilities": map[string]bool{"experimentalApi": true}}); !ok {
 		return false
 	}
 	if _, err := io.WriteString(w, "{\"method\":\"initialized\"}\n"); err != nil {
 		return false
+	}
+	if production {
+		startup.Stop()
+		return automatic(name, r)
 	}
 	meta, ok := r.call("thread/read", map[string]any{"threadId": input.Session, "includeTurns": false})
 	var info struct {
@@ -91,16 +108,9 @@ func experiment(name *uint16, production bool) bool {
 	if servePanel(p) != nil {
 		return false
 	}
-	if production {
-		go watchDeck(p)
-		go func() { _, _ = io.Copy(io.Discard, os.Stdin); p.Revoke(); os.Exit(0) }()
-	}
 	var busy atomic.Bool
 	seen := map[uuid.UUID]bool{}
 	return listen(name, func(o observation) {
-		if production && (o.Witness.Session != o.Session || o.Witness.Turn != o.Turn || o.Fixture != 0) {
-			return
-		}
 		if o.Reason != "" || o.Session != input.Session || !o.Chain || !o.Foreground {
 			diagnostic("drop: source or session")
 			return
@@ -193,12 +203,6 @@ func verify(r *localReader, p *submission.Panel, b submission.Binding, seq uint6
 		return true
 	}
 	accepted := consume()
-	if deck {
-		if accepted {
-			sendToDeck(p, got, seq)
-		}
-		return
-	}
 	duplicate := consume()
 	fmt.Printf("local_matcher_ready=%t replay_accepted=%t hook_to_check_ms=%d native_age_ms=%d deck_delivery=false\n", accepted, duplicate, time.Since(at).Milliseconds(), time.Since(got.SubmittedAt).Milliseconds())
 }

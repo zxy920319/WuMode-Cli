@@ -34,11 +34,11 @@ func submitSources(out io.Writer) error {
 	for _, h := range c.Harnesses {
 		switch h.ID {
 		case "codex":
-			reason := "no_active_panel"
+			reason := "deck_receiver_required"
 			if nativeSubmit == nil {
 				reason = "platform_unsupported"
 			}
-			add("codex-desktop", "opt_in", "26.1218.14179.0 / 0.180.0-alpha.5.1", "session_id+turn_id+item.id+visible_activation", "UserPromptSubmit", "desktop_verified", reason, true)
+			add("codex-desktop", "opt_in", "26.1218.14179.0 / 0.180.0-alpha.5.1", "session_id+turn_id+item.id+foreground_owner", "UserPromptSubmit", "desktop_verified", reason, true)
 			add("codex-cli", "identity", "0.175.0", "CODEX_THREAD_ID+turn_id", "UserPromptSubmit", "candidate_only", "terminal_binding_unverified", true)
 		case "cursor":
 			add(h.ID, h.AdapterStatus, "3.36.4", "conversation_id+generation_id", "beforeSubmitPrompt", "contract_only", "cancellable_before_submit", true)

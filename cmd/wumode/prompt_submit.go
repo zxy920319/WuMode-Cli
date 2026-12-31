@@ -27,7 +27,7 @@ func promptSubmitCommand(args []string, in io.Reader, out io.Writer) error {
 	case "capabilities":
 		return json.NewEncoder(out).Encode(map[string]any{
 			"version": 1, "event": "PromptSubmitted", "sources": []map[string]any{
-				{"source": submission.Desktop, "signal": "UserPromptSubmit", "supported": false, "reason": "no_active_panel", "opt_in": nativeSubmit != nil, "binding": "thread_panel_v1", "requires": "live_hook+native_item+visible_activation", "mode": "copy_only"},
+				{"source": submission.Desktop, "signal": "UserPromptSubmit", "supported": false, "reason": "deck_receiver_required", "opt_in": nativeSubmit != nil, "binding": "native_turn_v1", "requires": "live_hook+native_item+foreground_owner", "mode": "copy_only"},
 				{"source": submission.CLI, "signal": "UserPromptSubmit", "supported": false, "reason": "terminal_binding_unverified", "mode": "copy_only"},
 			},
 		})
