@@ -47,7 +47,7 @@ func TestDoctorJSON(t *testing.T) {
 	}))
 	defer server.Close()
 	makeProfile := func(root string, id uuid.UUID) string {
-		path := writeDevicePath(root)
+		path := devicePath(root)
 		if save(path, profile{Project: id, Token: "private-" + id.String(), Origin: server.URL, Roots: pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})}) != nil {
 			t.Fatal("profile")
 		}

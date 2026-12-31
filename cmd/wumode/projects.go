@@ -59,16 +59,7 @@ func projects(dir, native string, out io.Writer, device uuid.UUID, mode string) 
 	return discoverProjects(dir, native, out, device, mode, mode == "--access")
 }
 
-func probeAccess(dir, native string, device uuid.UUID) ([]projectAccess, map[string]int, error) {
-	return probeSelection(dir, native, device, nil)
-}
-
-// Exclude unrelated profiles before contacting a Hub. Otherwise an offline
-// project can mask a revoked grant on the selected checkout.
-func probeSelection(dir, native string, device uuid.UUID, selection *checkoutFile) ([]projectAccess, map[string]int, error) {
-	if dir == "" || native == "" {
-		return nil, nil, invalid
-	}
+func collectProfiles(dir, native string, device uuid.UUID, selection *checkoutFile) ([]projectProbe, error) {
 	probes := []projectProbe{}
 	scan := func(root string, id uuid.UUID) error {
 		add := func(path string, expected uuid.UUID) {
@@ -79,42 +70,55 @@ func probeSelection(dir, native string, device uuid.UUID, selection *checkoutFil
 				}
 			}
 		}
-		for _, folder := range productRoots(root) {
-			base := filepath.Join(folder, "projects")
-			entries, err := os.ReadDir(base)
-			if err != nil && !os.IsNotExist(err) {
-				return err
-			}
-			for _, entry := range entries {
-				project, e := uuid.Parse(entry.Name())
-				if e == nil && project != uuid.Nil && entry.IsDir() && project.String() == entry.Name() {
-					add(filepath.Join(base, entry.Name()), project)
-				}
+		folder := productRoot(root)
+		base := filepath.Join(folder, "projects")
+		entries, err := os.ReadDir(base)
+		if err != nil && !os.IsNotExist(err) {
+			return err
+		}
+		for _, entry := range entries {
+			project, e := uuid.Parse(entry.Name())
+			if e == nil && project != uuid.Nil && entry.IsDir() && project.String() == entry.Name() {
+				add(filepath.Join(base, entry.Name()), project)
 			}
 		}
 		add(root, uuid.Nil)
 		return nil
 	}
 	if err := scan(dir, device); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 	if device == uuid.Nil {
-		seen := map[string]bool{}
-		for _, folder := range productRoots(dir) {
-			entries, err := os.ReadDir(filepath.Join(folder, "devices"))
-			if err != nil && !os.IsNotExist(err) {
-				return nil, nil, err
-			}
-			for _, entry := range entries {
-				id, e := uuid.Parse(entry.Name())
-				if e == nil && id != uuid.Nil && entry.IsDir() && id.String() == entry.Name() && !seen[id.String()] {
-					seen[id.String()] = true
-					if err := scan(deviceDir(dir, id), id); err != nil {
-						return nil, nil, err
-					}
+		folder := productRoot(dir)
+		entries, err := os.ReadDir(filepath.Join(folder, "devices"))
+		if err != nil && !os.IsNotExist(err) {
+			return nil, err
+		}
+		for _, entry := range entries {
+			id, e := uuid.Parse(entry.Name())
+			if e == nil && id != uuid.Nil && entry.IsDir() && id.String() == entry.Name() {
+				if err := scan(deviceDir(dir, id), id); err != nil {
+					return nil, err
 				}
 			}
 		}
+	}
+	return probes, nil
+}
+
+func probeAccess(dir, native string, device uuid.UUID) ([]projectAccess, map[string]int, error) {
+	return probeSelection(dir, native, device, nil)
+}
+
+// Exclude unrelated profiles before contacting a Hub. Otherwise an offline
+// project can mask a revoked grant on the selected checkout.
+func probeSelection(dir, native string, device uuid.UUID, selection *checkoutFile) ([]projectAccess, map[string]int, error) {
+	if dir == "" || native == "" {
+		return nil, nil, invalid
+	}
+	probes, err := collectProfiles(dir, native, device, selection)
+	if err != nil {
+		return nil, nil, err
 	}
 	probeProjects(probes, native, 10*time.Second, 4*time.Second)
 	rows := []projectAccess{}
@@ -137,52 +141,9 @@ func discoverProjects(dir, native string, out io.Writer, device uuid.UUID, mode 
 	if dir == "" || native == "" {
 		return invalid
 	}
-	probes := []projectProbe{}
-	scan := func(root string, id uuid.UUID) error {
-		add := func(path string, expected uuid.UUID) {
-			for _, candidate := range []string{profilePath(path, native), devicePath(path)} {
-				if _, err := os.Stat(candidate); !os.IsNotExist(err) {
-					probes = append(probes, projectProbe{path: path, root: root, device: id, expected: expected})
-					return
-				}
-			}
-		}
-		for _, folder := range productRoots(root) {
-			base := filepath.Join(folder, "projects")
-			entries, err := os.ReadDir(base)
-			if err != nil && !os.IsNotExist(err) {
-				return err
-			}
-			for _, entry := range entries {
-				project, e := uuid.Parse(entry.Name())
-				if e == nil && project != uuid.Nil && entry.IsDir() && project.String() == entry.Name() {
-					add(filepath.Join(base, entry.Name()), project)
-				}
-			}
-		}
-		add(root, uuid.Nil)
-		return nil
-	}
-	if err := scan(dir, device); err != nil {
+	probes, err := collectProfiles(dir, native, device, nil)
+	if err != nil {
 		return err
-	}
-	if device == uuid.Nil {
-		seen := map[string]bool{}
-		for _, folder := range productRoots(dir) {
-			entries, err := os.ReadDir(filepath.Join(folder, "devices"))
-			if err != nil && !os.IsNotExist(err) {
-				return err
-			}
-			for _, entry := range entries {
-				id, e := uuid.Parse(entry.Name())
-				if e == nil && id != uuid.Nil && entry.IsDir() && id.String() == entry.Name() && !seen[id.String()] {
-					seen[id.String()] = true
-					if err := scan(deviceDir(dir, id), id); err != nil {
-						return err
-					}
-				}
-			}
-		}
 	}
 	probeProjects(probes, native, 10*time.Second, 4*time.Second)
 	if pickup {
@@ -285,13 +246,7 @@ func (probe *projectProbe) check(native string, deadline time.Time, limit time.D
 	}
 	if probe.expected == uuid.Nil {
 		// A dedicated directory shadows the default even when it fails validation.
-		shadowed := false
-		for _, folder := range productRoots(probe.path) {
-			if _, e := os.Stat(filepath.Join(folder, "projects", p.Project.String())); !os.IsNotExist(e) {
-				shadowed = true
-			}
-		}
-		if shadowed {
+		if _, e := os.Stat(productJoin(probe.path, "projects", p.Project.String())); !os.IsNotExist(e) {
 			return "shadowed"
 		}
 	}

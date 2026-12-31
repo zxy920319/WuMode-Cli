@@ -17,8 +17,7 @@ func bindingDigest(parts ...any) string {
 	return fmt.Sprintf("%x", sha256.Sum256(raw))
 }
 
-// Keep explicit boolean scopes compatible with the original binding,
-// and distinguish the new charter-only permission from both of them.
+// Distinguish shared, private and project-charter scopes in the snapshot identity.
 func (req packRequest) sharedBinding() any {
 	if req.AutoCharter {
 		return "project-charter"

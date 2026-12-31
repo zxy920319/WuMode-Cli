@@ -247,7 +247,7 @@ func (p profile) receiveAccess(dir string, live remote.Response, info pickupStat
 			return invalid
 		}
 		slot := productJoin(dir, "projects", id.String())
-		path := writeDevicePath(filepath.Join(root, "projects", id.String()))
+		path := devicePath(filepath.Join(root, "projects", id.String()))
 		{
 			candidate := profile{Origin: p.Origin, Project: id, Token: secret, Native: p.Native, Roots: p.Roots}
 			if err := candidate.verifyPickup(device, info.Workspace, actor); err != nil {

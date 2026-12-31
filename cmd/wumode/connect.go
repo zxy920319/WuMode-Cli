@@ -45,7 +45,7 @@ func installBundle(dir, origin string, b bundle) error {
 			return invalid
 		}
 		slot := filepath.Join(root, "projects", id.String())
-		files[writeDevicePath(slot)] = profile{Origin: origin, Project: id, Token: token}
+		files[devicePath(slot)] = profile{Origin: origin, Project: id, Token: token}
 		if secret := b.Memory[id]; secret != "" {
 			files[filepath.Join(root, "products", "memory", id.String()+".dpapi")] = profile{Origin: origin, Project: id, Token: secret, Native: b.Device.String()}
 		}
