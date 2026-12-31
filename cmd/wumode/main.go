@@ -532,7 +532,7 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 		dir = deviceDir(dir, id)
 		args = args[2:]
 	}
-	if len(args) > 0 && args[0] == "projects" && (len(args) == 1 || len(args) == 2 && (args[1] == "--access" || args[1] == "--access-read-only" || args[1] == "--diagnostics")) {
+	if len(args) > 0 && args[0] == "projects" && (len(args) == 1 || len(args) == 2 && (args[1] == "--access" || args[1] == "--access-read-only" || args[1] == "--catalog" || args[1] == "--diagnostics")) {
 		return projects(dir, native, stdout, device, args[len(args)-1])
 	}
 	if len(args) > 1 && args[0] == "doctor" && args[1] != "--json" {

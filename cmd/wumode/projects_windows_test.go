@@ -118,12 +118,23 @@ func TestProjectDiagnostics(t *testing.T) {
 	makeProbe(good)
 	makeProbe(revoked)
 	got := diagnose()
+	var cat bytes.Buffer
+	if err := run([]string{"projects", "--catalog"}, dir, native, nil, &cat); err != nil {
+		t.Fatal(err)
+	}
+	var snapshot struct {
+		Routes   []projectAccess
+		Failures []routeIssue
+	}
+	if json.Unmarshal(cat.Bytes(), &snapshot) != nil || len(snapshot.Routes) != 1 || len(snapshot.Failures) != 1 || snapshot.Failures[0].Reason != "unauthorized" || snapshot.Failures[0].Origin != server.URL || bytes.Contains(cat.Bytes(), []byte("private-token")) {
+		t.Fatal("incorrect partial catalog")
+	}
 	for _, secret := range []string{"private-token", server.URL, revoked.String(), good.String(), device.String()} {
 		if bytes.Contains([]byte(got), []byte(secret)) {
 			t.Fatal("diagnostic disclosure")
 		}
 	}
-	if !bytes.Contains([]byte(got), []byte("partial")) || !bytes.Contains([]byte(got), []byte("revoked_or_invalid")) {
+	if !bytes.Contains([]byte(got), []byte("partial")) || !bytes.Contains([]byte(got), []byte("unauthorized")) {
 		t.Fatal(got)
 	}
 	probes := []projectProbe{makeProbe(uuid.New()), makeProbe(good), makeProbe(revoked)}
@@ -132,7 +143,7 @@ func TestProjectDiagnostics(t *testing.T) {
 	}
 	start := time.Now()
 	probeProjects(probes, native, time.Second, 750*time.Millisecond)
-	if time.Since(start) > 2*time.Second || peak.Load() < 2 || peak.Load() > 4 || probes[0].failure != "timeout" || probes[1].access.Project != good || probes[2].failure != "revoked_or_invalid" || probes[len(probes)-1].failure != "timeout" {
+	if time.Since(start) > 2*time.Second || peak.Load() < 2 || peak.Load() > 4 || probes[0].failure != "timeout" || probes[1].access.Project != good || probes[2].failure != "unauthorized" || probes[len(probes)-1].failure != "timeout" {
 		t.Fatal("probe budget or classification", peak.Load(), probes[0].failure, probes[2].failure)
 	}
 }
@@ -165,6 +176,10 @@ func TestRevokedProfileShadowsLegacyAccess(t *testing.T) {
 	var out bytes.Buffer
 	if err := run([]string{"projects", "--access"}, dir, native, nil, &out); err != nil || out.String() != "[]\n" {
 		t.Fatal("revoked slot visible", err)
+	}
+	out.Reset()
+	if err := run([]string{"projects", "--catalog"}, dir, native, nil, &out); err != nil || !bytes.Contains(out.Bytes(), []byte("credential_inactive")) {
+		t.Fatal("lost explicit inactive reason")
 	}
 	out.Reset()
 	if err := run([]string{"--project", id.String(), "capabilities"}, dir, native, nil, &out); err == nil || !bytes.Contains(out.Bytes(), []byte("credential_inactive")) {
