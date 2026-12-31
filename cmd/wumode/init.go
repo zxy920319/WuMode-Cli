@@ -231,15 +231,14 @@ func sameCheckout(a, b string) bool {
 func activeCheckoutTicket(dir, native, root string, oldProject uuid.UUID, rows []projectAccess, pinned uuid.UUID) (string, error) {
 	states := []executionState{}
 	roots := []string{dir}
-	for _, folder := range productRoots(dir) {
-		entries, err := os.ReadDir(filepath.Join(folder, "devices"))
-		if err != nil && !os.IsNotExist(err) {
-			return "", err
-		}
-		for _, entry := range entries {
-			if _, err := uuid.Parse(entry.Name()); err == nil && entry.IsDir() {
-				roots = append(roots, filepath.Join(folder, "devices", entry.Name()))
-			}
+	folder := productRoot(dir)
+	entries, err := os.ReadDir(filepath.Join(folder, "devices"))
+	if err != nil && !os.IsNotExist(err) {
+		return "", err
+	}
+	for _, entry := range entries {
+		if _, err := uuid.Parse(entry.Name()); err == nil && entry.IsDir() {
+			roots = append(roots, filepath.Join(folder, "devices", entry.Name()))
 		}
 	}
 	for _, base := range roots {

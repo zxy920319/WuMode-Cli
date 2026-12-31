@@ -36,7 +36,7 @@ func TestRequirementProtocol(t *testing.T) {
 	}))
 	defer server.Close()
 	dir := t.TempDir()
-	if save(writeDevicePath(dir), profile{Origin: server.URL, Project: project, Token: "fixture", Roots: pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})}) != nil {
+	if save(devicePath(dir), profile{Origin: server.URL, Project: project, Token: "fixture", Roots: pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})}) != nil {
 		t.Fatal("setup")
 	}
 	query := func(want string) {

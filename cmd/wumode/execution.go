@@ -34,29 +34,28 @@ func loadExecutions(dir string) []executionState {
 func readExecutions(dir string) ([]executionState, error) {
 	var out []executionState
 	var failure error
-	for _, root := range productRoots(dir) {
-		entries, err := os.ReadDir(filepath.Join(root, "executions"))
-		if err != nil {
-			if !os.IsNotExist(err) {
-				failure = err
-			}
+	root := productRoot(dir)
+	entries, err := os.ReadDir(filepath.Join(root, "executions"))
+	if err != nil {
+		if !os.IsNotExist(err) {
+			return nil, err
+		}
+		return nil, nil
+	}
+	for _, entry := range entries {
+		if entry.IsDir() || filepath.Ext(entry.Name()) != ".json" {
 			continue
 		}
-		for _, entry := range entries {
-			if entry.IsDir() || filepath.Ext(entry.Name()) != ".json" {
-				continue
-			}
-			raw, err := os.ReadFile(filepath.Join(root, "executions", entry.Name()))
-			if err != nil {
-				failure = err
-				continue
-			}
-			var state executionState
-			if json.Unmarshal(raw, &state) == nil && state.Execution != uuid.Nil {
-				out = append(out, state)
-			} else {
-				failure = invalid
-			}
+		raw, err := os.ReadFile(filepath.Join(root, "executions", entry.Name()))
+		if err != nil {
+			failure = err
+			continue
+		}
+		var state executionState
+		if json.Unmarshal(raw, &state) == nil && state.Execution != uuid.Nil {
+			out = append(out, state)
+		} else {
+			failure = invalid
 		}
 	}
 	return out, failure

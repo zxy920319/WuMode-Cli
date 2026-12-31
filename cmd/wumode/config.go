@@ -11,7 +11,3 @@ func productRoot(base string) string {
 func productJoin(base string, elem ...string) string {
 	return filepath.Join(append([]string{productRoot(base)}, elem...)...)
 }
-
-func productRoots(base string) []string {
-	return []string{productRoot(base)}
-}

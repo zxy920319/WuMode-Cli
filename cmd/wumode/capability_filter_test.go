@@ -14,8 +14,8 @@ func TestSelectCapabilities(t *testing.T) {
 		"calendar.personal.create": {Status: "owner_required", Next: "Web"},
 		"board.history":            {Status: "available", Entry: "history"},
 	}}}
-	s := selectCapabilities(c, []string{"ticket.create", "context-facts", "assistant.take", "business:calendar.personal.create", "unknown.op"})
-	if len(s.Context.Operations) != 4 || s.Aliases["ticket.create"] != "board.task" || s.NonCLI["board.context-facts"] != "internal" || s.NonCLI["assistant.take"] != "device_lease" || !reflect.DeepEqual(s.Unknown, []string{"unknown.op"}) {
+	s := selectCapabilities(c, []string{"board.task", "board.context-facts", "assistant.take", "calendar.personal.create", "unknown.op"})
+	if len(s.Context.Operations) != 4 || s.Context.Operations["board.task"].Status != "denied" || s.NonCLI["board.context-facts"] != "internal" || s.NonCLI["assistant.take"] != "device_lease" || !reflect.DeepEqual(s.Unknown, []string{"unknown.op"}) {
 		t.Fatal(s)
 	}
 	for k, op := range s.Context.Operations {

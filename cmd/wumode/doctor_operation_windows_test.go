@@ -136,7 +136,7 @@ func TestDoctorOperationMemory(t *testing.T) {
 				p.PreviousOrigin = "https://retired.invalid"
 				p.Anchor = &hubAnchor{pub, workspace, project, grant, device}
 			}
-			if save(writeDevicePath(root), p) != nil {
+			if save(devicePath(root), p) != nil {
 				t.Fatal("hub")
 			}
 			if moved {

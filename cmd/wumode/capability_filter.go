@@ -10,35 +10,18 @@ import (
 
 type capabilitySelection struct {
 	capabilityResult
-	Aliases map[string]string `json:"aliases,omitempty"`
 	NonCLI  map[string]string `json:"non_cli,omitempty"`
 	Unknown []string          `json:"unknown,omitempty"`
 }
 
 func selectCapabilities(all capabilityResult, names []string) capabilitySelection {
-	s := capabilitySelection{capabilityResult: all, Aliases: map[string]string{}, NonCLI: map[string]string{}}
+	s := capabilitySelection{capabilityResult: all, NonCLI: map[string]string{}}
 	s.Context.Operations = map[string]capabilityOperation{}
-	for _, name := range names {
-		key := name
-		if _, ok := all.Context.Operations[key]; !ok {
-			switch name {
-			case "overview", "history", "context", "claim", "start", "report", "complete", "resume", "context-facts", "resume-check":
-				key = "board." + name
-			case "ticket.create", "ticket.update":
-				key = "board.task"
-			case "assistant.dispatch":
-				key = "assistant.develop"
-			default:
-				key = strings.TrimPrefix(name, "business:")
-			}
-		}
+	for _, key := range names {
 		op, ok := all.Context.Operations[key]
 		if !ok {
-			s.Unknown = append(s.Unknown, name)
+			s.Unknown = append(s.Unknown, key)
 			continue
-		}
-		if name != key {
-			s.Aliases[name] = key
 		}
 		s.Context.Operations[key] = op
 		switch {

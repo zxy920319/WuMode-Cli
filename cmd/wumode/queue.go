@@ -50,23 +50,22 @@ func queuePath(dir string, id uuid.UUID) string {
 
 func loadQueue(dir string) []queueItem {
 	var out []queueItem
-	for _, root := range productRoots(dir) {
-		entries, err := os.ReadDir(filepath.Join(root, "outbox"))
+	root := queueDir(dir)
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return out
+	}
+	for _, entry := range entries {
+		if entry.IsDir() || filepath.Ext(entry.Name()) != ".json" {
+			continue
+		}
+		raw, err := os.ReadFile(filepath.Join(root, entry.Name()))
 		if err != nil {
 			continue
 		}
-		for _, entry := range entries {
-			if entry.IsDir() || filepath.Ext(entry.Name()) != ".json" {
-				continue
-			}
-			raw, err := os.ReadFile(filepath.Join(root, "outbox", entry.Name()))
-			if err != nil {
-				continue
-			}
-			var item queueItem
-			if json.Unmarshal(raw, &item) == nil && item.ID != uuid.Nil && item.RequestID != uuid.Nil {
-				out = append(out, item)
-			}
+		var item queueItem
+		if json.Unmarshal(raw, &item) == nil && item.ID != uuid.Nil && item.RequestID != uuid.Nil {
+			out = append(out, item)
 		}
 	}
 	return out

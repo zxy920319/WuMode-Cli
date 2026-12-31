@@ -65,7 +65,7 @@ func TestAccessReuseProcess(t *testing.T) {
 	defer srv.Close()
 	for _, id := range projects {
 		slot := productJoin(deviceDir(dir, device), "projects", id.String())
-		if err := save(writeDevicePath(slot), profile{Origin: srv.URL, Project: id, Token: id.String(), Roots: initTestCert(t, srv)}); err != nil {
+		if err := save(devicePath(slot), profile{Origin: srv.URL, Project: id, Token: id.String(), Roots: initTestCert(t, srv)}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -107,18 +107,18 @@ func TestAccessReusesOnlyVerifiedSlot(t *testing.T) {
 	dir, native := t.TempDir(), uuid.NewString()
 	project, device := uuid.New(), uuid.New()
 	p := profile{Origin: "https://hub.example", Project: project, Token: "fixture"}
-	if err := save(writeDevicePath(dir), p); err != nil {
+	if err := save(devicePath(dir), p); err != nil {
 		t.Fatal(err)
 	}
 	slot := deviceDir(dir, device)
-	if err := save(writeDevicePath(slot), p); err != nil {
+	if err := save(devicePath(slot), p); err != nil {
 		t.Fatal(err)
 	}
 	route := projectAccess{Origin: p.Origin, Project: project, Device: device, Explicit: true, slot: slot}
 	if _, err := profileFor(native, route); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Remove(writeDevicePath(slot)); err != nil {
+	if err := os.Remove(devicePath(slot)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := profileFor(native, route); err == nil {
@@ -148,7 +148,7 @@ func TestInitPendingOrInactiveNeverPairs(t *testing.T) {
 				json.NewEncoder(w).Encode(remote.Response{Session: session, Device: device, Context: raw})
 			})
 			p.Native = ""
-			if err := save(writeDevicePath(dir), p); err != nil {
+			if err := save(devicePath(dir), p); err != nil {
 				t.Fatal(err)
 			}
 			var out bytes.Buffer

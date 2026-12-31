@@ -231,7 +231,8 @@ wumode --project $project brief --ticket OLD-17
 ```
 
 Keep the selected device and project. The filter uses the complete live
-catalog internally. Inspect `aliases`, `unknown` and `non_cli` alongside the
+catalog internally. Use exact Hub operation IDs such as `board.task`.
+Inspect `unknown` and `non_cli` alongside the
 operations. A conditional entry still requires target and version checks.
 Brief calls read the current Hub state. Treat reported progress as a lead.
 Open context for ownership, active blockers and complete requirements.

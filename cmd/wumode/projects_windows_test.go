@@ -151,15 +151,15 @@ func TestRevokedProfileShadowsLegacyAccess(t *testing.T) {
 	defer server.Close()
 	p := profile{Origin: server.URL, Project: id, Token: "current", Roots: pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: server.Certificate().Raw})}
 	slot := productJoin(dir, "projects", id.String())
-	if err := save(writeDevicePath(slot), p); err != nil {
+	if err := save(devicePath(slot), p); err != nil {
 		t.Fatal(err)
 	}
 	p.Token = "old"
-	if err := save(writeDevicePath(filepath.Join(dir, "other", "projects", id.String())), p); err != nil {
+	if err := save(devicePath(filepath.Join(dir, "other", "projects", id.String())), p); err != nil {
 		t.Fatal(err)
 	}
 	p.Native = native
-	if err := save(filepath.Join(slot, "other", filepath.Base(writeProfilePath(slot, native))), p); err != nil {
+	if err := save(filepath.Join(slot, "other", filepath.Base(profilePath(slot, native))), p); err != nil {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer

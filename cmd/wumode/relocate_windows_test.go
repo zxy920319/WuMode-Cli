@@ -94,12 +94,12 @@ func TestHubRelocate(t *testing.T) {
 	original := endpoint("original")
 	next := endpoint("target")
 	slot := productJoin(dir, "projects", pin.Project.String())
-	path := writeDevicePath(slot)
+	path := devicePath(slot)
 	p := profile{Token: uuid.NewString(), Project: pin.Project, Origin: original.URL, Roots: pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: original.Certificate().Raw})}
 	if err := save(path, p); err != nil {
 		t.Fatal(err)
 	}
-	other := writeDevicePath(productJoin(writeDeviceDir(dir, uuid.New()), "projects", pin.Project.String()))
+	other := devicePath(productJoin(writeDeviceDir(dir, uuid.New()), "projects", pin.Project.String()))
 	if err := save(other, p); err != nil {
 		t.Fatal(err)
 	}

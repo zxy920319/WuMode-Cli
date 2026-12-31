@@ -232,15 +232,10 @@ func profilePath(dir, native string) string {
 	return productJoin(dir, fmt.Sprintf("remote-%x.dpapi", sha256.Sum256([]byte(native))))
 }
 
-func writeProfilePath(dir, native string) string {
-	return productJoin(dir, fmt.Sprintf("remote-%x.dpapi", sha256.Sum256([]byte(native))))
-}
-
 // A shared file is only written after Core confirms the Owner explicitly
 // granted device access. Keep explicit per-thread profiles authoritative.
 func devicePath(dir string) string { return productJoin(dir, "codex-device.dpapi") }
 
-func writeDevicePath(dir string) string { return productJoin(dir, "codex-device.dpapi") }
 func threadProfile(dir, native string) (profile, error) {
 	if native == "" || dir == "" {
 		return profile{}, invalid
@@ -265,13 +260,7 @@ func threadProfile(dir, native string) (profile, error) {
 }
 func selectedProfilePath(dir, native string) string {
 	path := profilePath(dir, native)
-	// An obsolete thread file cannot override a current device decision.
-	// Preserve explicit per-thread choices made in the current installation.
-	if path != writeProfilePath(dir, native) {
-		if _, err := os.Lstat(writeDevicePath(dir)); !os.IsNotExist(err) {
-			path = writeProfilePath(dir, native)
-		}
-	}
+	// A thread-specific grant takes precedence even when it was revoked.
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		return path
 	}
@@ -704,7 +693,7 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 	if len(args) == 0 || dir == "" || native == "" {
 		return missingSession()
 	}
-	path := writeProfilePath(dir, native)
+	path := profilePath(dir, native)
 	action := args[0]
 	if action == "config" {
 		if len(args) != 3 && len(args) != 4 || !validOrigin(args[1]) {
@@ -862,19 +851,12 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 			// Only discard the bootstrap file when it still matches this login.
 			shared := p
 			shared.Native = ""
-			if err = save(writeDevicePath(dir), shared); err != nil {
+			if err = save(devicePath(dir), shared); err != nil {
 				return err
 			}
 			if current, e := load(path); e == nil && current.Token == previousToken && current.Native == native && current.Origin == p.Origin && current.Project == p.Project && bytes.Equal(current.Roots, p.Roots) {
 				if err = os.Remove(path); err != nil {
 					return err
-				}
-			}
-			if legacy := profilePath(dir, native); legacy != path {
-				if current, e := load(legacy); e == nil && current.Token == previousToken && current.Native == native && current.Origin == p.Origin && current.Project == p.Project && bytes.Equal(current.Roots, p.Roots) {
-					if err = os.Remove(legacy); err != nil {
-						return err
-					}
 				}
 			}
 		} else if err = save(path, p); err != nil {
