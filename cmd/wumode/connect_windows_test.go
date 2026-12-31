@@ -16,6 +16,9 @@ func TestBundleStorage(t *testing.T) {
 		t.Fatal(err)
 	}
 	slot := filepath.Join(dir, "WuMode", "projects", p.String())
+	if separate, e := installConnected(dir, "https://hub.test", b); separate || e != nil {
+		t.Fatal("repeat delivery duplicated profiles")
+	}
 	b.Hub[p] = "different"
 	if installBundle(dir, "https://hub.test", b) == nil {
 		t.Fatal("profile overwritten")

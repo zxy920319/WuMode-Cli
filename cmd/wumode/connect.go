@@ -13,6 +13,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"strings"
 	"time"
@@ -55,12 +56,15 @@ func installBundle(dir, origin string, b bundle) error {
 	}
 	var created []string
 	for path, p := range files {
+		if saved, e := load(path); e == nil && saved.Project == p.Project && saved.Native == p.Native && saved.Origin == p.Origin && saved.Token == p.Token {
+			continue
+		}
 		src := filepath.Join(tmp, uuid.NewString())
 		if save(src, p) != nil || os.MkdirAll(filepath.Dir(path), 0700) != nil || os.Link(src, path) != nil {
 			for _, file := range created {
 				_ = os.Remove(file)
 			}
-			return errors.New("profile conflict or storage unavailable; existing profiles preserved; revoke the new device in Hub")
+			return errors.New("profile conflict or storage unavailable; existing profiles preserved; retry the same connection")
 		}
 		created = append(created, path)
 	}
@@ -76,9 +80,15 @@ func writeDeviceDir(dir string, id uuid.UUID) string {
 }
 
 func installConnected(dir, origin string, b bundle) (bool, error) {
-	for p := range b.Hub {
+	if _, e := os.Stat(writeDeviceDir(dir, b.Device)); e == nil {
+		return true, installBundle(writeDeviceDir(dir, b.Device), origin, b)
+	}
+	for p, token := range b.Hub {
 		slot := productJoin(dir, "projects", p.String())
-		if _, err := os.Stat(slot); !os.IsNotExist(err) {
+		if saved, e := load(devicePath(slot)); e == nil && saved.Origin == origin && saved.Project == p && saved.Token == token {
+			continue
+		}
+		if _, err := os.Stat(devicePath(slot)); !os.IsNotExist(err) {
 			return true, installBundle(writeDeviceDir(dir, b.Device), origin, b)
 		}
 	}
@@ -96,7 +106,14 @@ func pairDevice(dir string, args []string, in io.Reader, out io.Writer, open fun
 	origin := args[0]
 	var raw [32]byte
 	path, branch := "wumode://unbound", "unbound"
-	once := len(args) == 2 && args[1] == "--deck-poll"
+	finish := len(args) == 2 && args[1] == "--deck-finish"
+	once := finish || len(args) == 2 && args[1] == "--deck-poll"
+	pending := productJoin(dir, "connections", fmt.Sprintf("%x.dpapi", sha256.Sum256([]byte(origin))))
+	stop := make(chan os.Signal, 1)
+	if !once {
+		signal.Notify(stop, os.Interrupt)
+		defer signal.Stop(stop)
+	}
 	if once {
 		// Only native Deck holds the verifier. Never expose it to argv or the browser.
 		data, err := io.ReadAll(io.LimitReader(in, 33))
@@ -116,50 +133,146 @@ func pairDevice(dir string, args []string, in io.Reader, out io.Writer, open fun
 				return invalid
 			}
 		}
-		rand.Read(raw[:])
+		var state struct {
+			Origin, Path, Branch string
+			Proof                [32]byte
+		}
+		err := readProtected(pending, &state)
+		first := os.IsNotExist(err)
+		if first {
+			rand.Read(raw[:])
+			state.Origin, state.Path, state.Branch, state.Proof = origin, path, branch, raw
+			if saveProtected(pending, state) != nil {
+				return errors.New("connection storage unavailable")
+			}
+		} else if err != nil || state.Origin != origin || state.Proof == [32]byte{} {
+			return errors.New("connection storage unavailable")
+		} else {
+			raw, path, branch = state.Proof, state.Path, state.Branch
+		}
 		challenge := sha256.Sum256(raw[:])
 		link := origin + "/owner/#connect=" + hex.EncodeToString(challenge[:])
 		fmt.Fprintf(out, "Codex · %s · %x\n", origin, challenge[:6])
-		fmt.Fprintln(out, "Compare the fingerprint in Hub before authorizing access to shared resources and all current and future projects. Cancel if it differs.")
-		if err := open(link); err != nil {
-			fmt.Fprintln(out, "Open this link in your browser:", link)
+		fmt.Fprintln(out, "Compare the fingerprint in Hub before authorizing access to shared resources and all current and future projects. Ctrl+C cancels.")
+		if first {
+			if err := open(link); err != nil {
+				fmt.Fprintln(out, "Open this link in your browser:", link)
+			}
+		} else {
+			fmt.Fprintln(out, "Resuming the same request. If approval is still pending:", link)
 		}
 	}
-	native := uuid.NewString()
-	body, _ := json.Marshal(map[string]string{"Native": native, "Path": path, "Branch": branch})
-	client := http.Client{Timeout: 12 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	for deadline := time.Now().Add(5 * time.Minute); time.Now().Before(deadline); {
-		req, e := http.NewRequest("POST", origin+remote.Prefix+"connect", bytes.NewReader(body))
-		if e != nil {
+	proof := hex.EncodeToString(raw[:])
+	sum := sha256.Sum256(append([]byte("WuMode pairing identity:"), raw[:]...))
+	native := uuid.UUID(sum[:16])
+	journal := productJoin(dir, "connections", fmt.Sprintf("receipt-%x.dpapi", sha256.Sum256([]byte(origin+proof))))
+	forget := func() {
+		_ = os.Remove(journal)
+		if !once {
+			_ = os.Remove(pending)
+		}
+	}
+	if finish {
+		forget()
+		return json.NewEncoder(out).Encode(map[string]bool{"finished": true})
+	}
+	var saved struct {
+		Receipt, Device uuid.UUID
+		Projects        int
+		Separate        bool
+	}
+	if err := readProtected(journal, &saved); err != nil && !os.IsNotExist(err) {
+		return errors.New("connection storage unavailable")
+	}
+	client := http.Client{Timeout: 10 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	reply := func(reason string) error {
+		if once {
+			return json.NewEncoder(out).Encode(map[string]string{"reason": reason})
+		}
+		return errors.New("connection " + reason)
+	}
+	for {
+		select {
+		case <-stop:
+			forget()
+			return errors.New("connection cancelled")
+		default:
+		}
+		input := map[string]any{"Native": native, "ReceiptVersion": 1}
+		ack := saved.Receipt != uuid.Nil
+		if ack {
+			input["Acknowledge"] = saved.Receipt
+		} else {
+			input["Path"] = path
+			input["Branch"] = branch
+		}
+		body, _ := json.Marshal(input)
+		req, err := http.NewRequest("POST", origin+remote.Prefix+"connect", bytes.NewReader(body))
+		if err != nil {
 			return invalid
 		}
-		req.Header.Set("Authorization", "Bearer "+hex.EncodeToString(raw[:]))
+		req.Header.Set("Authorization", "Bearer "+proof)
 		req.Header.Set("Content-Type", "application/json")
 		setVersionHeader(req.Header, remote.Version)
 		req.Header.Set("Origin", origin)
-		res, e := client.Do(req)
-		if e != nil {
-			return errors.New("exchange interrupted; check Hub device list before reconnecting")
+		res, err := client.Do(req)
+		var response struct {
+			bundle
+			Confirmed bool
 		}
-		if res.StatusCode == 404 {
-			res.Body.Close()
-			if once {
-				return json.NewEncoder(out).Encode(map[string]bool{"pending": true})
+		code := 0
+		if err == nil {
+			code = res.StatusCode
+			if code == 200 {
+				err = json.NewDecoder(io.LimitReader(res.Body, 16<<20)).Decode(&response)
 			}
-			time.Sleep(2 * time.Second)
+			res.Body.Close()
+		}
+		if err != nil || code >= 500 || code == 429 || code == 408 || code == 404 {
+			if once {
+				if code == 404 && !ack {
+					return json.NewEncoder(out).Encode(map[string]bool{"pending": true})
+				}
+				return reply("retry")
+			}
+			select {
+			case <-stop:
+				forget()
+				return errors.New("connection cancelled")
+			case <-time.After(2 * time.Second):
+			}
 			continue
 		}
-		var b bundle
-		e = json.NewDecoder(io.LimitReader(res.Body, 1<<20)).Decode(&b)
-		res.Body.Close()
-		if e != nil || res.StatusCode != 200 {
-			return errors.New("device exchange rejected or incomplete; check Hub device list")
+		if code == 410 {
+			forget()
+			return reply("closed")
 		}
-		separate, err := installConnected(dir, origin, b)
-		if err != nil {
-			return err
+		if code != 200 {
+			return reply("rejected")
 		}
-		return json.NewEncoder(out).Encode(map[string]any{"device_id": b.Device, "projects": len(b.Hub), "use_device_flag": separate})
+		if ack {
+			if !response.Confirmed {
+				return reply("retry")
+			}
+			if !once {
+				forget()
+			}
+			return json.NewEncoder(out).Encode(map[string]any{"device_id": saved.Device, "projects": saved.Projects, "use_device_flag": saved.Separate})
+		}
+		b := response.bundle
+		if b.Receipt == uuid.Nil || b.Device == uuid.Nil {
+			return reply("rejected")
+		}
+		if len(b.Hub) == 0 {
+			return reply("empty_workspace")
+		}
+		separate, e := installConnected(dir, origin, b)
+		if e != nil {
+			return e
+		}
+		saved.Receipt, saved.Device, saved.Projects, saved.Separate = b.Receipt, b.Device, len(b.Hub), separate
+		if saveProtected(journal, saved) != nil {
+			return errors.New("connection storage unavailable")
+		}
 	}
-	return errors.New("device approval timed out; check Devices in Hub before starting a new connection")
 }
