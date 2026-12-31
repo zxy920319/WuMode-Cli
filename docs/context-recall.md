@@ -108,6 +108,5 @@ authorized data. This run measures neither production PostgreSQL ranking
 nor blind handoff quality.
 
 The optional basis fields are `idea_versions`, `memory_snapshot` and
-`memory_commit`. There is no storage migration. Older clients can continue
-to use `context`. To roll back the reader, restore the previous CLI build.
+`memory_commit`. There is no storage migration. To roll back the reader, restore the previous CLI build.
 The existing Memory subcommands and authorization profiles are unchanged.

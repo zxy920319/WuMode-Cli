@@ -41,7 +41,7 @@ func TestHistoryEvents(t *testing.T) {
 		return r, nil
 	}
 	if _, err = d.historyPage(q); err == nil || calls != 0 {
-		t.Fatal("old Hub must not fetch full history")
+		t.Fatal("missing capability must not trigger a full history read")
 	}
 	d.live.Context.Operations["board.history_events"] = capabilityOperation{Status: "available", Entry: "history events", Target: "project"}
 	if _, err = d.historyPage(q); err != nil {

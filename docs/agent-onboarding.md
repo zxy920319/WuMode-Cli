@@ -28,8 +28,8 @@ of the repository.
    DPAPI profiles.
 4. On success stdout contains one short JSON object, for example
    `{"status":"ready","project_id":"...","next":"wumode next"}`. The next field
-   remains for scripts. For questions read `wumode brief --intent overview` only
-   (older clients can use `overview`). For requested changes check published
+   remains for scripts. For questions read `wumode brief --intent overview` only.
+   For requested changes check published
    Instructions, then use `wumode next` to list candidates. It suggests no start.
    Verify the selected ticket's goal, ownership, context and dependencies.
 

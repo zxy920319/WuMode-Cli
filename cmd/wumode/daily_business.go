@@ -76,7 +76,7 @@ func (d *dailySession) businessAction(op string, data []byte) (any, error) {
 	if err = d.allow("assistant.history"); err != nil {
 		return nil, err
 	}
-	if v.DeviceID == uuid.Nil || v.LeaseID == uuid.Nil || v.Agent == "" || !slices.Contains([]string{"normal", "clean", "native"}, v.Mode) {
+	if v.DeviceID == uuid.Nil || v.LeaseID == uuid.Nil || v.Agent == "" || !slices.Contains([]string{"normal", "native"}, v.Mode) {
 		return nil, invalid
 	}
 	if ticket.Snapshot == nil || *ticket.Snapshot != v.SnapshotID || ticket.Version != v.TicketVersion {

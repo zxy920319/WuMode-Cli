@@ -91,6 +91,12 @@ func businessRequest(args []string, in io.Reader) (remote.Request, error) {
 		return req, err
 	}
 	switch task.Operation {
+	case "assistant.review", "assistant.develop":
+		var mode string
+		if json.Unmarshal(input["context_mode"], &mode) != nil ||
+			(mode != "snapshot" && mode != "normal" && mode != "native" && !(mode == "clean" && task.Operation == "assistant.review")) {
+			return req, fmt.Errorf("%w: specify context_mode for this review or development request", invalid)
+		}
 	case "board.stream":
 		if len(input) != 0 {
 			return req, fmt.Errorf("%w: board.stream takes no filters. Compare row_version per ticket", invalid)
@@ -149,8 +155,7 @@ func businessCommand(p profile, device uuid.UUID, args []string, in io.Reader, o
 	}{Session: result.Session, Device: result.Device, Context: result.Context}
 	if req.Key != uuid.Nil {
 		reply.RequestID = req.Key.String()
-		// Old Hubs may return an intermediate response instead of a receipt.
-		// Do not report success, follow links, or retry a possible write.
+		// A pending decision is not a write receipt. Never follow links or replay a write.
 		var fields map[string]json.RawMessage
 		if json.Unmarshal(result.Context, &fields) == nil && (fields["owner_path"] != nil || fields["decision"] != nil) {
 			return errors.New("incompatible Hub response. Update Hub and verify the target before continuing")

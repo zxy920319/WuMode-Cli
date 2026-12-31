@@ -18,7 +18,7 @@ wumode --project $project history --recent 6 --type progress --search "export" -
 wumode --project $project history --recent 6 --type progress --search "export" --since 2026-01-01T00:00:00Z --cursor $cursor
 ```
 
-A page has 1–25 items, default 6. Repeat all options with `context.next_cursor` until empty. Refresh from the beginning for newer events. Use `--expand` from the first page to include searchable text. The event sources are ticket edits, progress, result summaries and visible non-attachment project records. Other history sections, document revisions and sessions remain available through legacy JSON stdin. A missing capability returns `unsupported`. To inspect one known ticket on an older Hub, run `'{"ticket_key":"DEMO-3"}' | wumode --project $project history`. Never silently request all history.
+A page has 1–25 items, default 6. Repeat all options with `context.next_cursor` until empty. Refresh from the beginning for newer events. Use `--expand` from the first page to include searchable text. The event sources are ticket edits, progress, result summaries and visible non-attachment project records. Other history sections, document revisions and sessions remain available through JSON stdin. A missing capability returns `unsupported`. Never silently request all history.
 
 ## Approval and recovery
 

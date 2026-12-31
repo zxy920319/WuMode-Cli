@@ -18,7 +18,7 @@
 - 非交互调用只返回结构化建议。Agent 根据当前对话判断哪些取舍仍然重要。没有问题控件时用普通文字。
 - Hub 在原项目使用 `manage foundation_draft` 读取，`manage foundation_patch` 增量更新。同项目 read 和 project:manage 同时有效才开放。仅返回 Agent 可见的草稿项，保留原编辑器私人项。响应包含 project_id、version、items、locked 及最近可见请求标识。七个键沿用 mission、audience、outcome、tradeoff、boundary、verification、review。
 - 用户明确同意保存展示的差异后，提交原 row_version、唯一 request_id 与 task。示例为 `{"confirmed":true,"items":{"boundary":{"source":"manual","state":"accept","text":"只调整洗衣时段"}}}`。建议只能 pending。defer 和 ignore 均保留。保存后在同一路由回读。未发布不进入普通 Brief，发布由本人在原入口完成。
-- 403 复核授权，404 核实项目和能力，409 重读比较差异。离线或响应丢失先查原请求，仍不确定时用原键及原载荷重试。不得重造键覆盖并发结果。旧 Hub 保留本人编辑入口。
+- 403 复核授权，404 核实项目和能力，409 重读比较差异。离线或响应丢失先查原请求，仍不确定时用原键及原载荷重试。不得重造键覆盖并发结果。
 - 对照基线为 Client 429827c 的前台 Skill。离线调用尚不支持 clarify。以相同的本地模型、相同五条输入、无工具的普通对话回放。初次描述没有问自动化边界，已知、暂缓和可逆样例没有重复提问。对话样本仅用于比较，不能推断所有模型的表现。
 
 ## 复测路径
