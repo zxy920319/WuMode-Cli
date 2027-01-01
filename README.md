@@ -95,3 +95,12 @@ Keep the original handoff in context when comparing changes. Start a new session
 **Documentation** · [Command guide](CLI-GUIDE.md) · [Protocol](PROTOCOL.md) · [Agent onboarding](docs/agent-onboarding.md) · [Session hooks](docs/session-hooks.md) · [Context recall](docs/context-recall.md) · [Build and integration tests](CLI-GUIDE.md#build-and-test)
 
 First-party work in this version is available under the [MIT + No Capture License 1.1](LICENSE) (`LicenseRef-MITNC-1.1`), a source-available license. Third-party materials retain their own licenses. For earlier versions, see the license shipped with that version.
+
+### Read a bound project
+
+Use `wumode brief --project hub --ticket AICOLLABORATION-681` to select the
+verified wumode-hub binding. The local project key is checked against Hub.
+After verifying a Hub migration, select the existing authorized device and run
+`wumode init --relink --project-id ID --expected-project-id ID --origin URL`
+at the checkout root. Both IDs must match the current project. Ordinary reads
+never migrate a binding or request new access.

@@ -36,11 +36,25 @@ func (b *briefResult) text(key, s string) string {
 
 func briefCommand(args []string, dir, native string, out io.Writer) error {
 	a := packArgs(args)
+	name := ""
+	if len(a) >= 3 && a[1] == "--project" {
+		if args[0] != "brief" || !validSlug(a[2]) {
+			return invalid
+		}
+		name = a[2]
+		a = append([]string{"brief"}, a[3:]...)
+	}
 	key, intent, err := briefOptions(a)
 	if err != nil {
 		return err
 	}
-	p, route, err := packProfile(args, dir, native)
+	var p profile
+	var route projectAccess
+	if name != "" || args[0] == "brief" && key != "" {
+		p, route, err = briefRoute(dir, native, name)
+	} else {
+		p, route, err = packProfile(args, dir, native)
+	}
 	if err != nil {
 		return err
 	}

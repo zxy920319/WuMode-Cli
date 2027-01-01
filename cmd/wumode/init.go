@@ -83,6 +83,7 @@ func collectInitCandidates(native string, rows []projectAccess) []initCandidate 
 }
 
 type initOptions struct {
+	Origin              string
 	Expected            uuid.UUID
 	ShowBinding, Unlink bool
 	Project             uuid.UUID
@@ -95,6 +96,12 @@ func parseInitArgs(args []string) (initOptions, error) {
 	var options initOptions
 	for i := 0; i < len(args); i++ {
 		switch args[i] {
+		case "--origin":
+			if i+1 >= len(args) || options.Origin != "" || !validOrigin(args[i+1]) {
+				return initOptions{}, invalid
+			}
+			i++
+			options.Origin = args[i]
 		case "--relink":
 			options.Relink = true
 		case "--non-interactive":
@@ -125,6 +132,9 @@ func parseInitArgs(args []string) (initOptions, error) {
 		default:
 			return initOptions{}, invalid
 		}
+	}
+	if options.Origin != "" && (!options.Relink || options.Project == uuid.Nil || options.Expected != options.Project) {
+		return initOptions{}, invalid
 	}
 	if options.ShowBinding && len(args) != 1 || options.Unlink && (options.Relink || options.Project == uuid.Nil) ||
 		options.Expected != uuid.Nil && !options.Relink || options.Relink && options.NonInteractive && options.Expected == uuid.Nil {
@@ -441,9 +451,13 @@ func resolveInit(dir, native, cwd string, explicitDevice, explicitProject uuid.U
 		return failInit(out, initResult{Status: "denied", Next: initDeniedNext(failures)})
 	}
 	if existing != nil {
-		rows = rowsAtOrigin(rows, existing.HubURL)
+		origin := existing.HubURL
+		if options.Origin != "" {
+			origin = options.Origin
+		}
+		rows = rowsAtOrigin(rows, origin)
 		if len(rows) == 0 {
-			return failInit(out, initResult{Status: "denied", Next: "verify access to the Hub in .wumode/config.json or remove that file"})
+			return failInit(out, initResult{Status: "denied", Next: "verify access or use init --relink --project-id ID --expected-project-id ID --origin URL for a verified migration"})
 		}
 	}
 
@@ -530,6 +544,19 @@ func resolveInit(dir, native, cwd string, explicitDevice, explicitProject uuid.U
 		}
 	}
 	config := projectConfig{SchemaVersion: projectConfigSchemaVersion, HubURL: route.Origin, ProjectID: target.String(), Slug: slug}
+	if options.Origin != "" && existing == nil {
+		return bindingChanged(out)
+	}
+	if info, e := briefOverview(target, p.call); e == nil {
+		if options.Origin != "" && existing.ProjectKey != "" && existing.ProjectKey != info.ProjectKey {
+			return bindingChanged(out)
+		}
+		config.ProjectKey = info.ProjectKey
+	} else if options.Origin != "" {
+		return bindingChanged(out)
+	} else if existing != nil && existingID == target {
+		config.ProjectKey = existing.ProjectKey
+	}
 	replace := existing != nil
 	_, err = mutateProjectConfig(checkout.Root, config, replace, existing, false)
 	if errors.Is(err, errBindingChanged) {

@@ -16,6 +16,7 @@ var errNoCheckout = errors.New("no project checkout")
 
 type checkoutFile struct {
 	diagnostic bool
+	ProjectKey string
 	Root       string
 	Path       string
 	ID         uuid.UUID
@@ -49,9 +50,9 @@ func findCheckout(start string) (checkoutFile, error) {
 			}
 			id, _ := config.projectID()
 			return checkoutFile{
-				Root:    dir,
-				Path:    configPath,
-				ID:      id,
+				Root: dir,
+				Path: configPath,
+				ID:   id, ProjectKey: config.ProjectKey,
 				Slug:    config.Slug,
 				HubURL:  config.HubURL,
 				Remote:  checkoutRemote(dir),
@@ -140,6 +141,11 @@ func scanProjectYAML(scan *bufio.Scanner) (checkoutFile, error) {
 				return checkoutFile{}, invalid
 			}
 			out.ID = id
+		case "project_key":
+			if out.ProjectKey != "" || !briefKey.MatchString(value) {
+				return checkoutFile{}, invalid
+			}
+			out.ProjectKey = value
 		case "project_slug":
 			if out.Slug != "" || !validSlug(value) {
 				return checkoutFile{}, invalid
