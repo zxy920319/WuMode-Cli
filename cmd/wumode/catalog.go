@@ -151,7 +151,7 @@ func offlineHelp(args []string, out io.Writer) (bool, error) {
 		for _, c := range commands {
 			names = append(names, c.Name)
 		}
-		return write("wumode [--format json|compact|human|debug] [--device UUID] [--project UUID] COMMAND\nLocal: --version | help COMMAND | commands --json | describe OPERATION [--schema]\nHub permissions: capabilities --for OP[,OP...]\nViews: status, overview, next, capabilities, context, compile-context, brief, calendar, inbox\nRecovery: --errors json [route] COMMAND\n" + strings.Join(names, " "))
+		return write("wumode [--turn new|ID] [--format json|compact|human|debug] [--device UUID] [--project UUID] COMMAND\nLocal: --version | help COMMAND | commands --json | describe OPERATION [--schema]\nHub permissions: capabilities --for OP[,OP...]\nViews: status, overview, next, capabilities, context, compile-context, brief, calendar, inbox\nRecovery: --errors json [route] COMMAND\n" + strings.Join(names, " "))
 	}
 	if len(a) == 2 {
 		if a[1] == "compile-context" {

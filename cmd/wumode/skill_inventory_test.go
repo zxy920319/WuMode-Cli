@@ -28,7 +28,7 @@ func TestGuideIsolation(t *testing.T) {
 		t.Fatal("unknown topic")
 	}
 }
-func TestWuModeFooterRequiresHostMeasurement(t *testing.T) {
+func TestWuModeTurnInstructions(t *testing.T) {
 	home := t.TempDir()
 	if err := skillCommand(home, []string{"sync"}, io.Discard); err != nil {
 		t.Fatal(err)
@@ -39,7 +39,7 @@ func TestWuModeFooterRequiresHostMeasurement(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Each WuMode skill can be loaded independently of the main entry.
-	const rule = "仅宿主实测时附末行「WuMode · 本轮送入模型 N 个字符」，否则省略。"
+	const rule = "Per prompt `wumode --turn new …` then latest `--turn ID` (+ joins parallel IDs). Append final total line if present."
 	for _, entry := range entries {
 		if !strings.HasPrefix(entry.Name(), "wumode") {
 			continue
@@ -49,9 +49,9 @@ func TestWuModeFooterRequiresHostMeasurement(t *testing.T) {
 			t.Fatal(err)
 		}
 		text := string(data)
-		if !strings.Contains(text, rule) || strings.Count(text, "本轮送入模型") != 1 ||
+		if strings.Count(text, rule) != 1 || strings.Contains(text, "送入模型") ||
 			strings.Contains(text, "字符数暂不可用") {
-			t.Errorf("%s must omit the footer without a measured count", entry.Name())
+			t.Errorf("%s must reuse the turn and append only measured output", entry.Name())
 		}
 	}
 }

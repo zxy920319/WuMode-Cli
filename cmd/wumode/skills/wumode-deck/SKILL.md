@@ -7,6 +7,6 @@ Verify device, lease and project (`wumode guide access`). Check `guide deck` for
 
 Verify events beyond receipts. Reconcile interruptions via `guide recovery`. Never simulate Agent take/result protocols or bypass live Assistant leases. Report unsupported operations without assuming access or execution.
 
-On Windows use `deck status` and `wumode guide local-deck`. Load `guide local-task`, `guide local-cleanup` or `guide resources` only as needed. For Doctor or failure use `wumode guide doctor` to check, repair, resume or cancel the same run. Never redispatch.
+Windows uses `deck status`, `wumode guide local-deck`, `guide local-task`, `guide local-cleanup` or `guide resources` as needed. Diagnose, repair, resume or cancel the same run via `wumode guide doctor`. Never redispatch.
 
-仅宿主实测时附末行「WuMode · 本轮送入模型 N 个字符」，否则省略。
+Per prompt `wumode --turn new …` then latest `--turn ID` (+ joins parallel IDs). Append final total line if present.

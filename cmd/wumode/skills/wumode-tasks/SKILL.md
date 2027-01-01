@@ -3,12 +3,12 @@ name: wumode-tasks
 description: WuMode 工单、待办、接续与里程碑交付。
 ---
 
-Read only with `wumode brief 676 677` or `wumode brief --project hub 676 677`. Replace numbers. No preflight or claim. Recap via `brief --ticket KEY --intent resume`. Compare only on request.
+`wumode brief 676 677` or `wumode brief --project hub 676 677`. No preflight or claim. Recap via `brief --ticket KEY --intent resume`. Compare only on request.
 
 For requested work use `wumode work NUMBER`. Review holds and exceptions before action. Keep project, device and session (`guide access`). Deck owns its runs.
 
 Write only contribution, exclusions and observable checks. Cite inherited rules (`guide decisions`). For requested backlog use `ticket create` with {"title":"Review","state":"backlog","object_id":"NEW_UUID","request_id":"NEW_UUID"}. Verify key, parent and state. Never auto-claim. Keep payload and key on uncertain delivery.
 
-Read one `wumode guide TOPIC` as needed. Distinguish merge, runtime and human acceptance. For `history --recent 6 --ticket KEY` repeat filters with `--cursor`.
+Use `wumode guide TOPIC` as needed. Distinguish merge, runtime and human acceptance. For `history --recent 6 --ticket KEY` repeat filters with `--cursor`.
 
-仅宿主实测时附末行「WuMode · 本轮送入模型 N 个字符」，否则省略。
+Per prompt `wumode --turn new …` then latest `--turn ID` (+ joins parallel IDs). Append final total line if present.

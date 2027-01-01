@@ -96,6 +96,32 @@ Keep the original handoff in context when comparing changes. Start a new session
 
 First-party work in this version is available under the [MIT + No Capture License 1.1](LICENSE) (`LicenseRef-MITNC-1.1`), a source-available license. Third-party materials retain their own licenses. For earlier versions, see the license shipped with that version.
 
+### Count WuMode output for one reply
+
+Use the first real command to start a count, for example
+`wumode --turn new brief --project hub 676 677`. Each command prints a
+replacement `--turn ID` and the cumulative footer on stderr. Put that
+latest prefix immediately after `wumode` on the next call in this reply.
+Keep stdout, exit codes and error handling as usual. Copy only the final
+`WuMode · 本轮上下文 N 字符` line to the end of the user-facing reply.
+Skip it if any calls went unmeasured. Start fresh for each new request.
+
+For parallel commands, give each the same parent ID. If starting in
+parallel, `wumode --turn new` supplies an empty parent. Join the returned
+sibling IDs with `+` on the next command or run `wumode --turn ID1+ID2`
+to print just the total. Join before branching again. Repeating a receipt
+counts it once. Two actual calls count twice, even with identical output.
+
+The CLI counts Unicode code points written to stdout and diagnostic text
+on stderr, including whitespace, errors and guides. It excludes the receipt
+and footer, shell processing, files read directly by a host (including Skill
+entries), and non-WuMode tools. This measures CLI output before host filtering.
+It cannot establish what reached the model. Receipts contain counts and
+short identifiers, no text. They travel with the command, require no
+storage or extra model call, and grant no access. Keep the same session.
+Invalid receipts suppress metering without retrying the underlying operation.
+Without `--turn` no receipt is emitted.
+
 ### Read a bound project
 
 Use `wumode brief 676 677` in the checkout or `wumode brief --project hub 676 677` to select the
