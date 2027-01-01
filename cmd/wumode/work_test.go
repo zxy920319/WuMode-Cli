@@ -58,8 +58,12 @@ func TestWorkPinsNextStart(t *testing.T) {
 	}
 	var buf bytes.Buffer
 	err := reviewWork([]string{"OLD-17"}, projectAccess{Project: h.project}, call, nil, &buf)
-	if err != nil || !strings.Contains(buf.String(), "start OLD-17 --review "+reviewStamp(initial)) || !strings.Contains(buf.String(), "AC-2") {
+	if err != nil || strings.Contains(buf.String(), "--device") || !strings.Contains(buf.String(), "start OLD-17 --review "+reviewStamp(initial)) || !strings.Contains(buf.String(), "AC-2") {
 		t.Fatal(err, buf.String())
+	}
+	explicit := projectAccess{Device: initial.Device, Project: h.project, Explicit: true}
+	if !strings.HasPrefix(reviewedStart(explicit, "OLD-17", initial), "wumode --device "+initial.Device.String()+" --project "+h.project.String()+" start OLD-17 --review ") {
+		t.Fatal("explicit route lost")
 	}
 	original := reviewStamp(initial)
 	initial.Version++

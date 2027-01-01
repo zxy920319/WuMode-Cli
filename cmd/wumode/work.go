@@ -155,7 +155,7 @@ func reviewWork(keys []string, route projectAccess, call packCall, mem memoryOpe
 		accepted = append(accepted, key)
 		results = append(results, result)
 		if !r.ContextChanged {
-			next[key] = fmt.Sprintf("wumode --device %s --project %s start %s --review %s", who.Device, project, key, reviewStamp(r))
+			next[key] = reviewedStart(route, key, r)
 		} else {
 			next[key] = "Review changed requirements before acknowledging."
 		}
@@ -186,4 +186,14 @@ func reviewWork(keys []string, route projectAccess, call packCall, mem memoryOpe
 		return packExit(7)
 	}
 	return nil
+}
+
+// The default device uses the project slot. --device selects a different
+// credential directory and is valid only for explicitly indexed routes.
+func reviewedStart(route projectAccess, key string, r remote.Response) string {
+	prefix := "wumode"
+	if route.Explicit {
+		prefix += " --device " + route.Device.String()
+	}
+	return fmt.Sprintf("%s --project %s start %s --review %s", prefix, route.Project, key, reviewStamp(r))
 }
