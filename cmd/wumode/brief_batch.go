@@ -20,16 +20,9 @@ func batchBrief(id uuid.UUID, route projectAccess, call packCall, args []string,
 	if err != nil {
 		return err
 	}
-	keys := make([]string, len(args))
-	for i, a := range args {
-		n := strings.TrimPrefix(a, info.ProjectKey+"-")
-		if !briefNumber.MatchString(n) || strings.Trim(n, "0") == "" {
-			return fmt.Errorf("use a ticket number or %s-N", info.ProjectKey)
-		}
-		for len(n) < 3 {
-			n = "0" + n
-		}
-		keys[i] = info.ProjectKey + "-" + n
+	keys, err := ticketNumbers(info, args)
+	if err != nil {
+		return err
 	}
 	items, partial := briefItems(packReader{identity: who, call: call}, id, keys)
 	after, err := checkReader(id, route, call)
@@ -113,4 +106,19 @@ func projectBriefDefinition(item summaryFields, title string, d packDefinition) 
 	}
 	item["acceptance"] = d.Acceptance
 	return redacted
+}
+
+func ticketNumbers(info briefProject, args []string) ([]string, error) {
+	keys := make([]string, len(args))
+	for i, a := range args {
+		n := strings.TrimPrefix(a, info.ProjectKey+"-")
+		if !briefNumber.MatchString(n) || strings.Trim(n, "0") == "" {
+			return nil, fmt.Errorf("use a ticket number or %s-N", info.ProjectKey)
+		}
+		for len(n) < 3 {
+			n = "0" + n
+		}
+		keys[i] = info.ProjectKey + "-" + n
+	}
+	return keys, nil
 }

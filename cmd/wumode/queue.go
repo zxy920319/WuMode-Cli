@@ -108,7 +108,9 @@ func enqueueWrite(dir, native string, p profile, action string, view ticketView,
 	if view.Ticket == nil || view.Snapshot == nil || view.Execution == nil {
 		return queueItem{}, fmt.Errorf("%s has no local execution to continue offline", view.TicketKey)
 	}
+	status := queueUnknown
 	if in.Key == uuid.Nil {
+		status = queuePending
 		in.Key = uuid.New()
 	}
 	in.Ticket = *view.Ticket
@@ -116,7 +118,7 @@ func enqueueWrite(dir, native string, p profile, action string, view ticketView,
 	in.Execution = *view.Execution
 	in.Version = view.Version
 	item := queueItem{
-		ID: uuid.New(), Action: action, Status: queuePending, RequestID: in.Key, Payload: in,
+		ID: uuid.New(), Action: action, Status: status, RequestID: in.Key, Payload: in,
 		CreatedAt: time.Now().UTC().Format(time.RFC3339), Native: native, Project: p.Project,
 		Device: view.Device, Ticket: *view.Ticket, TicketKey: view.TicketKey,
 		Execution: *view.Execution, Snapshot: *view.Snapshot, Version: view.Version,
@@ -224,7 +226,25 @@ func syncItem(p profile, dir, native string, item queueItem) (queueItem, error) 
 		_ = saveQueueItem(dir, item)
 		return item, err
 	}
-	rememberExecution(dir, native, p, out)
+	if out.TicketKey == "" {
+		out.TicketKey = fresh.TicketKey
+	}
+	if out.Ticket == nil {
+		out.Ticket = fresh.Ticket
+	}
+	next, err := readTicket(p, item.TicketKey)
+	if err == nil {
+		err = verifyReadback(item.Action, fresh.Response, out, next.Response)
+	}
+	if err != nil {
+		item.Status = queueUnknown
+		item.Detail = "acknowledged, readback unverified; original request kept"
+		_ = saveQueueItem(dir, item)
+		return item, err
+	}
+	if item.Action == "report" {
+		rememberExecution(dir, native, p, next.Response)
+	}
 	item.Status = queueSynced
 	item.Detail = ""
 	_ = saveQueueItem(dir, item)

@@ -52,6 +52,7 @@ type ticketRequirements struct {
 
 type lifecycleFlags struct {
 	Key      string
+	Review   string
 	Title    string
 	From     uuid.UUID
 	Confirm  bool
@@ -117,6 +118,12 @@ func parseLifecycle(args []string) (lifecycleFlags, error) {
 	}
 	for i := 0; i < len(rest); i++ {
 		switch rest[i] {
+		case "--review":
+			if args[0] != "start" || flags.Review != "" || i+1 >= len(rest) || len(rest[i+1]) != 24 {
+				return flags, invalid
+			}
+			i++
+			flags.Review = rest[i]
 		case "--confirm":
 			flags.Confirm = true
 		case "--check":
@@ -160,6 +167,9 @@ func parseLifecycle(args []string) (lifecycleFlags, error) {
 			return flags, invalid
 		}
 	}
+	if flags.Review != "" && flags.Confirm {
+		return flags, invalid
+	}
 	if args[0] == "take" && flags.From != uuid.Nil && !flags.Confirm {
 		return flags, fmt.Errorf("take requires --confirm with --from")
 	}
@@ -189,7 +199,7 @@ func readTicket(p profile, key string) (ticketView, error) {
 		return ticketView{}, err
 	}
 	view := ticketView{Response: out}
-	if json.Unmarshal(out.Context, &view.Requirements) != nil {
+	if out.TicketKey != key || out.Ticket == nil || *out.Ticket == uuid.Nil || json.Unmarshal(out.Context, &view.Requirements) != nil {
 		return ticketView{}, invalid
 	}
 	return view, nil
@@ -234,6 +244,9 @@ func startTicket(p profile, dir, native string, flags lifecycleFlags, stdout io.
 		}
 		return err
 	}
+	if flags.Review != "" && flags.Review != reviewStamp(view.Response) {
+		return fmt.Errorf("review expired; run work again before start")
+	}
 	if view.State == "done" {
 		return fmt.Errorf("%s is already done", flags.Key)
 	}
@@ -251,7 +264,9 @@ func startTicket(p profile, dir, native string, flags lifecycleFlags, stdout io.
 		return fmt.Errorf("%s is not ready; Next step: load ticket-rubric and run %s", flags.Key, sessionCommand(native, "wumode prepare "+flags.Key))
 	}
 	if view.Assigned && view.Execution != nil {
-		rememberExecution(dir, native, p, view.Response)
+		if err := resumeChecked(dir, native, p, view); err != nil {
+			return err
+		}
 		return json.NewEncoder(stdout).Encode(lifecycleResult("resumed", view, nil))
 	}
 	if view.Continuable != nil {
@@ -289,7 +304,9 @@ func takeTicket(p profile, dir, native string, flags lifecycleFlags, stdout io.W
 		return err
 	}
 	if view.Assigned && view.Execution != nil {
-		rememberExecution(dir, native, p, view.Response)
+		if err := resumeChecked(dir, native, p, view); err != nil {
+			return err
+		}
 		return json.NewEncoder(stdout).Encode(lifecycleResult("resumed", view, nil))
 	}
 	if view.Continuable == nil {
@@ -371,7 +388,6 @@ func doneTicket(p profile, dir, native string, flags lifecycleFlags, stdout io.W
 			"state":      view.State,
 			"check":      true,
 			"missing":    missing,
-			"records":    []string{"pr_created", "tests_passed", "pr_merged", "ticket_accepted"},
 		})
 	}
 	if view.State == "done" {
@@ -398,9 +414,7 @@ func doneTicket(p profile, dir, native string, flags lifecycleFlags, stdout io.W
 	if view.State == queuePending || view.State == queueUnknown {
 		return json.NewEncoder(stdout).Encode(map[string]any{"action": "queued", "ticket_key": flags.Key, "status": view.State, "execution_id": view.Execution, "confirm_required": true})
 	}
-	return json.NewEncoder(stdout).Encode(lifecycleResult("done", view, map[string]any{
-		"records": []string{"pr_created", "tests_passed", "pr_merged", "ticket_accepted"},
-	}))
+	return json.NewEncoder(stdout).Encode(lifecycleResult("done", view, nil))
 }
 
 func createTicket(p profile, title string) (string, error) {
@@ -536,6 +550,13 @@ func prepareTicket(p profile, args []string, stdin io.Reader, stdout io.Writer) 
 }
 
 func writeTicket(p profile, dir, native, action string, view ticketView, in remote.Request, confirm bool) (ticketView, error) {
+	if (action == "report" || action == "complete") && view.Execution != nil {
+		for _, queued := range loadQueue(dir) {
+			if queued.Status != queueSynced && queued.Project == p.Project && queued.Native == native && queued.Execution == *view.Execution && queued.Action == action && (action == "complete" || queued.Payload.Summary == in.Summary) {
+				return ticketView{}, fmt.Errorf("%s already queued; reconcile with sync before repeating", action)
+			}
+		}
+	}
 	fresh, err := refreshForWrite(p, view, confirm)
 	if err == nil && action == "start" && in.Execution != uuid.Nil && (fresh.Continuable == nil || *fresh.Continuable != in.Execution || fresh.State != view.State) {
 		return ticketView{}, fmt.Errorf("continuation changed; read context and history again before continuing")
@@ -589,10 +610,23 @@ func writeTicket(p profile, dir, native, action string, view ticketView, in remo
 	if out.Ticket == nil {
 		out.Ticket = fresh.Ticket
 	}
-	rememberExecution(dir, native, p, out)
-	next, readErr := readTicket(p, out.TicketKey)
+	next, readErr := readTicket(p, fresh.TicketKey)
 	if readErr != nil {
-		return ticketView{Response: out}, nil
+		if action == "report" || action == "complete" {
+			item, qerr := enqueueWrite(dir, native, p, action, fresh, in)
+			if qerr != nil {
+				return ticketView{}, fmt.Errorf("%s acknowledged but readback and queue failed; reconcile before retry: %w", action, qerr)
+			}
+			fresh.State = item.Status
+			return fresh, nil
+		}
+		return ticketView{}, fmt.Errorf("%s acknowledged, readback failed; check %s before further writes: %w", action, fresh.TicketKey, readErr)
+	}
+	if err := verifyReadback(action, fresh.Response, out, next.Response); err != nil {
+		return ticketView{}, err
+	}
+	if action == "start" || action == "report" {
+		rememberExecution(dir, native, p, next.Response)
 	}
 	return next, nil
 }
@@ -602,8 +636,11 @@ func refreshForWrite(p profile, view ticketView, confirm bool) (ticketView, erro
 	if err != nil {
 		return ticketView{}, err
 	}
-	if view.Assigned && !fresh.Assigned && fresh.Continuable == nil && fresh.State != "todo" && fresh.State != "backlog" {
-		return ticketView{}, fmt.Errorf("execution ownership changed; writes stopped")
+	if !sameID(fresh.Ticket, view.Ticket) || fresh.Device != view.Device || (view.Session != uuid.Nil && fresh.Session != view.Session) || !sameID(view.Execution, fresh.Execution) || view.Assigned != fresh.Assigned || view.State != fresh.State || fresh.ContextChanged {
+		return ticketView{}, fmt.Errorf("execution ownership or state changed; writes stopped")
+	}
+	if fresh.Version != view.Version && !confirm {
+		return ticketView{}, fmt.Errorf("ticket version changed; review before writing")
 	}
 	if view.Snapshot != nil && fresh.Snapshot != nil && *view.Snapshot != *fresh.Snapshot && !confirm {
 		return ticketView{}, fmt.Errorf("snapshot changed from %s to %s; review requirements and retry with --confirm", view.Snapshot, fresh.Snapshot)
@@ -620,7 +657,14 @@ func requirementStamp(view ticketView) string {
 }
 
 func workspaceReport(p profile, view ticketView) (json.RawMessage, error) {
-	root, _ := os.Getwd()
+	return checkedWorkspace(p, view, false)
+}
+
+func checkedWorkspace(p profile, view ticketView, resuming bool) (json.RawMessage, error) {
+	root, err := os.Getwd()
+	if err != nil {
+		return nil, err
+	}
 	if checkout, err := findCheckout(""); err == nil {
 		root = checkout.Root
 	}
@@ -641,6 +685,11 @@ func workspaceReport(p profile, view ticketView) (json.RawMessage, error) {
 	if json.Unmarshal(overview.Context, &ctx) != nil || ctx.Repository.ID <= 0 {
 		return nil, fmt.Errorf("code ticket needs a Hub repository binding")
 	}
+	name, err := repositoryName(overview)
+	origin, gitErr := gitOutput(root, "remote", "get-url", "origin")
+	if err != nil || gitErr != nil || !remoteMatches(origin, name) || overview.Session != view.Session || overview.Device != view.Device {
+		return nil, fmt.Errorf("checkout origin or session does not match the Hub repository binding")
+	}
 	branch, err := gitOutput(root, "rev-parse", "--abbrev-ref", "HEAD")
 	if err != nil {
 		return nil, fmt.Errorf("code ticket needs a git checkout")
@@ -649,7 +698,10 @@ func workspaceReport(p profile, view ticketView) (json.RawMessage, error) {
 	if err != nil {
 		return nil, err
 	}
-	dirtyOut, _ := gitOutput(root, "status", "--porcelain")
+	dirtyOut, err := gitOutput(root, "status", "--porcelain")
+	if err != nil {
+		return nil, fmt.Errorf("cannot verify checkout status: %w", err)
+	}
 	dirty := strings.TrimSpace(dirtyOut) != ""
 	target := view.Requirements.Ticket.Target
 	if target == "" {
@@ -662,7 +714,10 @@ func workspaceReport(p profile, view ticketView) (json.RawMessage, error) {
 	if want != "" && branch != want {
 		return nil, fmt.Errorf("checkout branch %s does not match ticket branch %s", branch, want)
 	}
-	if dirty {
+	if branch == target || branch == "HEAD" || branch == "" || target == "" {
+		return nil, fmt.Errorf("code work requires an independent branch and known target")
+	}
+	if dirty && !resuming {
 		return nil, fmt.Errorf("code ticket start requires a clean checkout")
 	}
 	return json.Marshal(map[string]any{
@@ -671,7 +726,7 @@ func workspaceReport(p profile, view ticketView) (json.RawMessage, error) {
 		"branch":        branch,
 		"target_branch": target,
 		"base_commit":   base,
-		"dirty":         false,
+		"dirty":         dirty,
 	})
 }
 
