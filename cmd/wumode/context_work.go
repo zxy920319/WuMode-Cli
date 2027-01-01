@@ -28,5 +28,5 @@ func readWork(req packRequest, project uuid.UUID, route projectAccess, call pack
 		}
 		results = append(results, r)
 	}
-	return pack.RenderWork(req.Keys, results, req.Budget)
+	return pack.RenderWork(req.Keys, results, req.Budget, pack.WorkReuse{})
 }

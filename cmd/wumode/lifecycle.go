@@ -24,9 +24,10 @@ type ticketView struct {
 }
 
 type ticketRequirements struct {
-	Ready  bool  `json:"ready"`
-	Leaf   *bool `json:"leaf"`
-	Ticket struct {
+	Inherited string `json:"inherited_target"`
+	Ready     bool   `json:"ready"`
+	Leaf      *bool  `json:"leaf"`
+	Ticket    struct {
 		Title      string   `json:"title"`
 		Type       string   `json:"type"`
 		Prepared   bool     `json:"prepared"`
@@ -60,6 +61,7 @@ type lifecycleFlags struct {
 	Summary  string
 	Evidence map[string]string
 	PR       int64
+	PullURL  string
 	Head     string
 	Result   string
 	Note     string
@@ -151,7 +153,13 @@ func parseLifecycle(args []string) (lifecycleFlags, error) {
 				if err != nil {
 					return flags, err
 				}
+				if flags.PR != 0 {
+					return flags, invalid
+				}
 				flags.PR = n
+				if strings.Contains(value, "/") {
+					flags.PullURL = strings.TrimSpace(value)
+				}
 			case "--head":
 				flags.Head = value
 			case "--result":
@@ -380,6 +388,11 @@ func doneTicket(p profile, dir, native string, flags lifecycleFlags, stdout io.W
 			return fmt.Errorf("hub unreachable and %s has no local execution", flags.Key)
 		}
 		view = offlineView(state)
+	}
+	if flags.Check || view.State != "done" && view.Assigned && view.Execution != nil {
+		if err := mergeFields(view, &flags, githubPull); err != nil {
+			return err
+		}
 	}
 	missing := missingCompletion(view, flags)
 	if flags.Check {
@@ -759,10 +772,10 @@ func missingCompletion(view ticketView, flags lifecycleFlags) []string {
 		if flags.PR <= 0 {
 			missing = append(missing, "merge.pr")
 		}
-		if flags.Head == "" {
+		if flags.PR > 0 && flags.Head == "" {
 			missing = append(missing, "merge.head")
 		}
-		if flags.Result == "" {
+		if flags.PR > 0 && flags.Result == "" {
 			missing = append(missing, "merge.result")
 		}
 	}

@@ -2,6 +2,7 @@ package contextpack
 
 import (
 	"encoding/json"
+	"fmt"
 	"strings"
 	"unicode/utf8"
 )
@@ -41,19 +42,22 @@ func workBlocks(blocks []Block) []Block {
 
 type WorkView struct {
 	// Tickets refer to the numbered common sources by index, starting at 1.
-	Shared  []string     `json:"shared,omitempty"`
-	Tickets []WorkTicket `json:"tickets"`
+	Ancestors []string     `json:"ancestors,omitempty"`
+	Shared    []string     `json:"shared,omitempty"`
+	Tickets   []WorkTicket `json:"tickets"`
 }
 type WorkTicket struct {
-	Key  string `json:"key"`
-	Uses []int  `json:"uses,omitempty"`
-	Text string `json:"text"`
+	Key          string `json:"key"`
+	Uses         []int  `json:"uses,omitempty"`
+	Text         string `json:"text"`
+	RulesPresent bool   `json:"rules_present,omitempty"`
+	RulesID      string `json:"rules_id,omitempty"`
 }
 
 // RenderWork accepts only fully verified results of one authorized read.
 // The private envelope stays with the caller for change detection. This
 // display is not a baseline receipt and cannot authorize a lifecycle write.
-func RenderWork(keys []string, results []Result, budget int) (WorkView, error) {
+func RenderWork(keys []string, results []Result, budget int, reuse WorkReuse) (WorkView, error) {
 	var view WorkView
 	if len(keys) == 0 || len(keys) != len(results) {
 		return view, Fail("invalid_input")
@@ -67,13 +71,15 @@ func RenderWork(keys []string, results []Result, budget int) (WorkView, error) {
 	}
 	keyFor := func(b Block) commonKey { return commonKey{b.ID, b.Kind, b.Authority, b.Group, b.State, b.Refs[0]} }
 	type entry struct {
-		text         string
 		count, index int
 	}
 	shared := map[commonKey]*entry{}
 	seen := map[string]bool{}
 	var commit string
-	for _, r := range results {
+	// Compare original source blocks before any display-only coalescing.
+	sources := map[commonKey]string{}
+	displays := make([][]Block, len(results))
+	for i, r := range results {
 		if r.Status != "complete" || r.Purpose != "work" || r.Mode != "full" || len(r.selected) == 0 || r.Basis.ProjectID != results[0].Basis.ProjectID || seen[r.Basis.TicketID] {
 			return WorkView{}, Fail("required_unavailable")
 		}
@@ -89,21 +95,44 @@ func RenderWork(keys []string, results []Result, budget int) (WorkView, error) {
 				continue
 			}
 			k := keyFor(b)
-			if e := shared[k]; e != nil {
-				if e.text != b.Text {
-					return WorkView{}, Fail("source_conflict")
-				}
-				e.count++
-			} else {
-				shared[k] = &entry{text: b.Text, count: 1}
+			if text, found := sources[k]; found && text != b.Text {
+				return WorkView{}, Fail("source_conflict")
 			}
+			sources[k] = b.Text
+		}
+		displays[i] = displayBlocks(r.selected)
+		for _, b := range displays[i] {
+			if !eligible(b) {
+				continue
+			}
+			k := keyFor(b)
+			if shared[k] == nil {
+				shared[k] = &entry{}
+			}
+			shared[k].count++
 		}
 	}
+	ancestorLabels := map[string]string{}
 	for i, r := range results {
-		ticket := WorkTicket{Key: keys[i]}
+		ticket := WorkTicket{Key: keys[i], RulesID: reuse.rulesID(r)}
+		ticket.RulesPresent = ticket.RulesID != "" && ticket.RulesID == reuse.Present
 		var local []string
-		for _, b := range r.selected {
-			line := renderLine(b)
+		for _, b := range displays[i] {
+			if ticket.RulesPresent && reusableRule(b) {
+				continue
+			}
+			label := b
+			if strings.HasPrefix(b.ID, "ancestor/") {
+				id, field, ok := strings.Cut(strings.TrimPrefix(b.ID, "ancestor/"), "/")
+				if ok && id != "" {
+					if ancestorLabels[id] == "" {
+						view.Ancestors = append(view.Ancestors, id)
+						ancestorLabels[id] = fmt.Sprint(len(view.Ancestors))
+					}
+					label.ID = "ancestor/" + ancestorLabels[id] + "/" + field
+				}
+			}
+			line := renderLine(label)
 			if eligible(b) {
 				k := keyFor(b)
 				line += " (v" + literal(k.ref.Version) + ")"

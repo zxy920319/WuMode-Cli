@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -56,6 +57,13 @@ func workCommand(args []string, dir, native string, out io.Writer) error {
 			return invalid
 		}
 	}
+	present := ""
+	if len(args) >= 2 && args[0] == "--present" {
+		present, args = args[1], args[2:]
+		if _, err := hex.DecodeString(present); err != nil || len(present) != 32 {
+			return invalid
+		}
+	}
 	if len(args) < 1 || len(args) > 16 {
 		return invalid
 	}
@@ -75,10 +83,10 @@ func workCommand(args []string, dir, native string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	return reviewWork(keys, route, call, p.openPackMemory(dir, route, time.Now().Add(15*time.Second)), out)
+	return reviewWork(keys, route, present, call, p.openPackMemory(dir, route, time.Now().Add(15*time.Second)), out)
 }
 
-func reviewWork(keys []string, route projectAccess, call packCall, mem memoryOpener, out io.Writer) error {
+func reviewWork(keys []string, route projectAccess, present string, call packCall, mem memoryOpener, out io.Writer) error {
 	data, _ := json.Marshal(summaryFields{"ticket_keys": keys, "purpose": "work"})
 	req, err := parsePackRequest(bytes.NewReader(data))
 	if err != nil {
@@ -172,7 +180,7 @@ func reviewWork(keys []string, route projectAccess, call packCall, mem memoryOpe
 		response["stopped"] = blocked
 	}
 	if len(accepted) > 0 {
-		work, err := pack.RenderWork(accepted, results, req.Budget)
+		work, err := pack.RenderWork(accepted, results, req.Budget, pack.WorkReuse{Scope: bindingDigest(route.Origin, who), Present: present})
 		if err != nil {
 			return err
 		}
