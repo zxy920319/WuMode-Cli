@@ -10,6 +10,7 @@ import (
 type WorkReuse struct {
 	Scope   string // bound by the caller to the current grant and session
 	Present string
+	Full    bool // explicit full review, never use a prior projection
 }
 
 func reusableRule(b Block) bool {
@@ -28,27 +29,40 @@ func reusableRule(b Block) bool {
 	return b.Authority == "policy" && b.Refs[0].Source == "hub"
 }
 
-func (u WorkReuse) rulesID(r Result) string {
-	if u.Scope == "" {
+// A single handle covers all accepted tickets, including mixed projections.
+// Fingerprint both the originals and the exact visible selection. A change to
+// the catalogue cannot reuse a handle minted under a previous selection.
+func (u WorkReuse) rulesID(results []Result, displays [][]Block) string {
+	if u.Scope == "" || u.Full {
 		return ""
 	}
-	var rules []Block
-	for _, b := range r.selected {
-		if reusableRule(b) {
-			// Ranks change with the number of ticket fields. Keep relative order.
-			b.Rank = 0
-			rules = append(rules, b)
+	var ids []string
+	for i, r := range results {
+		var rules []Block
+		var visible []string
+		for _, b := range r.selected {
+			if reusableRule(b) {
+				// Ranks change with the number of ticket fields. Keep relative order.
+				b.Rank = 0
+				rules = append(rules, b)
+			}
 		}
+		if len(rules) == 0 {
+			return ""
+		}
+		for _, b := range displays[i] {
+			if reusableRule(b) {
+				visible = append(visible, b.ID, b.Text)
+			}
+		}
+		b := r.Basis
+		data, err := json.Marshal([]any{"work-rules/2", u.Scope, b.ProjectID, b.CompilerVersion, b.PolicyVersion, b.MemorySnapshot, b.MemoryCommit, rules, visible})
+		if err != nil {
+			return ""
+		}
+		ids = append(ids, fingerprint(string(data)))
 	}
-	if len(rules) == 0 {
-		return ""
-	}
-	b := r.Basis
-	data, err := json.Marshal([]any{"work-rules/1", u.Scope, b.ProjectID, b.CompilerVersion, b.PolicyVersion, b.MemorySnapshot, b.MemoryCommit, rules})
-	if err != nil {
-		return ""
-	}
-	return fingerprint(string(data))[:32]
+	return fingerprint(strings.Join(ids, ""))[:32]
 }
 
 // Only coalesce identical fields of the same ticket revision. Keep both

@@ -7,21 +7,21 @@ import (
 
 func TestPresentRulesAreScopedAndAlwaysRechecked(t *testing.T) {
 	r := workFixture(t, "a", "1")
-	render := func(r Result, u WorkReuse) WorkTicket {
+	render := func(r Result, u WorkReuse) WorkView {
 		v, err := RenderWork([]string{"DEMO-a"}, []Result{r}, 4096, u)
 		if err != nil {
 			t.Fatal(err)
 		}
-		return v.Tickets[0]
+		return v
 	}
 	u := WorkReuse{Scope: "session"}
 	first := render(r, u)
-	if !strings.Contains(first.Text, "Shared restrictions") || first.RulesPresent || len(first.RulesID) != 32 {
+	if !strings.Contains(first.Tickets[0].Text, "Shared restrictions") || first.RulesPresent || len(first.RulesID) != 32 {
 		t.Fatal(first)
 	}
 	u.Present = first.RulesID
 	again := render(r, u)
-	if !again.RulesPresent || strings.Contains(again.Text, "Shared restrictions") || !strings.Contains(again.Text, "不得覆盖") || !strings.Contains(again.Text, "local requirement") {
+	if !again.RulesPresent || strings.Contains(again.Tickets[0].Text, "Shared restrictions") || !strings.Contains(again.Tickets[0].Text, "不得覆盖") || !strings.Contains(again.Tickets[0].Text, "local requirement") {
 		t.Fatal(again)
 	}
 	for _, change := range []func(*Result, *WorkReuse){
@@ -35,7 +35,7 @@ func TestPresentRulesAreScopedAndAlwaysRechecked(t *testing.T) {
 		updated, scope := r, u
 		change(&updated, &scope)
 		got := render(updated, scope)
-		if got.RulesPresent || !strings.Contains(got.Text, "Shared restrictions") {
+		if got.RulesPresent || !strings.Contains(got.Tickets[0].Text, "Shared restrictions") {
 			t.Fatal(got)
 		}
 	}
@@ -44,7 +44,7 @@ func TestPresentRulesAreScopedAndAlwaysRechecked(t *testing.T) {
 			r.selected[i].Text += " 最后一条不得交付"
 		}
 	}
-	if got := render(r, u); got.RulesPresent || !strings.Contains(got.Text, "不得交付") {
+	if got := render(r, u); got.RulesPresent || !strings.Contains(got.Tickets[0].Text, "不得交付") {
 		t.Fatal(got)
 	}
 	r.Status = "partial"

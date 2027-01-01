@@ -57,10 +57,14 @@ func workCommand(args []string, dir, native string, out io.Writer) error {
 			return invalid
 		}
 	}
-	present := ""
+	var reuse pack.WorkReuse
+	if len(args) > 0 && args[0] == "--full" {
+		reuse.Full = true
+		args = args[1:]
+	}
 	if len(args) >= 2 && args[0] == "--present" {
-		present, args = args[1], args[2:]
-		if _, err := hex.DecodeString(present); err != nil || len(present) != 32 {
+		reuse.Present, args = args[1], args[2:]
+		if _, err := hex.DecodeString(reuse.Present); reuse.Full || err != nil || len(reuse.Present) != 32 {
 			return invalid
 		}
 	}
@@ -83,10 +87,10 @@ func workCommand(args []string, dir, native string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	return reviewWork(keys, route, present, call, p.openPackMemory(dir, route, time.Now().Add(15*time.Second)), out)
+	return reviewWork(keys, route, reuse, call, p.openPackMemory(dir, route, time.Now().Add(15*time.Second)), out)
 }
 
-func reviewWork(keys []string, route projectAccess, present string, call packCall, mem memoryOpener, out io.Writer) error {
+func reviewWork(keys []string, route projectAccess, reuse pack.WorkReuse, call packCall, mem memoryOpener, out io.Writer) error {
 	data, _ := json.Marshal(summaryFields{"ticket_keys": keys, "purpose": "work"})
 	req, err := parsePackRequest(bytes.NewReader(data))
 	if err != nil {
@@ -180,7 +184,8 @@ func reviewWork(keys []string, route projectAccess, present string, call packCal
 		response["stopped"] = blocked
 	}
 	if len(accepted) > 0 {
-		work, err := pack.RenderWork(accepted, results, req.Budget, pack.WorkReuse{Scope: bindingDigest(route.Origin, who), Present: present})
+		reuse.Scope = bindingDigest(route.Origin, who)
+		work, err := pack.RenderWork(accepted, results, req.Budget, reuse)
 		if err != nil {
 			return err
 		}

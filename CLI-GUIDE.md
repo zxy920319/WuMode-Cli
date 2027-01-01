@@ -251,12 +251,19 @@ This read-only check shows stopped tickets separately and shares applicable
 requirements across the others. Read the text for holds, owners and exceptions.
 Only when allowed, run that ticket’s returned `start … --review …` command
 from its own working directory. A stale review requires a fresh read.
-If the complete rules from a previous `work` response are still visible in the
-same conversation, pass `work --present RULES_ID 676 677` with that response’s
-`rules_id`. Omit it on a fresh start, after compaction, or if any text was
-truncated. The client rereads all sources and access. A scope, content or
-version mismatch restores the full rules. Ticket requirements, ancestor
-exceptions, state and evidence always return. No baseline is saved.
+For recognized work, the client can defer unrelated procedures from reviewed
+publications. Ticket requirements, ancestor exceptions, state and evidence
+stay visible. If the task expands, a condition is ambiguous or a procedure
+is missing, read `wumode work --full 676 677` (or `work --project hub --full
+676 677`) before acting. This shows every verified rule for eligible tickets.
+It does not lift a hold, expand access or acknowledge a change.
+
+If the entire previous focused response is still visible in the same
+conversation, pass `work --present RULES_ID 676 677` using `review.rules_id`.
+One handle covers the batch in order. Never combine it with `--full`. Omit
+it on a fresh start, after compaction or after truncation. The client rereads
+all sources and access. A mismatch restores the applicable rules. Nothing
+is cached as authority. See [the read-only benchmark](docs/token-baseline.md#work-reads).
 
 Use `files get WI-007 shot.png --out review.png` to fetch an exact attachment
 from a ticket into a new local file under the current directory. Duplicate

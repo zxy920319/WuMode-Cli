@@ -4,10 +4,17 @@ import (
 	"bytes"
 	"encoding/json"
 	"github.com/google/uuid"
+	pack "github.com/zxy920319/WuMode-Cli/internal/core/contextpack"
 	"github.com/zxy920319/WuMode-Cli/internal/remote"
 	"strings"
 	"testing"
 )
+
+func TestFullReviewCannotAssertPriorRules(t *testing.T) {
+	if err := workCommand([]string{"--full", "--present", strings.Repeat("a", 32), "7"}, "", "", &bytes.Buffer{}); err != invalid {
+		t.Fatal(err)
+	}
+}
 
 func TestWorkStopsBeforeLoadingRules(t *testing.T) {
 	h := fixtureHub(t)
@@ -27,7 +34,7 @@ func TestWorkStopsBeforeLoadingRules(t *testing.T) {
 		return r, e
 	}
 	var buf bytes.Buffer
-	err := reviewWork([]string{"OLD-17", "OLD-18"}, projectAccess{Project: h.project}, "", call, nil, &buf)
+	err := reviewWork([]string{"OLD-17", "OLD-18"}, projectAccess{Project: h.project}, pack.WorkReuse{}, call, nil, &buf)
 	if err != packExit(7) || !strings.Contains(buf.String(), "Session F 暂缓") || !strings.Contains(buf.String(), "AC-2") || !strings.Contains(buf.String(), "OLD-18") || strings.Contains(buf.String(), "--review") {
 		t.Fatal(buf.String(), err)
 	}
@@ -57,23 +64,21 @@ func TestWorkPinsNextStart(t *testing.T) {
 		return r, e
 	}
 	var buf bytes.Buffer
-	err := reviewWork([]string{"OLD-17"}, projectAccess{Project: h.project}, "", call, nil, &buf)
+	err := reviewWork([]string{"OLD-17"}, projectAccess{Project: h.project}, pack.WorkReuse{}, call, nil, &buf)
 	if err != nil || strings.Contains(buf.String(), "--device") || !strings.Contains(buf.String(), "start OLD-17 --review "+reviewStamp(initial)) || !strings.Contains(buf.String(), "AC-2") {
 		t.Fatal(err, buf.String())
 	}
 	var first struct {
 		Review struct {
-			Tickets []struct {
-				RulesID string `json:"rules_id"`
-			}
+			RulesID string `json:"rules_id"`
 		}
 	}
-	if json.Unmarshal(buf.Bytes(), &first) != nil || len(first.Review.Tickets) != 1 || first.Review.Tickets[0].RulesID == "" {
+	if json.Unmarshal(buf.Bytes(), &first) != nil || first.Review.RulesID == "" {
 		t.Fatal("missing rule ID")
 	}
-	id := first.Review.Tickets[0].RulesID
+	id := first.Review.RulesID
 	buf.Reset()
-	if err := reviewWork([]string{"OLD-17"}, projectAccess{Project: h.project}, id, call, nil, &buf); err != nil || !strings.Contains(buf.String(), `"rules_present":true`) || !strings.Contains(buf.String(), "AC-2") {
+	if err := reviewWork([]string{"OLD-17"}, projectAccess{Project: h.project}, pack.WorkReuse{Present: id}, call, nil, &buf); err != nil || !strings.Contains(buf.String(), `"rules_present":true`) || !strings.Contains(buf.String(), "AC-2") {
 		t.Fatal("reuse", err, buf.String())
 	}
 	buf.Reset()
@@ -83,7 +88,7 @@ func TestWorkPinsNextStart(t *testing.T) {
 		}
 		return call(action, q)
 	}
-	if err := reviewWork([]string{"OLD-17"}, projectAccess{Project: h.project}, id, deny, nil, &buf); err == nil || buf.Len() != 0 {
+	if err := reviewWork([]string{"OLD-17"}, projectAccess{Project: h.project}, pack.WorkReuse{Present: id}, deny, nil, &buf); err == nil || buf.Len() != 0 {
 		t.Fatal("released after revocation")
 	}
 	explicit := projectAccess{Device: initial.Device, Project: h.project, Explicit: true}

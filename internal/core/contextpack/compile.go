@@ -101,6 +101,7 @@ func Compile(in Input, o Options) (Result, error) {
 		return Result{}, err
 	}
 	if o.Mode == "full" && o.Purpose == "work" {
+		r.workTopics = in.workTopics
 		if b.FactsRevision == "" || in.UnknownWrite {
 			return Result{}, Fail("required_unavailable")
 		}

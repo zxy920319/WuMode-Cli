@@ -29,6 +29,7 @@ type packView struct {
 	Ideas  *ideaPage  `json:"idea_background"`
 	Ticket struct {
 		Tags       json.RawMessage `json:"tags"`
+		Type       string          `json:"type"`
 		ID         uuid.UUID
 		Project    uuid.UUID `json:"project_id"`
 		Version    int64     `json:"task_version"`
@@ -91,6 +92,15 @@ func (v packView) projectMode(in *pack.Input, r remote.Response, pages Publicati
 		return pack.Fail("required_unavailable")
 	}
 	in.Basis.PublicationVersions = map[string]int64{}
+	if full {
+		var tags []string
+		if len(t.Tags) > 0 && json.Unmarshal(t.Tags, &tags) != nil {
+			// Don't infer a narrow scope from an unfamiliar classification.
+			in.RequireFullWorkRules()
+		} else {
+			in.IncludeWorkTopics(append(tags, t.Type)...)
+		}
+	}
 	gap := func(k, reason string) { in.Missing = append(in.Missing, pack.Gap{Kind: k, Reason: reason}) }
 	add := func(id, kind, text, authority, object, version string) {
 		if strings.TrimSpace(text) == "" {

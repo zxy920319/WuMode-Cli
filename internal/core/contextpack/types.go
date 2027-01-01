@@ -40,6 +40,7 @@ type Gap struct {
 	Reason string `json:"reason"`
 }
 type Input struct {
+	workTopics                            workTopic
 	TicketKey                             string
 	Basis                                 Basis
 	Blocks                                []Block
@@ -56,6 +57,7 @@ type Metering struct {
 	Budget int `json:"budget_units"`
 }
 type Result struct {
+	workTopics   workTopic
 	selected     []Block          // The same authorized selection, excluded from the wire contract.
 	Schema       string           `json:"schema"`
 	Mode         string           `json:"mode"`

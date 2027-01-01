@@ -3,6 +3,7 @@ package contextpack
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -41,17 +42,18 @@ func workBlocks(blocks []Block) []Block {
 }
 
 type WorkView struct {
+	RulesPresent bool   `json:"rules_present,omitempty"`
+	RulesID      string `json:"rules_id,omitempty"`
+	Expand       string `json:"expand,omitempty"`
 	// Tickets refer to the numbered common sources by index, starting at 1.
 	Ancestors []string     `json:"ancestors,omitempty"`
 	Shared    []string     `json:"shared,omitempty"`
 	Tickets   []WorkTicket `json:"tickets"`
 }
 type WorkTicket struct {
-	Key          string `json:"key"`
-	Uses         []int  `json:"uses,omitempty"`
-	Text         string `json:"text"`
-	RulesPresent bool   `json:"rules_present,omitempty"`
-	RulesID      string `json:"rules_id,omitempty"`
+	Key  string `json:"key"`
+	Uses []int  `json:"uses,omitempty"`
+	Text string `json:"text"`
 }
 
 // RenderWork accepts only fully verified results of one authorized read.
@@ -65,11 +67,14 @@ func RenderWork(keys []string, results []Result, budget int, reuse WorkReuse) (W
 	type commonKey struct {
 		id, kind, authority, group, state string
 		ref                               SourceRef
+		text                              string
 	}
 	eligible := func(b Block) bool {
 		return len(b.Refs) == 1 && (b.Kind == "instruction" || b.Kind == "spec" || b.Kind == "charter" || strings.HasPrefix(b.ID, "ancestor/"))
 	}
-	keyFor := func(b Block) commonKey { return commonKey{b.ID, b.Kind, b.Authority, b.Group, b.State, b.Refs[0]} }
+	keyFor := func(b Block) commonKey {
+		return commonKey{b.ID, b.Kind, b.Authority, b.Group, b.State, b.Refs[0], b.Text}
+	}
 	type entry struct {
 		count, index int
 	}
@@ -79,6 +84,7 @@ func RenderWork(keys []string, results []Result, budget int, reuse WorkReuse) (W
 	// Compare original source blocks before any display-only coalescing.
 	sources := map[commonKey]string{}
 	displays := make([][]Block, len(results))
+	topics := make([]workTopic, len(results))
 	for i, r := range results {
 		if r.Status != "complete" || r.Purpose != "work" || r.Mode != "full" || len(r.selected) == 0 || r.Basis.ProjectID != results[0].Basis.ProjectID || seen[r.Basis.TicketID] {
 			return WorkView{}, Fail("required_unavailable")
@@ -95,12 +101,40 @@ func RenderWork(keys []string, results []Result, budget int, reuse WorkReuse) (W
 				continue
 			}
 			k := keyFor(b)
+			k.text = "" // compare the entire source, before any projection
 			if text, found := sources[k]; found && text != b.Text {
 				return WorkView{}, Fail("source_conflict")
 			}
 			sources[k] = b.Text
 		}
-		displays[i] = displayBlocks(r.selected)
+		topics[i] = allTopics
+		if !reuse.Full && len(results) <= 64 {
+			topics[i] = taskTopics(r.selected) | r.workTopics
+		}
+	}
+	for i, r := range results {
+		view.Tickets = append(view.Tickets, WorkTicket{Key: keys[i]})
+		for _, b := range displayBlocks(r.selected) {
+			if book, ok := bookFor(b); ok && topics[i] != allTopics {
+				parts := book.project(b, topics[i], topics)
+				if len(parts) != 1 || parts[0].Text != b.Text {
+					view.Expand = "专项规则按票加载。范围变化或不明确时用 work --full 加原票号复核。"
+				}
+				displays[i] = append(displays[i], parts...)
+			} else {
+				displays[i] = append(displays[i], b)
+			}
+		}
+	}
+	view.RulesID = reuse.rulesID(results, displays)
+	view.RulesPresent = view.RulesID != "" && view.RulesID == reuse.Present
+	if view.RulesPresent {
+		view.Expand = ""
+	}
+	for i := range displays {
+		if view.RulesPresent {
+			displays[i] = slices.DeleteFunc(displays[i], reusableRule)
+		}
 		for _, b := range displays[i] {
 			if !eligible(b) {
 				continue
@@ -113,14 +147,10 @@ func RenderWork(keys []string, results []Result, budget int, reuse WorkReuse) (W
 		}
 	}
 	ancestorLabels := map[string]string{}
-	for i, r := range results {
-		ticket := WorkTicket{Key: keys[i], RulesID: reuse.rulesID(r)}
-		ticket.RulesPresent = ticket.RulesID != "" && ticket.RulesID == reuse.Present
+	for i := range results {
+		ticket := &view.Tickets[i]
 		var local []string
 		for _, b := range displays[i] {
-			if ticket.RulesPresent && reusableRule(b) {
-				continue
-			}
 			label := b
 			if strings.HasPrefix(b.ID, "ancestor/") {
 				id, field, ok := strings.Cut(strings.TrimPrefix(b.ID, "ancestor/"), "/")
@@ -149,7 +179,6 @@ func RenderWork(keys []string, results []Result, budget int, reuse WorkReuse) (W
 			local = append(local, line)
 		}
 		ticket.Text = strings.Join(local, "\n")
-		view.Tickets = append(view.Tickets, ticket)
 	}
 	raw, err := json.Marshal(view)
 	if err != nil {
