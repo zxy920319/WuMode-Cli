@@ -40,7 +40,8 @@ type Gap struct {
 	Reason string `json:"reason"`
 }
 type Input struct {
-	workTopics                            workTopic
+	Labels                                []string `json:"-"`
+	UnclearLabels                         bool     `json:"-"`
 	TicketKey                             string
 	Basis                                 Basis
 	Blocks                                []Block
@@ -57,21 +58,22 @@ type Metering struct {
 	Budget int `json:"budget_units"`
 }
 type Result struct {
-	workTopics   workTopic
-	selected     []Block          // The same authorized selection, excluded from the wire contract.
-	Schema       string           `json:"schema"`
-	Mode         string           `json:"mode"`
-	Purpose      string           `json:"purpose"`
-	Status       string           `json:"status"`
-	Basis        Basis            `json:"basis"`
-	Payload      any              `json:"payload"`
-	Citations    map[string][]int `json:"citations"`
-	Sources      []SourceRef      `json:"sources"`
-	Missing      []Gap            `json:"missing"`
-	Conflicts    []Gap            `json:"conflicts"`
-	Omitted      []string         `json:"omitted"`
-	Metering     Metering         `json:"metering"`
-	Restrictions []string         `json:"restrictions"`
-	Advice       string           `json:"advice,omitempty"`
-	ContentID    string           `json:"content_id,omitempty"`
+	labels        []string
+	unclearLabels bool
+	selected      []Block          // The same authorized selection, excluded from the wire contract.
+	Schema        string           `json:"schema"`
+	Mode          string           `json:"mode"`
+	Purpose       string           `json:"purpose"`
+	Status        string           `json:"status"`
+	Basis         Basis            `json:"basis"`
+	Payload       any              `json:"payload"`
+	Citations     map[string][]int `json:"citations"`
+	Sources       []SourceRef      `json:"sources"`
+	Missing       []Gap            `json:"missing"`
+	Conflicts     []Gap            `json:"conflicts"`
+	Omitted       []string         `json:"omitted"`
+	Metering      Metering         `json:"metering"`
+	Restrictions  []string         `json:"restrictions"`
+	Advice        string           `json:"advice,omitempty"`
+	ContentID     string           `json:"content_id,omitempty"`
 }

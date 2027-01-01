@@ -28,7 +28,9 @@ def facts(reply, include_rules=True):
             for line in lines:
                 if RULE.match(line):
                     sources.add((line.split("]", 1)[0], line.rsplit(" (v", 1)[-1]))
-                    sources.update(re.findall(r"(?<!\w)P(?:0[1-9]|1[0-4])\b", line))
+                    # Preserve numbered rule identifiers without assuming a
+                    # particular document's prefix or an upper bound.
+                    sources.update(re.findall(r"(?<![\w-])[A-Z]{1,6}-?\d+(?![\w-])", line))
         tickets.append((ticket["key"], Counter(s for s in lines if not RULE.match(s)), sources))
     return (reply.get("stopped"), reply.get("after_review_if_allowed"),
             review.get("ancestors"), tickets)

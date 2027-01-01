@@ -84,8 +84,7 @@ func RenderWork(keys []string, results []Result, budget int, reuse WorkReuse) (W
 	// Compare original source blocks before any display-only coalescing.
 	sources := map[commonKey]string{}
 	displays := make([][]Block, len(results))
-	topics := make([]workTopic, len(results))
-	for i, r := range results {
+	for _, r := range results {
 		if r.Status != "complete" || r.Purpose != "work" || r.Mode != "full" || len(r.selected) == 0 || r.Basis.ProjectID != results[0].Basis.ProjectID || seen[r.Basis.TicketID] {
 			return WorkView{}, Fail("required_unavailable")
 		}
@@ -107,24 +106,13 @@ func RenderWork(keys []string, results []Result, budget int, reuse WorkReuse) (W
 			}
 			sources[k] = b.Text
 		}
-		topics[i] = allTopics
-		if !reuse.Full && len(results) <= 64 {
-			topics[i] = taskTopics(r.selected) | r.workTopics
-		}
 	}
 	for i, r := range results {
 		view.Tickets = append(view.Tickets, WorkTicket{Key: keys[i]})
-		for _, b := range displayBlocks(r.selected) {
-			if book, ok := bookFor(b); ok && topics[i] != allTopics {
-				parts := book.project(b, topics[i], topics)
-				if len(parts) != 1 || parts[0].Text != b.Text {
-					view.Expand = "专项规则按票加载。范围变化或不明确时用 work --full 加原票号复核。"
-				}
-				displays[i] = append(displays[i], parts...)
-			} else {
-				displays[i] = append(displays[i], b)
-			}
-		}
+		displays[i] = displayBlocks(r.selected)
+	}
+	if !reuse.Full && focusSections(results, displays) {
+		view.Expand = "按票选节。范围变化或不明确时用 work --full 加原票号复核。"
 	}
 	view.RulesID = reuse.rulesID(results, displays)
 	view.RulesPresent = view.RulesID != "" && view.RulesID == reuse.Present

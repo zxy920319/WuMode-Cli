@@ -96,9 +96,9 @@ func (v packView) projectMode(in *pack.Input, r remote.Response, pages Publicati
 		var tags []string
 		if len(t.Tags) > 0 && json.Unmarshal(t.Tags, &tags) != nil {
 			// Don't infer a narrow scope from an unfamiliar classification.
-			in.RequireFullWorkRules()
+			in.UnclearLabels = true
 		} else {
-			in.IncludeWorkTopics(append(tags, t.Type)...)
+			in.Labels = append(tags, t.Type)
 		}
 	}
 	gap := func(k, reason string) { in.Missing = append(in.Missing, pack.Gap{Kind: k, Reason: reason}) }

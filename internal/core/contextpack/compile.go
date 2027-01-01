@@ -101,7 +101,7 @@ func Compile(in Input, o Options) (Result, error) {
 		return Result{}, err
 	}
 	if o.Mode == "full" && o.Purpose == "work" {
-		r.workTopics = in.workTopics
+		r.labels, r.unclearLabels = slices.Clone(in.Labels), in.UnclearLabels
 		if b.FactsRevision == "" || in.UnknownWrite {
 			return Result{}, Fail("required_unavailable")
 		}
