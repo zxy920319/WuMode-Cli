@@ -103,7 +103,7 @@ Use the first real command to start a count, for example
 replacement `--turn ID` and the cumulative footer on stderr. Put that
 latest prefix immediately after `wumode` on the next call in this reply.
 Keep stdout, exit codes and error handling as usual. Copy only the final
-`WuMode · 本轮上下文 N 字符` line to the end of the user-facing reply.
+footer line (for example, `WuMode · 本轮提供 3,428 个字符`) to the end of the user-facing reply.
 Skip it if any calls went unmeasured. Start fresh for each new request.
 
 For parallel commands, give each the same parent ID. If starting in
