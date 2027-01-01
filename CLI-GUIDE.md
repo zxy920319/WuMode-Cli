@@ -253,6 +253,9 @@ Only when allowed, run that ticket’s returned `start … --review …` command
 from its own working directory. A stale review requires a fresh read.
 The client uses ordinary Markdown headings and the current ticket to defer
 unrelated sections. No document registration or topic labels are needed.
+Identical standalone paragraphs in different rules can share a numbered
+`【同文N】` marker. Read the marked text in each original scope, including
+its local exceptions. Use `--full` for the unshared wording.
 Ticket requirements, ancestor exceptions, state and evidence
 stay visible. If the task expands, a condition is ambiguous or a procedure
 is missing, read `wumode work --full 676 677` (or `work --project hub --full

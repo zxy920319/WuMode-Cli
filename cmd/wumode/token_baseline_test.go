@@ -96,7 +96,8 @@ func TestTokenSamples(t *testing.T) {
 func emitWorkSamples(t *testing.T, emit func(string, []byte)) {
 	t.Helper()
 	const budget = 64000
-	makeTicket := func(key, goal string, noise int) pack.Result {
+	const common = "Always check the record against the original before approving a replacement. Preserve the previous version and the signed review until the owner confirms receipt."
+	makeTicket := func(key, goal string, noise int, overlap bool) pack.Result {
 		t.Helper()
 		in := pack.Input{TicketKey: key, Basis: pack.Basis{
 			ProjectID: "demo", TicketID: key, State: "in_progress", RowVersion: 3,
@@ -117,12 +118,28 @@ func emitWorkSamples(t *testing.T, emit func(string, []byte)) {
 		}
 		body += "## Amendment\n例外：未经确认不得覆盖原件。"
 		add("spec/studio", "spec", "studio", "policy", body)
+		if overlap {
+			add("instruction/project", "instruction", "project", "policy", "Project\n\n"+common)
+			add("spec/archive", "spec", "archive", "policy", "Archive\n\n"+common+"\n\nException for returns.")
+		}
 		r, err := pack.Compile(in, pack.Options{Purpose: "work", Mode: "full", Budget: budget})
 		if err != nil {
 			t.Fatal(err)
 		}
 		return r
 	}
+	// A separate cold read measures the cost of duplicate text across sources.
+	// The rendered reference may vary, but neither source nor the exception may vanish.
+	overlap, err := pack.RenderWork([]string{"DEMO-1"}, []pack.Result{makeTicket("DEMO-1", "Mosaics", 1, true)}, budget, pack.WorkReuse{Scope: "synthetic"})
+	if err != nil || len(overlap.Tickets) != 1 {
+		t.Fatal("invalid overlapping sources", err)
+	}
+	for _, required := range []string{common, "instruction/project", "spec/archive", "Exception for returns.", "Verify DEMO-1 offline"} {
+		if !strings.Contains(overlap.Tickets[0].Text, required) {
+			t.Fatal("missing", required)
+		}
+	}
+	emit("work-overlap", wireJSON(overlap))
 	for _, tc := range []struct {
 		name         string
 		noise, count int
@@ -130,9 +147,9 @@ func emitWorkSamples(t *testing.T, emit func(string, []byte)) {
 		{"work", 1, 1}, {"work-noise", 10, 1}, {"work-pair", 10, 2},
 	} {
 		keys := []string{"DEMO-1", "DEMO-2"}[:tc.count]
-		results := []pack.Result{makeTicket(keys[0], "Mosaics", tc.noise)}
+		results := []pack.Result{makeTicket(keys[0], "Mosaics", tc.noise, false)}
 		if tc.count == 2 {
-			results = append(results, makeTicket(keys[1], "Ceramics", tc.noise))
+			results = append(results, makeTicket(keys[1], "Ceramics", tc.noise, false))
 		}
 		opt := pack.WorkReuse{Scope: "synthetic"}
 		for _, suffix := range []string{"", "-replay"} {

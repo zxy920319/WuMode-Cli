@@ -11,7 +11,10 @@ The PR job checks out its exact base commit and measures both trees with
 the same Go fixture, Python counter and tokenizer. It compares each skill
 entry and metadata block, response and focused workflow separately. It
 includes cold and repeated work for a single ticket, tenfold irrelevant
-growth and a mixed pair. Any increase fails. A reduction passes only if
+growth and a mixed pair. A separate cold read checks repeated paragraphs
+across publications. Writing adds decisions and planning to the task skill.
+Execution adds the execution guide and one work read to that skill.
+Any increase fails. A reduction passes only if
 the facts, permissions, exceptions and replay checks still pass. Printed
 rows show base, candidate and signed delta. A change to an unrelated
 reference manual does not by itself increase a normal workflow budget.

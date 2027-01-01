@@ -1,54 +1,23 @@
 <!-- topic planning -->
 ## Plan from the user's Goal
 
-Goal is optional. A user can capture a ticket with just a title. When creating,
-splitting or preparing a ticket, record the expected outcome in Goal when the
-request or agreed scope makes it clear. Preserve the user's words and source.
-For a child, describe its specific contribution to the parent goal. Reuse a
-valid goal reference where appropriate. Keep the solution, steps, AC and
-Definition of Done in the agent's plan. If the outcome is unclear, leave Goal empty.
-Never invent requirements or overwrite an existing goal.
+Goal is optional. A title can capture an idea. When clear, record the expected outcome and source. Otherwise leave Goal empty. Never invent or overwrite it. Each child adds its specific contribution. Cite accessible upstream decisions and revisions (`guide decisions`).
 
-Reuse the description and Plan where needed. A single sentence can suffice.
-Define scope and exclusions, the simplest viable solution and observable AC.
-Inherit project requirements. The Definition of Done states what the user
-can do and where to stop. Neither the plan nor passing its AC can override
-the Goal. Verify as the agent by default. Preserve explicit human acceptance.
+Keep scope, exclusions, exceptions, method and observable acceptance in the plan. Avoid duplicating scope in the description or describing enforced protocol steps. The Definition of Done states what the user can do and where to stop. Passing checks cannot override the Goal. Verify by default. Preserve explicit human acceptance.
 
-Before starting, check dependencies, grants and Delivery. For each material
-gap identify the responsible party and next action. Distinguish required
-access from a chosen method. Compare alternatives only when useful.
+Check dependencies, grants and Delivery. For material gaps give the owner and next step. Review the actual goal with ticket-rubric when available. Send only evidenced gaps and minimal corrections to write-ticket via ticket-workflow. No new scores or approvals.
 
-Example #138: "Modify my NAS image and return it to me." Reuse the attachment
-flow. On the agreed deployment, read an authorized image, edit it and retrieve
-the returned file with user-equivalent access. Record the deployed version,
-environment and observed change. Attachment visibility alone proves neither
-return nor personal acceptance. If retrieval fails, report the gap and fix it.
-Stop once the round trip and agreed checks pass. Skip a general file manager.
+- Could all checks pass yet miss the outcome? Verify every promise in the intended environment.
+- Example #138: return an edited image. Confirm retrieval with user-equivalent access and record the deployed version and change. Seeing an attachment proves neither retrieval nor personal acceptance.
+- Drop unrelated additions. Retain security, migrations and tests. Compare risk, cost and timing against reusing existing features.
 
-## Review a proposed solution against the Goal
+Adapt methods within authority. Only explicit user decisions can reduce scope or standards, replace evidence, remove human acceptance or waive requirements. “Continue” grants none. Preserve source, reason and version. Never demand a form.
 
-Use the original request and current decisions as the baseline. When available,
-use ticket-rubric for readiness and hand only evidenced gaps and the smallest
-correction back to write-ticket via ticket-workflow. Apply four questions
-without adding scores, required fields or approvals. For a simple change,
-report only material findings. Treat the proposal as a hypothesis.
+## Record or prepare
 
-- Correctness: could the plan pass its AC yet solve the wrong problem?
-  Seeing an attachment does not prove the user can retrieve the edit.
-- Completeness: trace each promised outcome to a check in the intended
-  environment. Identify missing steps, access or proof.
-- Necessity: remove an addition mentally. If nothing agreed breaks, defer
-  independent features. A due date does not authorize a notification platform.
-  Preserve necessary security checks, migrations and tests.
-- Appropriateness: compare cost, risk, timing and reuse. Prefer an existing
-  date picker when it fits. Explain why a new component is needed otherwise.
+Use the backlog payload in the task entry. For `ticket edit` send object_id, row_version, fresh request_id and changes. For `ticket move` supply the same IDs and version with a same-project parent UUID or null for root. Verify parent and state. For confirmation_required see `guide move`.
 
-Changing an implementation within authority is fine. Reducing scope, lowering
-standards, replacing agreed evidence, dropping human acceptance or waiving
-a requirement needs an explicit user decision. "Continue" grants none of
-these. Preserve the source, rationale and applicable version. Never invent
-a reason or ask the owner to fill out a form to end work.
+`wumode start --new "<title>"` creates a draft. Review with ticket-rubric. Pipe only supported description, criteria and optional scope / out_of_scope to `wumode prepare <key>`. Resolve gaps and review with `work` before starting.
 
 <!-- topic requirements -->
 ## Recheck changed requirements before merge or deployment
@@ -190,34 +159,9 @@ or session needs a new full read.
 <!-- topic execution -->
 ## Hub
 
-For a backlog item use `ticket create` with {"object_id":"NEW_UUID","request_id":"NEW_UUID","title":"Review","state":"backlog"}. Optional parent is a same-project ticket UUID. Use `ticket edit` with object_id, current row_version, a new request_id and changed fields. Use `ticket move` with those IDs, version and parent (null for root). Check the returned parent and state. A confirmation_required response needs separate review via `guide move`.
+For authorized work run `wumode work NUMBER...` (or `work --project SLUG NUMBER...`). Review text for restrictions and exceptions. Use `--full` if unclear. Only with the entire prior review still visible may you pass `--present RULES_ID`. Follow the returned action from each isolated checkout. Verify active execution before changes. A hold, stale review or missing source needs resolution first. Do not start Deck-managed work.
 
-Start with brief, next and context for the selected ticket. Prefer history with
-{"object_id":"<uuid>","history_page":"index"} for revision metadata or
-"revisions" for bodies. Pass context.next_before_revision as before_revision
-until null. Use exact_revision for one version. For {"history_page":"sessions"}
-pass next_after_session as after_session until null. Check the published revision. Read current instructions,
-specs, parent constraints, dependencies and context. Respect direct work
-without inventing tickets. For planning changes verify operation-specific
-permissions, use a fresh request_id and read back the object and parent.
-
-Pass one JSON object on stdin. For context provide ticket_id. For claim include
-the same ticket_id plus snapshot_id and row_version from context and a fresh
-request_id UUID. Claim only establishes assignment. Use start with updated
-row_version, a new request_id and a nonempty workspace_report after checking
-the workspace. Confirm the active execution before modifying files. Use report
-with ticket_id, snapshot_id, execution_id, current row_version, summary and a
-new request_id. Progress does not close work. Retry uncertain writes with the
-original ID and payload. On conflict reread context. On revoked access stop.
-
-For a new general ticket, `wumode start --new "<title>"` creates a draft, not a
-started execution. Read the bundled `ticket-rubric` skill and review the draft.
-When the requirements are clear, pipe one JSON object to
-`wumode prepare <key>` with `description`, `criteria`, and optional `scope` /
-`out_of_scope`. Prepare only the evidence-backed ticket-rubric result; do not
-invent requirements for a real product question. If prepare reports
-`ready: true`, run `wumode start <key>`; otherwise reconcile the reported gap
-or ask the owner.
+Use `guide requirements` on change, `guide resume` for handoff, `guide recovery` for uncertain writes and `guide delivery` at delivery. Report material progress only. Respect direct work without inventing tickets.
 
 <!-- topic resume -->
 If an existing ticket has continuable_execution_id and the user asks to

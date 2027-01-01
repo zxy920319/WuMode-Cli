@@ -1,4 +1,4 @@
-## Pick only the method needed
+## Decisions and writing
 
 For a lookup use `brief`. For a decision, verify current sources and permissions. Select one topic with `wumode guide TOPIC`.
 
@@ -6,4 +6,4 @@ For a lookup use `brief`. For a decision, verify current sources and permissions
 - Project direction, priority, ticket contribution or acceptance → `project-goals`.
 - Disputed prediction, experiment or retrospective → `empirical-research`.
 
-Preserve the chosen constraint, measurable outcome and evidence in the current task. Follow another topic only if needed. For consequential unanswered choices use `guide clarify`. If unavailable, check published Instructions and the ticket. Keep proposals separate from approval.
+When writing, put each decision at its narrowest useful scope. Charter for shared principles, Instructions for project exceptions, Spec for outcomes and limits, ticket for its contribution and observable acceptance. Cite an accessible source and revision instead of copying it. Keep local conditions, prohibitions, evidence and exceptions explicit. State what the user can verify. Omit steps the system enforces. Preserve history and unresolved conflicts. A proposal grants no approval. For consequential gaps use `guide clarify`.

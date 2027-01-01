@@ -148,6 +148,8 @@ def measure(replies, root=ROOT):
     totals = {name: sum(costs[k] if k in costs else raw[k] for k in parts)
               for name, parts in SCENARIOS.items()}
     focused = {
+        "writing": skills["wumode-tasks"] + topics["decisions"] + topics["planning"],
+        "execution": skills["wumode-tasks"] + topics["execution"] + raw["work"],
         "locate": totals["locate"],
         "handoff": skills["wumode-tasks"] + topics["handoff"] + raw["capabilities"] + raw["preview"],
         "interrupted": skills["wumode-tasks"] + topics["recovery"] + raw["capabilities"] + raw["conflict"],
