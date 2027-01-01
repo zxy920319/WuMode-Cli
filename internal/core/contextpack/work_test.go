@@ -30,7 +30,7 @@ func workFixture(t *testing.T, id, revision string) Result {
 func TestWorkSourcesAndScope(t *testing.T) {
 	results := []Result{workFixture(t, "1", "2"), workFixture(t, "2", "2"), workFixture(t, "3", "3")}
 	keys := []string{"DEMO-1", "DEMO-2", "DEMO-3"}
-	view, err := RenderWork(keys, results, 4096)
+	view, err := RenderWork(keys, results, 4096, WorkReuse{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,17 +39,17 @@ func TestWorkSourcesAndScope(t *testing.T) {
 	if strings.Count(text, "Shared restrictions") != 2 || strings.Count(text, "不得覆盖") != 1 || strings.Count(text, "local requirement") != 3 || strings.Contains(text, "noise") || strings.Contains(text, "handoff/") || strings.Contains(text, "snapshot_id") || len(view.Tickets[2].Uses) != 1 || len(view.Tickets[0].Uses) != 2 {
 		t.Fatal(text)
 	}
-	if _, err := RenderWork(keys, results, len([]rune(text))); err == nil || err.Error() != "budget_required" {
+	if _, err := RenderWork(keys, results, len([]rune(text)), WorkReuse{}); err == nil || err.Error() != "budget_required" {
 		t.Fatal(err)
 	}
 	results[2].Basis.ProjectID = "different"
-	if _, err := RenderWork(keys, results, 4096); err == nil {
+	if _, err := RenderWork(keys, results, 4096, WorkReuse{}); err == nil {
 		t.Fatal("cross-project output")
 	}
 	results[2].Basis.ProjectID = results[0].Basis.ProjectID
 	results[2].Basis.MemoryCommit = "v2"
 	results[1].Basis.MemoryCommit = "v1"
-	if _, err := RenderWork(keys, results, 4096); err == nil {
+	if _, err := RenderWork(keys, results, 4096, WorkReuse{}); err == nil {
 		t.Fatal("mixed charter versions")
 	}
 }

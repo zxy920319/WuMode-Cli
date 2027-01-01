@@ -720,12 +720,16 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 		return save(path, p)
 	}
 	sizeOnly := len(args) == 2 && action == "complete" && args[1] == "--check-size"
-	if len(args) != 1 && action != "setup" && !sizeOnly {
+	fileGet := action == "files" && len(args) > 1 && args[1] == "get"
+	if len(args) != 1 && action != "setup" && !sizeOnly && !fileGet {
 		return invalid
 	}
 	p, err := threadProfile(dir, native)
 	if err != nil || p.Native != native {
 		return invalid
+	}
+	if fileGet {
+		return getTicketFile(p.Project, device, p.call, args[1:], stdout)
 	}
 	if action == "desktop-dispatch" || action == "desktop-status" || action == "desktop-cancel" {
 		return p.desktopExchange(strings.TrimPrefix(action, "desktop-"), uuid.Nil, stdin, stdout)

@@ -27,7 +27,7 @@ func TestWorkStopsBeforeLoadingRules(t *testing.T) {
 		return r, e
 	}
 	var buf bytes.Buffer
-	err := reviewWork([]string{"OLD-17", "OLD-18"}, projectAccess{Project: h.project}, call, nil, &buf)
+	err := reviewWork([]string{"OLD-17", "OLD-18"}, projectAccess{Project: h.project}, "", call, nil, &buf)
 	if err != packExit(7) || !strings.Contains(buf.String(), "Session F 暂缓") || !strings.Contains(buf.String(), "AC-2") || !strings.Contains(buf.String(), "OLD-18") || strings.Contains(buf.String(), "--review") {
 		t.Fatal(buf.String(), err)
 	}
@@ -57,9 +57,34 @@ func TestWorkPinsNextStart(t *testing.T) {
 		return r, e
 	}
 	var buf bytes.Buffer
-	err := reviewWork([]string{"OLD-17"}, projectAccess{Project: h.project}, call, nil, &buf)
+	err := reviewWork([]string{"OLD-17"}, projectAccess{Project: h.project}, "", call, nil, &buf)
 	if err != nil || strings.Contains(buf.String(), "--device") || !strings.Contains(buf.String(), "start OLD-17 --review "+reviewStamp(initial)) || !strings.Contains(buf.String(), "AC-2") {
 		t.Fatal(err, buf.String())
+	}
+	var first struct {
+		Review struct {
+			Tickets []struct {
+				RulesID string `json:"rules_id"`
+			}
+		}
+	}
+	if json.Unmarshal(buf.Bytes(), &first) != nil || len(first.Review.Tickets) != 1 || first.Review.Tickets[0].RulesID == "" {
+		t.Fatal("missing rule ID")
+	}
+	id := first.Review.Tickets[0].RulesID
+	buf.Reset()
+	if err := reviewWork([]string{"OLD-17"}, projectAccess{Project: h.project}, id, call, nil, &buf); err != nil || !strings.Contains(buf.String(), `"rules_present":true`) || !strings.Contains(buf.String(), "AC-2") {
+		t.Fatal("reuse", err, buf.String())
+	}
+	buf.Reset()
+	deny := func(action string, q remote.Request) (remote.Response, error) {
+		if action == "context" {
+			return remote.Response{}, coreHTTPError(403)
+		}
+		return call(action, q)
+	}
+	if err := reviewWork([]string{"OLD-17"}, projectAccess{Project: h.project}, id, deny, nil, &buf); err == nil || buf.Len() != 0 {
+		t.Fatal("released after revocation")
 	}
 	explicit := projectAccess{Device: initial.Device, Project: h.project, Explicit: true}
 	if !strings.HasPrefix(reviewedStart(explicit, "OLD-17", initial), "wumode --device "+initial.Device.String()+" --project "+h.project.String()+" start OLD-17 --review ") {

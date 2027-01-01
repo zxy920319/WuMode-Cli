@@ -68,7 +68,7 @@ func TestMissingCompletionDoesNotInventEvidence(t *testing.T) {
 		Text     string `json:"text"`
 	}{{ID: "AC-1", Required: true, Text: "works"}}
 	missing := missingCompletion(view, lifecycleFlags{Evidence: map[string]string{}})
-	if len(missing) < 6 {
+	if len(missing) != 6 || missing[5] != "merge.pr" {
 		t.Fatalf("missing=%v", missing)
 	}
 }

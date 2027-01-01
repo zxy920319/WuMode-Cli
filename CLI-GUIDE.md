@@ -251,7 +251,23 @@ This read-only check shows stopped tickets separately and shares applicable
 requirements across the others. Read the text for holds, owners and exceptions.
 Only when allowed, run that ticket’s returned `start … --review …` command
 from its own working directory. A stale review requires a fresh read.
+If the complete rules from a previous `work` response are still visible in the
+same conversation, pass `work --present RULES_ID 676 677` with that response’s
+`rules_id`. Omit it on a fresh start, after compaction, or if any text was
+truncated. The client rereads all sources and access. A scope, content or
+version mismatch restores the full rules. Ticket requirements, ancestor
+exceptions, state and evidence always return. No baseline is saved.
+
+Use `files get WI-007 shot.png --out review.png` to fetch an exact attachment
+from a ticket into a new local file under the current directory. Duplicate
+names require explicit file and version selection via the JSON interface.
+Only the path, size and digest return. Open the file only if needed.
+
 Use `note` for progress and `done KEY --check` for missing evidence.
+For a merged code ticket, `done KEY --check --pr 42` reads the bound GitHub PR
+through authenticated `gh` and fills the head and result commits. Use the same
+`--pr` on submission. Supply both verified hashes explicitly if gh is unavailable.
+The Hub enforces merge and delivery gates. Provide actual acceptance evidence.
 A queued or unverified write requires reconciliation before repeating it.
 A done state alone says nothing about tests, PRs, parent closure or deployment.
 
