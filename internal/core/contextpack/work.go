@@ -110,6 +110,13 @@ func RenderWork(keys []string, results []Result, budget int, reuse WorkReuse) (W
 	for i, r := range results {
 		view.Tickets = append(view.Tickets, WorkTicket{Key: keys[i]})
 		displays[i] = displayBlocks(r.selected)
+		if !reuse.Full {
+			for j, b := range displays[i] {
+				if b.ID == "charter/memory" && reusableRule(b) {
+					displays[i][j].Text = compactProvenance(b.Text)
+				}
+			}
+		}
 	}
 	if !reuse.Full && focusSections(results, displays) {
 		view.Expand = "按票选节。范围变化或不明确时用 work --full 加原票号复核。"
@@ -119,9 +126,21 @@ func RenderWork(keys []string, results []Result, budget int, reuse WorkReuse) (W
 	if view.RulesPresent {
 		view.Expand = ""
 	}
+	ancestorLabels := map[string]string{}
 	for i := range displays {
+		// Assign stable source indices before replay drops held fields.
+		for _, b := range displays[i] {
+			if rest, ok := strings.CutPrefix(b.ID, "ancestor/"); ok {
+				if id, _, ok := strings.Cut(rest, "/"); ok && id != "" && ancestorLabels[id] == "" {
+					view.Ancestors = append(view.Ancestors, id)
+					ancestorLabels[id] = fmt.Sprint(len(view.Ancestors))
+				}
+			}
+		}
 		if view.RulesPresent {
-			displays[i] = slices.DeleteFunc(displays[i], reusableRule)
+			displays[i] = slices.DeleteFunc(displays[i], func(b Block) bool {
+				return reusableRule(b) || heldDefinition(b)
+			})
 		}
 		for _, b := range displays[i] {
 			if !eligible(b) {
@@ -134,7 +153,6 @@ func RenderWork(keys []string, results []Result, budget int, reuse WorkReuse) (W
 			shared[k].count++
 		}
 	}
-	ancestorLabels := map[string]string{}
 	for i := range results {
 		ticket := &view.Tickets[i]
 		var local []string
@@ -143,10 +161,6 @@ func RenderWork(keys []string, results []Result, budget int, reuse WorkReuse) (W
 			if strings.HasPrefix(b.ID, "ancestor/") {
 				id, field, ok := strings.Cut(strings.TrimPrefix(b.ID, "ancestor/"), "/")
 				if ok && id != "" {
-					if ancestorLabels[id] == "" {
-						view.Ancestors = append(view.Ancestors, id)
-						ancestorLabels[id] = fmt.Sprint(len(view.Ancestors))
-					}
 					label.ID = "ancestor/" + ancestorLabels[id] + "/" + field
 				}
 			}

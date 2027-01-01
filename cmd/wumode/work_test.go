@@ -82,6 +82,29 @@ func TestWorkPinsNextStart(t *testing.T) {
 		t.Fatal("reuse", err, buf.String())
 	}
 	buf.Reset()
+	stopped := func(action string, q remote.Request) (remote.Response, error) {
+		r, err := call(action, q)
+		if action == "context-facts" {
+			r.Context = bytes.ReplaceAll(r.Context, []byte(`"stop":"unknown"`), []byte(`"stop":"owner_stop"`))
+		}
+		return r, err
+	}
+	if err := reviewWork([]string{"OLD-17"}, projectAccess{Project: h.project}, pack.WorkReuse{Present: id}, stopped, nil, &buf); err != nil ||
+		strings.Contains(buf.String(), "--review") || strings.Contains(buf.String(), `"rules_present":true`) || !strings.Contains(buf.String(), "保持停止") {
+		t.Fatal("offered start after owner stop", err, buf.String())
+	}
+	buf.Reset()
+	reassigned := func(action string, q remote.Request) (remote.Response, error) {
+		r, err := call(action, q)
+		if action == "context" {
+			r.Assigned = !r.Assigned
+		}
+		return r, err
+	}
+	if err := reviewWork([]string{"OLD-17"}, projectAccess{Project: h.project}, pack.WorkReuse{Present: id}, reassigned, nil, &buf); err != nil || strings.Contains(buf.String(), `"rules_present":true`) || !strings.Contains(buf.String(), "AC-2") {
+		t.Fatal("assignment change reused old review", err, buf.String())
+	}
+	buf.Reset()
 	deny := func(action string, q remote.Request) (remote.Response, error) {
 		if action == "context" {
 			return remote.Response{}, coreHTTPError(403)

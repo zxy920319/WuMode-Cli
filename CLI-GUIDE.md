@@ -263,7 +263,11 @@ If the entire previous focused response is still visible in the same
 conversation, pass `work --present RULES_ID 676 677` using `review.rules_id`.
 One handle covers the batch in order. Never combine it with `--full`. Omit
 it on a fresh start, after compaction or after truncation. The client rereads
-all sources and access. A mismatch restores the applicable rules. Nothing
+all sources and access. On an exact match it can also reuse the earlier
+scope, description and parent requirements. Current ticket acceptance,
+exclusions and live facts remain visible. An identical parent exclusion
+can refer to the current ticket. Changed ownership, execution, requirements
+or source version restores the relevant text. Nothing
 is cached as authority. See [the read-only benchmark](docs/token-baseline.md#work-reads).
 
 Use `files get WI-007 shot.png --out review.png` to fetch an exact attachment

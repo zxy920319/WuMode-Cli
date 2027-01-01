@@ -106,6 +106,7 @@ func reviewWork(keys []string, route projectAccess, reuse pack.WorkReuse, call p
 	var results []pack.Result
 	var blocked []summaryFields
 	next := map[string]string{}
+	reuse.Scope = bindingDigest(route.Origin, who)
 	failed := false
 	for _, key := range keys {
 		r, e := reader.Ticket(key, uuid.Nil)
@@ -166,6 +167,14 @@ func reviewWork(keys []string, route projectAccess, reuse pack.WorkReuse, call p
 		}
 		accepted = append(accepted, key)
 		results = append(results, result)
+		// A handoff or a new execution invalidates a prior review even when
+		// the published rules themselves have not changed.
+		reuse.Scope += reviewStamp(r) + ":" + result.Advice + ";"
+		if result.Advice != "review" {
+			// A verified stop or reconciliation instruction is already in
+			// the view. Never offer a competing start action.
+			continue
+		}
 		if !r.ContextChanged {
 			next[key] = reviewedStart(route, key, r)
 		} else {
@@ -184,13 +193,14 @@ func reviewWork(keys []string, route projectAccess, reuse pack.WorkReuse, call p
 		response["stopped"] = blocked
 	}
 	if len(accepted) > 0 {
-		reuse.Scope = bindingDigest(route.Origin, who)
 		work, err := pack.RenderWork(accepted, results, req.Budget, reuse)
 		if err != nil {
 			return err
 		}
 		response["review"] = work
-		response["after_review_if_allowed"] = next
+		if len(next) != 0 {
+			response["after_review_if_allowed"] = next
+		}
 	}
 	if err := json.NewEncoder(out).Encode(response); err != nil {
 		return err
