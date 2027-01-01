@@ -39,6 +39,18 @@ func TestDecisionRoute(t *testing.T) {
 }
 
 func TestDecisionGuides(t *testing.T) {
+	topics, err := guideTopics()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"Charter", "Instructions", "Spec", "observable acceptance", "source and revision", "exceptions"} {
+		if !strings.Contains(topics["decisions"], field) {
+			t.Fatal("missing writing guidance", field)
+		}
+	}
+	if strings.Contains(topics["execution"], "ticket move") || !strings.Contains(topics["execution"], "wumode work") || !strings.Contains(topics["planning"], "ticket move") {
+		t.Fatal("wrong task phase")
+	}
 	for topic, trigger := range map[string]string{"design-principles": "exception", "project-goals": "baseline", "empirical-research": "stopping rule", "decisions": "For a lookup"} {
 		var b strings.Builder
 		if err := guideCommand([]string{topic}, &b); err != nil || !strings.Contains(b.String(), trigger) || strings.Count(b.String(), "## ") != 1 {

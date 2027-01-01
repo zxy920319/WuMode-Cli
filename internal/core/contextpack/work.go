@@ -121,6 +121,9 @@ func RenderWork(keys []string, results []Result, budget int, reuse WorkReuse) (W
 	if !reuse.Full && focusSections(results, displays) {
 		view.Expand = "按票选节。范围变化或不明确时用 work --full 加原票号复核。"
 	}
+	if !reuse.Full {
+		shareProse(displays)
+	}
 	view.RulesID = reuse.rulesID(results, displays)
 	view.RulesPresent = view.RulesID != "" && view.RulesID == reuse.Present
 	if view.RulesPresent {
