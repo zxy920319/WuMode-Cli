@@ -16,12 +16,10 @@ import (
 const instructionStart = "<!-- wumode:workflow:start -->"
 const instructionEnd = "<!-- wumode:workflow:end -->"
 const workflowHint = `## WuMode project workflow
-- For project kickoff or unresolved tradeoffs use wumode guide clarify. Ask only what changes the plan.
-- For questions, read only. Confirm the project and run wumode brief --intent overview. Without access use the matching Hub project or ask for its entry, never credentials.
-- Before changes recheck published Instructions and source versions. Follow brief guidance and verify shared terms via memory local-charter when needed. Resolve conflicts first. Keep the same session and project prefix.
-- Only for requested changes, use wumode next or Hub Board to match the goal. Check current context, ownership and dependencies. Never start the first item by default. Leave Deck-managed ticket operations and delivery to Deck.
-- Use a work branch and a PR against the configured target. After rejection keep commits, push a work branch and link the PR in Hub. Record late associations.
-- Offline, use README.md, CONTRIBUTING.md and local build and test instructions. Cached rules may be stale. Reconnect and verify permissions before restricted operations.`
+- Read tickets directly with wumode brief 676 677 (replace numbers) or wumode brief --project hub 676 677. No file, skill or access preflight. Never claim on read.
+- Before changes verify current instructions, context, access and ownership. Use wumode guide clarify for unresolved decisions.
+- Start only authorized work through claim and start. Keep the same identity. Leave Deck-managed runs to Deck.
+- Preserve user edits and secrets. Verify tests and PR merge against the configured target before completion.`
 const pullRequestHint = `## WuMode
 - Related ticket (when required by project policy)
 - What changed and why

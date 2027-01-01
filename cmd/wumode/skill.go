@@ -89,6 +89,13 @@ func previousSkillFile(name, file string, data []byte) bool {
 	if historicFile(name, file, data) {
 		return true
 	}
+	// Migrate only unmodified bundled entry files.
+	if file == skillFile {
+		sum := fmt.Sprintf("%x", sha256.Sum256(bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))))
+		if name == "wumode" && sum == "bbc903dc37f0763d8b4c6abacaed3e1d6127f5f11b52b9b7d7fd163e02a65d96" || name == "wumode-tasks" && sum == "370cba341d9f6263a867727270e17bbc71e592f49381cc3854c739ebf657ed4c" {
+			return true
+		}
+	}
 	if name == "wumode" && file == skillFile {
 		return previousSkill(data)
 	}
