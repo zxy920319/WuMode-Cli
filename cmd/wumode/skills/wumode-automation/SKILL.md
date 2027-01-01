@@ -3,8 +3,8 @@ name: wumode-automation
 description: WuMode 自动化、Waza 提示词与 Combo。
 ---
 
-Keep authorized device and project (`wumode guide access`). Verify capabilities. See `guide automation` for discovery, preview, publication and invocation, `guide prompts` for Waza and Combo.
+Verify device/project grants and capabilities (`wumode guide access`). `guide automation` covers discovery, preview, publication and invocation, `guide prompts` for Waza and Combo.
 
-Distinguish saved, active and successful. Respect approval and background delegation. Verify prompt text and step order. Reconcile before retry (`guide recovery`).
+Separate saved, active, successful. Honor approvals and background delegation. Verify prompts and step order. Reconcile before retry (`guide recovery`).
 
-仅宿主实测时附末行「WuMode · 本轮送入模型 N 个字符」，否则省略。
+Per prompt `wumode --turn new …` then latest `--turn ID` (+ joins parallel IDs). Append final total line if present.

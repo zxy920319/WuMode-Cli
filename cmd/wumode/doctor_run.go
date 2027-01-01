@@ -259,11 +259,11 @@ func (t doctorTarget) runCommand(args []string, out io.Writer) error {
 		return enc.Encode(j.Run)
 	}
 	if j.Run.State == "running" || action == "resume" && j.Run.State == "partial" {
-		if out == os.Stdout {
+		if stderr := doctorStderr(out); stderr != nil {
 			// Emit scope before the first effect. stdout remains one JSON value.
-			fmt.Fprintf(os.Stderr, "Doctor %s • project %s • device %s (zero = local/default)\n", id, t.scope.Project, t.scope.Device)
+			fmt.Fprintf(stderr, "Doctor %s • project %s • device %s (zero = local/default)\n", id, t.scope.Project, t.scope.Device)
 			for _, item := range j.Run.Items {
-				fmt.Fprintf(os.Stderr, "%s [%s] %s\n", item.Operation, item.Executor, item.Impact)
+				fmt.Fprintf(stderr, "%s [%s] %s\n", item.Operation, item.Executor, item.Impact)
 			}
 		}
 		if err = e.execute(&j); err != nil {

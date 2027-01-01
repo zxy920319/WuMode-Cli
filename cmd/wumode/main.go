@@ -913,14 +913,44 @@ func writeStatus(stdout io.Writer, id sessionIdentity, out any, authorization st
 
 func main() {
 	dir, _ := os.UserConfigDir()
-	if err := run(os.Args[1:], dir, "", os.Stdin, os.Stdout); err != nil {
+	os.Exit(cliExit(os.Args[1:], dir, os.Stdin, os.Stdout, os.Stderr))
+}
+
+func cliExit(args []string, dir string, in io.Reader, out, errOut io.Writer) int {
+	if len(args) > 0 && args[0] == "--turn" {
+		if len(args) < 2 {
+			fmt.Fprintln(errOut, "usage: wumode --turn new|ID COMMAND ...")
+			return 1
+		}
+		key := args[1]
+		args = args[2:]
+		turn := beginTurn(key, args)
+		if len(args) == 0 || (len(args) == 2 && args[0] == "--session") {
+			if turn == nil {
+				return 1
+			}
+			if key == "new" {
+				turn.report(out)
+			} else {
+				writeTotal(out, turn.base)
+			}
+			return 0
+		}
+		if turn != nil {
+			defer turn.report(errOut)
+			out = &countedOutput{dst: out, turn: turn}
+			errOut = &countedOutput{dst: errOut, turn: turn}
+		}
+	}
+	if err := run(args, dir, "", in, out); err != nil {
 		var result packExit
 		if errors.As(err, &result) {
-			os.Exit(int(result))
+			return int(result)
 		}
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		fmt.Fprintln(errOut, err)
+		return 1
 	}
+	return 0
 }
 
 func approvalRequest(in *remote.Request) error {
