@@ -130,6 +130,72 @@ func TestWorkPinsNextStart(t *testing.T) {
 	}
 }
 
+func TestWorkCharterReviewAfterSnapshotAck(t *testing.T) {
+	h := fixtureHub(t)
+	base := handoffFixture(t)
+	execution := uuid.New()
+	unacked, assigned := false, true
+	call := func(action string, q remote.Request) (remote.Response, error) {
+		r, err := base(action, q)
+		switch action {
+		case "context":
+			r.State, r.Assigned, r.Execution, r.ContextChanged = "in_progress", assigned, &execution, unacked
+			var data map[string]any
+			if json.Unmarshal(r.Context, &data) != nil {
+				t.Fatal(action)
+			}
+			data["leaf"], data["charter_changed_since_start"] = true, true
+			data["ticket"].(map[string]any)["prepared"] = true
+			r.Context = wireJSON(data)
+		case "context-facts":
+			var f pack.Facts
+			if json.Unmarshal(r.Context, &f) != nil {
+				t.Fatal(action)
+			}
+			f.State, f.Execution = "in_progress", execution.String()
+			r.Context = wireJSON(f)
+		case "evidence":
+			var ledger map[string]any
+			if json.Unmarshal(r.Evidence, &ledger) != nil {
+				t.Fatal(action)
+			}
+			ledger["Steps"].([]any)[0].(map[string]any)["Execution"] = execution.String()
+			observation := ledger["Observations"].([]any)[0].(map[string]any)["Observation"].(map[string]any)
+			observation["Subject"].(map[string]any)["ExecutionID"] = execution.String()
+			r.Evidence = wireJSON(ledger)
+		}
+		return r, err
+	}
+	read := func(u pack.WorkReuse) (string, error) {
+		var buf bytes.Buffer
+		err := reviewWork([]string{"OLD-17"}, projectAccess{Project: h.project}, u, call, nil, &buf)
+		if strings.Contains(buf.String(), "--review") {
+			t.Fatal("offered start on changed charter")
+		}
+		return buf.String(), err
+	}
+	first, err := read(pack.WorkReuse{})
+	var result struct{ Review pack.WorkView }
+	if err != nil || json.Unmarshal([]byte(first), &result) != nil || result.Review.RulesID == "" {
+		t.Fatal(err, first)
+	}
+	u := pack.WorkReuse{Present: result.Review.RulesID}
+	for _, o := range []pack.WorkReuse{{Full: true}, u} {
+		s, err := read(o)
+		if err != nil || !strings.Contains(s, "review/charter") || !strings.Contains(s, "AC-2") {
+			t.Fatal(err, s)
+		}
+	}
+	unacked = true
+	if s, err := read(u); err == nil || !strings.Contains(s, "required_unavailable") {
+		t.Fatal(err, s)
+	}
+	assigned, unacked = false, false
+	if s, _ := read(u); !strings.Contains(s, "blocker") || strings.Contains(s, "review/charter") {
+		t.Fatal(s)
+	}
+}
+
 func TestVerifyReceiptAgainstReadback(t *testing.T) {
 	id, snap, exec := uuid.New(), uuid.New(), uuid.New()
 	before := remote.Response{Device: uuid.New(), Session: uuid.New(), TicketKey: "OLD-17", Ticket: &id, Snapshot: &snap, State: "todo", Version: 1, Assigned: true}

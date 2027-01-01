@@ -83,10 +83,11 @@ var privateLine = regexp.MustCompile(`(?im)^.*(?:\b[a-z]:[\\/]|\\\\|/(?:home|Use
 var packLabel = regexp.MustCompile(`^[a-zA-Z0-9._-]{1,100}$`)
 
 func (v packView) project(in *pack.Input, r remote.Response, pages PublicationReader) error {
-	return v.projectMode(in, r, pages, false)
+	return v.projectMode(in, r, pages, packRequest{})
 }
 
-func (v packView) projectMode(in *pack.Input, r remote.Response, pages PublicationReader, full bool) error {
+func (v packView) projectMode(in *pack.Input, r remote.Response, pages PublicationReader, req packRequest) error {
+	full := req.Mode == "full"
 	t := v.Ticket
 	if t.Version <= 0 || strings.TrimSpace(t.Title) == "" {
 		return pack.Fail("required_unavailable")
@@ -117,8 +118,18 @@ func (v packView) projectMode(in *pack.Input, r remote.Response, pages Publicati
 	version := strconv.FormatInt(t.Version, 10)
 	add("ticket", "ticket", r.TicketKey+" · "+t.Title, "requirement", t.ID.String(), version)
 	add("status", "status", "工单状态 "+r.State, "verified", t.ID.String(), fmt.Sprint(r.Version))
-	if r.ContextChanged || v.CharterChanged {
+	// Hub compares the charter to the immutable execution start even after
+	// snapshot acknowledgement. Keep that warning on every read. Only an
+	// owned, current work review may display the refreshed material.
+	if r.ContextChanged {
 		gap("requirements", "review_required")
+	} else if v.CharterChanged {
+		if !full || !req.reviewCharter || r.State != "in_progress" || !r.Assigned || r.Execution == nil || *r.Execution == uuid.Nil {
+			gap("requirements", "review_required")
+		} else {
+			in.UnclearLabels = true
+			add("review/charter", "reference", "宪章自开工后有变，仅供复核。对照验收记录影响，保留人工验收，冲突处暂停。", "verified", t.ID.String(), version)
+		}
 	}
 	definition := func(prefix string, d packDefinition, id uuid.UUID, version string) error {
 		put := func(key, kind, text string) { add(prefix+key, kind, text, "requirement", id.String(), version) }

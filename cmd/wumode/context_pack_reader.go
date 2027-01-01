@@ -284,7 +284,7 @@ func readChecked(req packRequest, project uuid.UUID, id *uuid.UUID, tickets Tick
 		if !live || !reader.identity.Facts || !reader.identity.Ledger {
 			return zero, pack.Fail("required_unavailable")
 		}
-		if err = v.projectMode(&in, r, pages, req.Mode == "full"); err != nil {
+		if err = v.projectMode(&in, r, pages, req); err != nil {
 			return zero, err
 		}
 		facts, err = reader.projectFacts(req, r, v, &in)

@@ -143,6 +143,7 @@ func reviewWork(keys []string, route projectAccess, reuse pack.WorkReuse, call p
 			return call(action, q)
 		}
 		current := req
+		current.reviewCharter = v.CharterChanged
 		current.Key, current.Keys = key, nil
 		result, e := readPackWith(current, project, route, read, func(id readerIdentity, _ pack.Input, result pack.Result) (pack.Result, error) {
 			if id != who {
@@ -170,6 +171,10 @@ func reviewWork(keys []string, route projectAccess, reuse pack.WorkReuse, call p
 		// A handoff or a new execution invalidates a prior review even when
 		// the published rules themselves have not changed.
 		reuse.Scope += reviewStamp(r) + ":" + result.Advice + ";"
+		if v.CharterChanged {
+			reuse.Scope += "charter-review;"
+			continue
+		}
 		if result.Advice != "review" {
 			// A verified stop or reconciliation instruction is already in
 			// the view. Never offer a competing start action.
