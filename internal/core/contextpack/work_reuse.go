@@ -31,7 +31,7 @@ func reusableRule(b Block) bool {
 
 // A single handle covers all accepted tickets, including mixed projections.
 // Fingerprint both the originals and the exact visible selection. A change to
-// the catalogue cannot reuse a handle minted under a previous selection.
+// the document or its selection cannot reuse a handle from a different view.
 func (u WorkReuse) rulesID(results []Result, displays [][]Block) string {
 	if u.Scope == "" || u.Full {
 		return ""

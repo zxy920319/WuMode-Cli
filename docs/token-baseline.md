@@ -29,25 +29,29 @@ or combine overlapping batches. A real workflow claim also requires the same
 verified outcome and the necessary inputs at each decision, including retries
 and expansion. Tool output alone cannot establish that claim.
 
-### Reviewing the scope catalogue
+### Automatic selection
 
-Only verified work views use the catalogue in
-`internal/core/contextpack/work_topics.go`. It binds optional passages to
-source, kind, publication revision and SHA-256 of exact text. Memory uses
-the document digest and keeps the current commit in the reuse check. A new
-document body is shown in full until reviewed. Never copy a private publication
-into fixtures. To review a revision, check its authoritative text, mark only
-independent procedures by inclusive one-based line ranges and keep conditions,
-exceptions and corrections together. Unlisted lines stay. Update the digest
-and ranges together, run the Go tests and compare full, regular, specialist
-and mixed reads on the same sources. Change one requirement to verify the
-specialist rules return. Rerun after changing publications.
+Each authorized read derives its outline from the current Markdown. Editing,
+reordering or adding a document requires no registration, labels or client
+change. Source digests still protect integrity and invalidate stale reuse.
+The selector has no model calls, index to synchronize or business taxonomy.
 
-The task type, labels, goal, scope, description and acceptance inform selection.
-Parent safeguards and late decisions can add procedures. Free text can be
-ambiguous. Use full review when in doubt. Selection changes the text presented
-to the agent. Source authorization, conflict checks, full compilation limits
-and network reads still apply.
+An unambiguous heading tree and a lexical match to the leaf are required
+before a section can be deferred. Matches use words and overlapping Han
+character sequences. Existing labels, ancestor requirements, corrections and
+dependency evidence can add context. The preamble, matched subtrees, parent
+text, local heading references and detected constraints stay visible. A
+missing reference, ambiguous structure or unclear request can leave the
+entire source visible. Structured content with many obligations can cost
+more than a manually scoped edition. Wording and implicit dependencies can
+defeat lexical matching. Use `work --full` before acting on uncertainty.
+Verification and input size limits still apply to the full sources.
+
+Run `go test -count=1 -v -run 'Section|ScopeDoes' ./internal/core/contextpack`
+for new domains, edits, mixed tickets, late restrictions and the tenfold
+growth check. That check compares the actual selected ticket text and logs
+serialized bytes. The live script above counts tokens. Neither measures
+delivery to the model. Never copy private publication bodies into fixtures.
 
 ## Offline skill samples
 

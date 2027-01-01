@@ -36,6 +36,7 @@ class Benchmark(unittest.TestCase):
         for scenario in [
             [full, reply(text="")], [full, reply(text="different AC")],
             [full, reply(rules="lost principle")],
+            [reply(rules="ZZ-128 must check"), reply(rules="missing")],
             [full, full, reply(text="lost AC", warm=True)],
             [full, full, warm, warm], [full, full, warm, full, reply(rules="edited source")],
             [b'{"stopped":[{"error":"denied"}]}'],

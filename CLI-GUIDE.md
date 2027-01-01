@@ -251,8 +251,9 @@ This read-only check shows stopped tickets separately and shares applicable
 requirements across the others. Read the text for holds, owners and exceptions.
 Only when allowed, run that ticket’s returned `start … --review …` command
 from its own working directory. A stale review requires a fresh read.
-For recognized work, the client can defer unrelated procedures from reviewed
-publications. Ticket requirements, ancestor exceptions, state and evidence
+The client uses ordinary Markdown headings and the current ticket to defer
+unrelated sections. No document registration or topic labels are needed.
+Ticket requirements, ancestor exceptions, state and evidence
 stay visible. If the task expands, a condition is ambiguous or a procedure
 is missing, read `wumode work --full 676 677` (or `work --project hub --full
 676 677`) before acting. This shows every verified rule for eligible tickets.
