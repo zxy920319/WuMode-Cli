@@ -98,8 +98,8 @@ First-party work in this version is available under the [MIT + No Capture Licens
 
 ### Read a bound project
 
-Use `wumode brief --project hub --ticket AICOLLABORATION-681` to select the
-verified wumode-hub binding. The local project key is checked against Hub.
+Use `wumode brief 676 677` in the checkout or `wumode brief --project hub 676 677` to select the
+verified wumode-hub binding. Results preserve input order, description and acceptance. Exit 7 marks partial or redacted results. Device scopes do not establish ticket eligibility. The local project key is checked against Hub.
 After verifying a Hub migration, select the existing authorized device and run
 `wumode init --relink --project-id ID --expected-project-id ID --origin URL`
 at the checkout root. Both IDs must match the current project. Ordinary reads
