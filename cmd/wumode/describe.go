@@ -84,16 +84,18 @@ func describeOperation(args []string, out io.Writer) error {
 		}
 		schema = objectSchema(schemaFields{
 			"ticket_key": key, "ticket_id": uuidField,
-			"mode":     enum("pointer", "preview", "full", "delta"),
-			"purpose":  enum("handoff", "review", "resume", "recovery"),
-			"audience": enum("self"), "format": enum("markdown", "json"),
+			"ticket_keys": schemaFields{"type": "array", "minItems": 1, "maxItems": 16, "uniqueItems": true, "items": key},
+			"mode":        enum("pointer", "preview", "full", "delta"),
+			"purpose":     enum("handoff", "review", "resume", "recovery", "work"),
+			"audience":    enum("self"), "format": enum("markdown", "json"),
 			"memory":         enum("off", "optional", "required"),
 			"include_shared": schemaFields{"type": "boolean"},
 			"budget_units":   schemaFields{"type": "integer", "minimum": 512, "maximum": 128000},
 			"topics":         schemaFields{"type": "array", "maxItems": 4, "items": topic},
 			"baseline_id":    uuidField, "context_present": schemaFields{"const": true},
 		})
-		schema["oneOf"] = []schemaFields{{"required": []string{"ticket_key"}}, {"required": []string{"ticket_id"}}}
+		schema["oneOf"] = []schemaFields{{"required": []string{"ticket_key"}}, {"required": []string{"ticket_id"}}, {"required": []string{"ticket_keys"}}}
+		schema["dependentSchemas"] = schemaFields{"ticket_keys": schemaFields{"required": []string{"purpose"}, "properties": schemaFields{"purpose": enum("work"), "mode": enum("full"), "format": false}}}
 		schema["if"] = schemaFields{"required": []string{"mode"}, "properties": schemaFields{"mode": enum("delta")}}
 		schema["then"] = schemaFields{"required": []string{"baseline_id", "context_present"}}
 		schema["else"] = schemaFields{"properties": schemaFields{"baseline_id": false, "context_present": false}}

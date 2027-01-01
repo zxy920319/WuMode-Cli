@@ -318,6 +318,19 @@ or a merge on your behalf.
 
 ## Read a ticket handoff
 
+For ready tasks request current requirements directly. This read does not claim or start work.
+
+    '{"purpose":"work","ticket_keys":["DEMO-17","DEMO-18"]}' | wumode compile-context
+
+Use 1–16 distinct keys in one project. For each ticket, read its text and the entries
+indexed by its one-based uses list in shared. A failed or incomplete read returns
+no batch. Split an over-budget batch or increase its budget. The compiler checks
+pinned publications, the charter, current evidence and explicit references. It
+keeps unstructured requirements whole and skips speculative tag searches and
+the handoff questionnaire. This view cannot serve as a baseline receipt.
+For a single full package with citations or a previously acknowledged delta, use
+ticket_key and purpose work with the same baseline procedure below.
+
 Run `wumode compile-context --help` without signing in. For a live read, set
 `$project` to an authorized project UUID and replace OLD-17 with the ticket key.
 If the route requires a device, keep `--device $device` before `--project`.

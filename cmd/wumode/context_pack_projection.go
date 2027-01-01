@@ -46,9 +46,10 @@ type packView struct {
 		Definition packDefinition
 	}
 	Dependencies []struct {
-		ID     uuid.UUID `json:"ticket_id"`
-		State  string
-		Result string `json:"result_commit"`
+		ID      uuid.UUID `json:"ticket_id"`
+		State   string
+		Result  string `json:"result_commit"`
+		Summary string `json:"summary"`
 	}
 	Principles []struct {
 		Source   uuid.UUID `json:"source_project"`
@@ -171,7 +172,14 @@ func (v packView) projectMode(in *pack.Input, r remote.Response, pages Publicati
 		if key := r.RelatedKeys[label]; ticketKeyPattern.MatchString(key) {
 			label = key
 		}
-		add("dependency/"+d.ID.String(), "dependency", label+" · 依赖状态 "+d.State, "verified", d.ID.String(), r.Snapshot.String())
+		key := "dependency/" + d.ID.String()
+		add(key, "dependency", label+" · 依赖状态 "+d.State, "verified", d.ID.String(), r.Snapshot.String())
+		if d.State == "done" {
+			add(key+"/summary", "dependency", d.Summary, "reported", d.ID.String(), r.Snapshot.String())
+			if d.Result != "" {
+				add(key+"/commit", "dependency", "结果提交 "+d.Result, "verified", d.ID.String(), r.Snapshot.String())
+			}
+		}
 	}
 	for _, id := range t.Definition.Dependencies {
 		if !deps[id] {

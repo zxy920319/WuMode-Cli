@@ -106,11 +106,11 @@ func TestPackFactsHandoff(t *testing.T) {
 }
 
 func TestPackFactsPublicationSafety(t *testing.T) {
-	for _, scenario := range []string{"pages", "link", "sensitive", "expand"} {
+	for _, scenario := range []string{"pages", "work-pages", "link", "sensitive", "expand"} {
 		t.Run(scenario, func(t *testing.T) {
 			h := fixtureHub(t)
 			fixture := handoffFixture(t)
-			if scenario == "pages" {
+			if strings.HasSuffix(scenario, "pages") {
 				h.paged()
 			}
 			expanded := false
@@ -123,7 +123,7 @@ func TestPackFactsPublicationSafety(t *testing.T) {
 				}
 				out, err := fixture(action, q)
 				if action == "context" {
-					if scenario == "pages" {
+					if strings.HasSuffix(scenario, "pages") {
 						out.Context = h.reply.Context
 					} else {
 						var v packView
@@ -148,7 +148,11 @@ func TestPackFactsPublicationSafety(t *testing.T) {
 				}
 				return out, err
 			}
-			got, err := readPack(packRequest{Mode: "full", Key: "OLD-17", Memory: "off", Budget: 128000}, h.project, projectAccess{}, call)
+			purpose := "handoff"
+			if scenario == "work-pages" {
+				purpose = "work"
+			}
+			got, err := readPack(packRequest{Mode: "full", Purpose: purpose, Key: "OLD-17", Memory: "off", Budget: 128000}, h.project, projectAccess{}, call)
 			if scenario == "sensitive" {
 				if err == nil || got.Payload != nil {
 					t.Fatal("sensitive full returned")
@@ -159,7 +163,7 @@ func TestPackFactsPublicationSafety(t *testing.T) {
 				t.Fatal(err)
 			}
 			body := string(wireJSON(got.Payload))
-			if strings.Contains(body, "example.invalid") || scenario == "link" && !strings.Contains(body, "保留原始记录") || scenario == "pages" && (!strings.Contains(body, pageText()) || h.pages != 3) || scenario == "expand" && (!expanded || !strings.Contains(body, "Report count pending verification")) {
+			if strings.Contains(body, "example.invalid") || scenario == "link" && !strings.Contains(body, "保留原始记录") || strings.HasSuffix(scenario, "pages") && (!strings.Contains(body, pageText()) || h.pages != 3) || scenario == "expand" && (!expanded || !strings.Contains(body, "Report count pending verification")) {
 				t.Fatal("lost formal body, exposed link or missed authorized expansion")
 			}
 		})

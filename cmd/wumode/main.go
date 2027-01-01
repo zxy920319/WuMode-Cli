@@ -282,7 +282,11 @@ const compileContextHelp = `wumode [--device UUID] [--project UUID] compile-cont
 Read one JSON object from stdin with ticket_key or ticket_id. Example (PowerShell)
   '{"ticket_key":"OLD-17"}' | wumode --project $project compile-context
 
-  preview  Default. Check missing, conflicts and omitted. Exit 7 means partial.
+  {"purpose":"work","ticket_keys":["OLD-17","OLD-18"]}
+  Read current requirements once per shared source. uses indexes shared from 1.
+  For one versioned work package or delta use ticket_key with purpose=work.
+
+  preview  Default for handoff. Check missing, conflicts and omitted. Exit 7 means partial.
   full     Seven answers with current sources. Default budget 64000 units.
   pointer  Minimal reference for the recipient to read with their own access.
   delta    Use baseline_id and context_present=true only in the same context.

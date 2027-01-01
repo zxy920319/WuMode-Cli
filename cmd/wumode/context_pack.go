@@ -18,6 +18,7 @@ import (
 )
 
 type packRequest struct {
+	Keys        []string `json:"ticket_keys"`
 	Key         string   `json:"ticket_key"`
 	ID          string   `json:"ticket_id"`
 	Mode        string   `json:"mode"`
@@ -52,7 +53,7 @@ func parseContextOperation(src io.Reader, op string) (packRequest, error) {
 	}
 	for k, v := range fields {
 		switch k {
-		case "ticket_key", "ticket_id", "mode", "purpose", "audience", "format", "budget_units", "memory", "include_shared", "topics", "baseline_id", "context_present", "viewed_content_id":
+		case "ticket_keys", "ticket_key", "ticket_id", "mode", "purpose", "audience", "format", "budget_units", "memory", "include_shared", "topics", "baseline_id", "context_present", "viewed_content_id":
 			if v == nil {
 				return req, invalid
 			}
@@ -67,6 +68,9 @@ func parseContextOperation(src io.Reader, op string) (packRequest, error) {
 	// Omission permits only the published project charter, never a
 	// shared search. Explicit false and memory=off remain hard limits.
 	req.AutoCharter = fields["include_shared"] == nil && req.Memory != "off"
+	if req.Purpose == "work" && fields["mode"] == nil {
+		req.Mode = "full"
+	}
 	if req.Mode == "full" && fields["budget_units"] == nil {
 		req.Budget = 64000
 	}
@@ -83,10 +87,21 @@ func parseContextOperation(src io.Reader, op string) (packRequest, error) {
 	} else if fields["viewed_content_id"] != nil {
 		return req, invalid
 	}
-	if (fields["ticket_key"] == nil) == (fields["ticket_id"] == nil) {
+	if fields["ticket_keys"] != nil {
+		if req.Purpose != "work" || op != "compile-context" || req.Mode != "full" || fields["ticket_id"] != nil || fields["ticket_key"] != nil || len(req.Keys) < 1 || len(req.Keys) > 16 || fields["format"] != nil {
+			return req, invalid
+		}
+		seen := map[string]bool{}
+		for i, key := range req.Keys {
+			key = strings.ToUpper(key)
+			if !ticketKeyPattern.MatchString(key) || seen[key] {
+				return req, invalid
+			}
+			req.Keys[i], seen[key] = key, true
+		}
+	} else if (fields["ticket_key"] == nil) == (fields["ticket_id"] == nil) {
 		return req, invalid
-	}
-	if fields["ticket_key"] != nil {
+	} else if fields["ticket_key"] != nil {
 		if !ticketKeyPattern.MatchString(req.Key) {
 			return req, invalid
 		}
@@ -98,7 +113,7 @@ func parseContextOperation(src io.Reader, op string) (packRequest, error) {
 		return req, invalid
 	}
 	if req.Audience != "self" || req.Budget < 512 || req.Budget > 128000 || len(req.Topics) > 4 ||
-		!slices.Contains([]string{"handoff", "review", "resume", "recovery"}, req.Purpose) ||
+		!slices.Contains([]string{"handoff", "review", "resume", "recovery", "work"}, req.Purpose) ||
 		!slices.Contains([]string{"markdown", "json"}, req.Format) ||
 		!slices.Contains([]string{"off", "optional", "required"}, req.Memory) ||
 		!slices.Contains([]string{"pointer", "preview", "full", "delta"}, req.Mode) ||
@@ -286,6 +301,13 @@ func contextPackCommand(args []string, dir, native string, src io.Reader, out io
 	mem := p.openPackMemory(dir, route, deadline)
 	if req.Mode == "delta" || op == "save" {
 		return baselineOperation(dir, native, p, route, req, call, mem, out)
+	}
+	if len(req.Keys) > 0 {
+		view, err := readWork(req, p.Project, route, call, mem)
+		if err != nil {
+			return fail(err)
+		}
+		return json.NewEncoder(out).Encode(view)
 	}
 	r, err := readPack(req, p.Project, route, call, mem)
 	return writePack(out, r, err)
