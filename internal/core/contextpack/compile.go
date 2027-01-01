@@ -48,7 +48,7 @@ func Compile(in Input, o Options) (Result, error) {
 	if o.Mode != "preview" && o.Mode != "full" && o.Mode != "pointer" {
 		return Result{}, Fail("unsupported_mode")
 	}
-	if o.Format != "markdown" && o.Format != "json" || o.Budget < 1 || o.Budget > 128000 || !slices.Contains([]string{"handoff", "review", "resume", "recovery"}, o.Purpose) {
+	if o.Format != "markdown" && o.Format != "json" || o.Budget < 1 || o.Budget > 128000 || !slices.Contains([]string{"handoff", "review", "resume", "recovery", "work"}, o.Purpose) {
 		return Result{}, Fail("invalid_input")
 	}
 	if o.Mode == "pointer" {
@@ -100,7 +100,12 @@ func Compile(in Input, o Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	if o.Mode == "full" && in.TicketKey != "" {
+	if o.Mode == "full" && o.Purpose == "work" {
+		if b.FactsRevision == "" || in.UnknownWrite {
+			return Result{}, Fail("required_unavailable")
+		}
+		normalized = workBlocks(normalized)
+	} else if o.Mode == "full" && in.TicketKey != "" {
 		normalized, err = handoff(in, normalized)
 		if err != nil {
 			return Result{}, err

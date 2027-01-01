@@ -48,6 +48,11 @@ func planRecall(req packRequest, v packView) QueryPlan {
 	for _, topic := range req.Topics {
 		add(topic)
 	}
+	// Work reads include explicit references and requested topics. Do not start
+	// broad searches for incidental tool names, tags or handoff terms.
+	if req.Purpose == "work" {
+		return plan
+	}
 	var tags []string
 	if json.Unmarshal(t.Tags, &tags) == nil {
 		for _, tag := range tags {
