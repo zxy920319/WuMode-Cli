@@ -189,7 +189,14 @@ func (r packReader) projectFacts(req packRequest, row remote.Response, v packVie
 	}
 	in.Blocks = slices.DeleteFunc(in.Blocks, func(b pack.Block) bool { return b.ID == "limits" || b.ID == "report" })
 	start := len(in.Blocks)
-	if err = pack.ApplyFacts(in, f); err != nil {
+	// The review stamp binds the real execution. Project only the verified
+	// relationship. Keep the original in compact for the final consistency read.
+	display := f
+	if req.Purpose == "work" && row.State == "in_progress" && row.Assigned &&
+		!row.ContextChanged && row.Execution != nil && *row.Execution != uuid.Nil && row.Execution.String() == f.Execution {
+		display.Execution = "current"
+	}
+	if err = pack.ApplyFacts(in, display); err != nil {
 		return nil, err
 	}
 	for j := start; j < len(in.Blocks); j++ {

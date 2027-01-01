@@ -85,6 +85,17 @@ func Compile(in Input, o Options) (Result, error) {
 	if o.Mode != "pointer" {
 		var text string
 		r.Advice, text = advice(in)
+		// Work has fresh facts and an action selected by the caller. Don't
+		// repeat the preflight or teach recovery on every healthy read.
+		// Stop, unknown write and missing receipt take priority in advice.
+		if o.Purpose == "work" && o.Mode == "full" && r.Advice == "review" {
+			switch b.State {
+			case "todo":
+				text = "未开工，先审范围和限制。"
+			case "in_progress":
+				text = "核对进度，勿重复执行。"
+			}
+		}
 		blocks = append(blocks, Block{ID: "next", Kind: "advice", Authority: "suggestion", Required: true, Rank: 1 << 30, Text: text, Refs: []SourceRef{{Source: "hub", ObjectID: b.TicketID, Version: fmt.Sprint(b.RowVersion), Locator: "state"}}})
 	}
 	if in.UnknownWrite {

@@ -2,10 +2,11 @@ package contextpack
 
 import (
 	"encoding/json"
+	"regexp"
 	"strings"
 )
 
-// Present is an assertion by the caller that this complete set of rules
+// Present is an assertion by the caller that the complete prior work view
 // remains in context. A digest is never proof of authority or a stored baseline.
 type WorkReuse struct {
 	Scope   string // bound by the caller to the current grant and session
@@ -29,6 +30,28 @@ func reusableRule(b Block) bool {
 	return b.Authority == "policy" && b.Refs[0].Source == "hub"
 }
 
+// Only verified, versioned definition fields can be read from a still-visible
+// earlier response. Always repeat local acceptance and all scope exclusions.
+func heldDefinition(b Block) bool {
+	if b.Group != "" || b.State != "" || b.Authority != "requirement" || len(b.Refs) != 1 {
+		return false
+	}
+	ref := b.Refs[0]
+	if ref.Source != "hub" || ref.Version == "" || ref.ObjectID == "" {
+		return false
+	}
+	if ref.Locator != b.ID && !(b.Kind == "scope" && ref.Locator+"+description" == b.ID) {
+		return false
+	}
+	switch b.Kind {
+	case "scope", "description":
+		return true
+	case "goal", "acceptance":
+		return strings.HasPrefix(b.ID, "ancestor/"+ref.ObjectID+"/")
+	}
+	return false
+}
+
 // A single handle covers all accepted tickets, including mixed projections.
 // Fingerprint both the originals and the exact visible selection. A change to
 // the document or its selection cannot reuse a handle from a different view.
@@ -41,7 +64,7 @@ func (u WorkReuse) rulesID(results []Result, displays [][]Block) string {
 		var rules []Block
 		var visible []string
 		for _, b := range r.selected {
-			if reusableRule(b) {
+			if reusableRule(b) || b.Authority == "requirement" {
 				// Ranks change with the number of ticket fields. Keep relative order.
 				b.Rank = 0
 				rules = append(rules, b)
@@ -56,7 +79,7 @@ func (u WorkReuse) rulesID(results []Result, displays [][]Block) string {
 			}
 		}
 		b := r.Basis
-		data, err := json.Marshal([]any{"work-rules/2", u.Scope, b.ProjectID, b.CompilerVersion, b.PolicyVersion, b.MemorySnapshot, b.MemoryCommit, rules, visible})
+		data, err := json.Marshal([]any{"work-rules/3", u.Scope, b.ProjectID, b.TicketID, b.SnapshotID, b.CompilerVersion, b.PolicyVersion, b.MemorySnapshot, b.MemoryCommit, rules, visible})
 		if err != nil {
 			return ""
 		}
@@ -65,13 +88,38 @@ func (u WorkReuse) rulesID(results []Result, displays [][]Block) string {
 	return fingerprint(strings.Join(ids, ""))[:32]
 }
 
+// Only machine provenance in a verified Memory header is disposable. Never
+// strip arbitrary front matter, scalar continuations, body text or policy.
+var provenance = regexp.MustCompile(`(?m)^(?:(?:updated_at|  published_at): ['"]?[0-9T:Z.+-]{19,36}['"]?|  imported_sha256: [a-f0-9]{64}|  imported_from: [a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\r?\n`)
+
+func compactProvenance(text string) string {
+	if !strings.HasPrefix(text, "---\nschema_version: ") {
+		return text
+	}
+	header, body, ok := strings.Cut(text, "\n---\n")
+	if !ok || strings.TrimSpace(body) == "" || strings.ContainsAny(header, "|>") {
+		return text
+	}
+	return provenance.ReplaceAllString(header+"\n", "") + "---\n" + body
+}
+
 // Only coalesce identical fields of the same ticket revision. Keep both
 // semantic labels, all distinct ACs and the full source envelope.
 func displayBlocks(blocks []Block) []Block {
 	out := make([]Block, 0, len(blocks))
 	scopes := map[string]int{}
+	var excluded string
 	for _, b := range blocks {
 		if b.Group == "" && b.Authority == "requirement" && len(b.Refs) == 1 && b.Refs[0].Source == "hub" && b.Refs[0].Locator == b.ID {
+			// Keep the ancestor's own label and version. The short reference
+			// is meaningful only on a ticket that carries the same exclusion.
+			if b.Kind == "out_of_scope" && b.State == "" && b.Refs[0].Version != "" {
+				if b.ID == "excluded" {
+					excluded = b.Text
+				} else if excluded != "" && b.Text == excluded && b.ID == "ancestor/"+b.Refs[0].ObjectID+"/excluded" && len(b.Text) > len("同本票") {
+					b.Text = "同本票"
+				}
+			}
 			if b.Kind == "scope" && strings.HasSuffix(b.ID, "scope") {
 				scopes[strings.TrimSuffix(b.ID, "scope")] = len(out)
 			}

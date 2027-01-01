@@ -1,4 +1,10 @@
 ## Recovery
-Daily commands include code, operation, retryable and next on failure. For manage, business and memory work, prefix the route with `--errors json`. A write_unknown outcome needs readback. A rate_limited response can include retry_after_seconds.
-Keep the same device, project, operation, JSON and request ID on uncertain writes. Reconcile using the operation's readback before resending. A timeout does not establish failure. On a conflict, read the current object, ancestors and version before preparing a changed request with a fresh ID. Honor Retry-After. Stop affected work on expired, revoked or denied access. Use `wumode guide access` to distinguish an inaccessible profile from missing authorization.
-If a command or guide is missing, verify the installed release and capabilities. Continue independent work. Only sync skills when requested.
+Follow the error's next step. For manage, business or memory use `--errors json`.
+
+- Timeout or write_unknown → read back before retrying. Keep the device,
+  project, operation, JSON and request ID. Honor Retry-After.
+- Conflict → refresh object, ancestors and version. A changed request needs a new ID.
+- Denied, revoked or expired → stop affected work. See `wumode guide access`.
+- Missing command → check version and capabilities. Sync skills only on request.
+
+Continue independent work.

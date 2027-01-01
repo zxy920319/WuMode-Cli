@@ -44,6 +44,15 @@ class Benchmark(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.run_case(*scenario)
 
+    def test_only_unchanged_review_can_supply_prior_requirements(self):
+        fixed = "• 要求 [ac/AC-1] verify\n• 要求 [ancestor/1/excluded] limit"
+        cold = reply(text=fixed + "\n• 要求 [ancestor/1/ac/AC-1] parent")
+        self.run_case(cold, cold, reply(text=fixed, warm=True), cold, cold)
+        for bad in (fixed.splitlines()[0], fixed.splitlines()[1],
+                    fixed + "\n• 要求 [ancestor/1/ac/AC-1] different"):
+            with self.assertRaises(ValueError):
+                self.run_case(cold, cold, reply(text=bad, warm=True))
+
     def test_hold(self):
         hold = b'{"stopped":[{"key":"TEST-1","blocker":"hold"}]}'
         self.assertNotIn("replay", self.run_case(hold, hold, hold))

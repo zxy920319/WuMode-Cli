@@ -46,6 +46,12 @@ The script counts complete UTF-8 stdout including JSON escapes and newlines
 with o200k_base. It reports `work --full`, default `work`, and an in-memory
 replay with `--present` separately. The signed delta compares default with
 full for this build only. A stale digest must restore the default result.
+Only original scope, description and ancestor goals or criteria may come
+from the still-visible first read alongside the previously verified rules.
+Changed or added lines on replay invalidate the sample. Identical ancestor
+exclusions retain their source and may refer to the local exclusion.
+Full mode includes original Memory import metadata. The default omits
+machine timestamps and import identifiers after checking the source.
 Re-reading full rules brackets the sample. Changed ticket facts, lost sources,
 missing numbered principles, stale results and failed reads invalidate it.
 Held tickets keep the original decision and skip replay when none are eligible.
