@@ -21,6 +21,7 @@ var errProjectConfigExists = errors.New("project config already exists")
 // projectConfig is local project identity, never a credential. Tokens and
 // device profiles stay in the user config directory.
 type projectConfig struct {
+	ProjectKey    string `json:"project_key,omitempty"`
 	SchemaVersion int    `json:"schema_version"`
 	HubURL        string `json:"hub_url"`
 	ProjectID     string `json:"project_id"`
@@ -41,6 +42,9 @@ func (c projectConfig) validate() error {
 	}
 	if _, err := c.projectID(); err != nil {
 		return err
+	}
+	if c.ProjectKey != "" && !briefKey.MatchString(c.ProjectKey) {
+		return invalid
 	}
 	if c.Slug != "" && !validSlug(c.Slug) {
 		return invalid
