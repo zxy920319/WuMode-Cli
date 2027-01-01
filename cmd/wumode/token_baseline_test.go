@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -86,5 +87,72 @@ func TestTokenSamples(t *testing.T) {
 			t.Fatalf("%s: unexpected exit %v", name, exit)
 		}
 		emit(name, out.Bytes())
+	}
+	emitWorkSamples(t, emit)
+}
+
+// Use the exact same synthetic inputs on both sides of a pull request.
+// Include real rule handles, source references and JSON escaping in the cost.
+func emitWorkSamples(t *testing.T, emit func(string, []byte)) {
+	t.Helper()
+	const budget = 64000
+	makeTicket := func(key, goal string, noise int) pack.Result {
+		t.Helper()
+		in := pack.Input{TicketKey: key, Basis: pack.Basis{
+			ProjectID: "demo", TicketID: key, State: "in_progress", RowVersion: 3,
+			SnapshotID: "s1", FactsRevision: "verified",
+		}}
+		add := func(id, kind, object, authority, text string) {
+			in.Blocks = append(in.Blocks, pack.Block{ID: id, Kind: kind, Text: text, Required: true,
+				Authority: authority, Rank: len(in.Blocks), Refs: []pack.SourceRef{{
+					Source: "hub", ObjectID: object, Version: "3", Locator: id,
+				}}})
+		}
+		add("ticket", "ticket", key, "requirement", key+" · "+goal)
+		add("ac/1", "acceptance", key, "requirement", "Verify "+key+" offline")
+		add("ancestor/root/excluded", "out_of_scope", "root", "requirement", "Public release")
+		body := "# Studio\n## Mosaics\nRetain grout.\n## Ceramics\nInspect kiln.\n"
+		for i := 0; i < noise; i++ {
+			body += fmt.Sprintf("## Almanac %d\n%s\n", i, strings.Repeat("Stellar ephemeris data. ", 60))
+		}
+		body += "## Amendment\n例外：未经确认不得覆盖原件。"
+		add("spec/studio", "spec", "studio", "policy", body)
+		r, err := pack.Compile(in, pack.Options{Purpose: "work", Mode: "full", Budget: budget})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	for _, tc := range []struct {
+		name         string
+		noise, count int
+	}{
+		{"work", 1, 1}, {"work-noise", 10, 1}, {"work-pair", 10, 2},
+	} {
+		keys := []string{"DEMO-1", "DEMO-2"}[:tc.count]
+		results := []pack.Result{makeTicket(keys[0], "Mosaics", tc.noise)}
+		if tc.count == 2 {
+			results = append(results, makeTicket(keys[1], "Ceramics", tc.noise))
+		}
+		opt := pack.WorkReuse{Scope: "synthetic"}
+		for _, suffix := range []string{"", "-replay"} {
+			view, err := pack.RenderWork(keys, results, budget, opt)
+			if err != nil || len(view.Tickets) != len(keys) || view.RulesID == "" || view.RulesPresent != (suffix != "") {
+				t.Fatalf("%s%s invalid view: %v", tc.name, suffix, err)
+			}
+			for i, ticket := range view.Tickets {
+				text := ticket.Text
+				for _, index := range ticket.Uses {
+					text += "\n" + view.Shared[index-1]
+				}
+				if ticket.Key != keys[i] || !strings.Contains(text, "Verify "+keys[i]+" offline") || !strings.Contains(text, "Public release") ||
+					strings.Contains(text, "ephemeris") || strings.Contains(text, "不得覆盖") != (suffix == "") ||
+					strings.Contains(text, "grout") != (suffix == "" && i == 0) || strings.Contains(text, "kiln") != (suffix == "" && i == 1) {
+					t.Fatalf("%s%s: lost a requirement or leaked unrelated text", tc.name, suffix)
+				}
+			}
+			emit(tc.name+suffix, wireJSON(view))
+			opt.Present = view.RulesID
+		}
 	}
 }

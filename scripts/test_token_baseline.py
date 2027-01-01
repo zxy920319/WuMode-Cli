@@ -1,4 +1,6 @@
 import json
+import contextlib
+import io
 import unittest
 
 import token_baseline as bench
@@ -30,6 +32,9 @@ class TokenBaselineTests(unittest.TestCase):
             ("conflict", lambda r: r.update(payload="导出尚未验证。")),
             ("preview", lambda r: r.update(restrictions=[])),
             ("preview", lambda r: r["citations"].update(ticket=[])),
+            ("work", lambda r: r["tickets"][0].update(text="")),
+            ("work-pair-replay", lambda r: r["tickets"].pop()),
+            ("work-noise-replay", lambda r: r.pop("rules_present")),
         ]
         for name, change in changes:
             with self.subTest(name=name, mutation=change):
@@ -40,6 +45,19 @@ class TokenBaselineTests(unittest.TestCase):
                                 len(codec.encode_ordinary(self.replies[name])))
                 with self.assertRaises(ValueError):
                     bench.measure({**self.replies, name: shorter})
+
+    def test_growth_cannot_hide_behind_a_saving(self):
+        self.enterContext(contextlib.redirect_stdout(io.StringIO()))
+        before = bench.measure(self.replies)
+        responses = dict(before["responses"])
+        responses["work"] -= 10
+        bench.guard(before, {**before, "responses": responses})
+        responses["work-pair-replay"] += 1
+        with self.assertRaisesRegex(ValueError, "work-pair-replay"):
+            bench.guard(before, {**before, "responses": responses})
+        del responses["work"]
+        with self.assertRaisesRegex(ValueError, "inventory"):
+            bench.guard(before, {**before, "responses": responses})
 
     def test_comparison(self):
         before = bench.measure(self.replies)

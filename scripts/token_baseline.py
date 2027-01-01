@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 from unittest.mock import patch
 
 import tiktoken
@@ -26,10 +27,17 @@ SCENARIOS = {
 }
 
 
-def samples():
+def samples(root=ROOT):
     cmd = ["go", "test", "./cmd/wumode", "-run", "^TestTokenSamples$", "-count=1", "-v"]
-    result = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE, encoding="utf-8",
-                            env=dict(os.environ, GOPROXY="off", GOTOOLCHAIN="local"))
+    with tempfile.TemporaryDirectory() as tmp:
+        if root != ROOT:
+            fixture = Path("cmd/wumode/token_baseline_test.go")
+            overlay = Path(tmp) / "samples.json"
+            overlay.write_text(json.dumps({"Replace": {
+                str(root / fixture): str(ROOT / fixture)}}), encoding="utf-8")
+            cmd.insert(2, "-overlay=" + str(overlay))
+        result = subprocess.run(cmd, cwd=root, stdout=subprocess.PIPE, encoding="utf-8",
+                                env=dict(os.environ, GOPROXY="off", GOTOOLCHAIN="local"))
     if result.returncode:
         raise ValueError("Go fixtures failed. Run " + " ".join(cmd))
     replies = {}
@@ -45,6 +53,18 @@ def samples():
 def validate(replies):
     """Keep these expectations independent of the measured token budget."""
     data = {k: json.loads(v) for k, v in replies.items()}
+    for name in ("work", "work-noise", "work-pair"):
+        cold, warm = data[name], data[name + "-replay"]
+        if (not cold.get("rules_id") or not warm.get("rules_present")
+                or warm["rules_id"] != cold["rules_id"]):
+            raise ValueError(f"{name} lost verified replay")
+        for view in (cold, warm):
+            expected = 2 if name == "work-pair" else 1
+            if len(view["tickets"]) != expected:
+                raise ValueError(f"{name} lost a ticket")
+            for i, ticket in enumerate(view["tickets"], start=1):
+                if f"Verify DEMO-{i} offline" not in ticket["text"]:
+                    raise ValueError(f"{name} lost acceptance")
     catalog = data["capabilities"]
     context = catalog["context"]
     if (context["project_id"] != data["next"]["project_id"]
@@ -90,14 +110,14 @@ def tokenizer():
         return tiktoken.get_encoding("o200k_base")
 
 
-def measure(replies):
+def measure(replies, root=ROOT):
     validate(replies)
     codec = tokenizer()
 
     def count(text):
         return len(codec.encode_ordinary(text))
 
-    source = ROOT / "cmd" / "wumode"
+    source = root / "cmd" / "wumode"
     entries = [source / "SKILL.md", *sorted((source / "skills").glob("*/SKILL.md"))]
     metadata, skills, guides = {}, {}, {}
     topics = {p.stem: count(p.read_text(encoding="utf-8"))
@@ -133,7 +153,7 @@ def measure(replies):
         "interrupted": skills["wumode-tasks"] + topics["recovery"] + raw["capabilities"] + raw["conflict"],
         "denied": skills["wumode"] + topics["access"] + raw["denied"],
     }
-    return {"schema": 2, "encoding": codec.name, "tiktoken": tiktoken.__version__,
+    return {"schema": 3, "encoding": codec.name, "tiktoken": tiktoken.__version__,
             "topics": topics, "focused": focused,
             "metadata": metadata, "entries": skills, "guides": guides,
             "responses": raw, "scenarios": totals}
@@ -151,13 +171,40 @@ def compare(before, after):
                 yield f"{group}/{key}: {a} -> {b}"
 
 
+def guard(before, after):
+    """Report each hot-path increase separately. Never offset it with another saving."""
+    for field in ("schema", "encoding", "tiktoken"):
+        if before[field] != after[field]:
+            raise ValueError("incompatible " + field)
+    failures = []
+    for group in ("metadata", "entries", "responses", "focused"):
+        old, new = before[group], after[group]
+        if old.keys() != new.keys():
+            raise ValueError("sample inventory changed: " + group)
+        for key in sorted(old):
+            delta = new[key] - old[key]
+            row = f"{group}/{key}: {old[key]} -> {new[key]} ({delta:+d})"
+            print(row)
+            if delta > 0:
+                failures.append(row)
+    if failures:
+        raise ValueError("token growth: " + ", ".join(failures))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--compare", action="store_true", help="show changes against the checked-in snapshot")
     mode.add_argument("--check", action="store_true", help="also fail on count changes")
+    mode.add_argument("--guard-from", type=Path, metavar="BASE", help="fail on growth against a clean base checkout")
     args = parser.parse_args()
     report = measure(samples())
+    if args.guard_from is not None:
+        base = args.guard_from.resolve(strict=True)
+        if base == ROOT:
+            raise ValueError("use a separate base checkout")
+        guard(measure(samples(base), base), report)
+        return 0
     if args.compare or args.check:
         differences = list(compare(json.loads(BASELINE.read_text(encoding="utf-8")), report))
         print("\n".join(differences) or "All counts match.")

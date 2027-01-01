@@ -1,4 +1,5 @@
 ## WuMode project workflow
+- Before merging, verify the **Context benchmark** check on the current PR head. A missing or failing result blocks delivery. Investigate increased inputs and lost requirements with the [maintenance procedure](token-baseline.md). Do not refresh a snapshot to clear a failure.
 - For questions, read only. Use `wumode brief 676 677` directly. Do not create or claim a ticket on session start.
 - For changes, check the project's current instructions and match the requested goal to an existing ticket. If Deck manages this run, leave ticket operations and delivery to Deck.
 - With an authorized WuMode CLI, keep the same session and project prefix. Only on request use wumode next for candidates, then check the selected ticket's context, ownership and dependencies. Never start the first item by default.

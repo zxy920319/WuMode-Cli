@@ -1,5 +1,35 @@
 # Measure skill and response tokens
 
+## Required maintenance
+
+Every pull request runs **Context benchmark** on synthetic data. Check its
+result on the current head before merging. Pushes run the safety and
+repeatability tests too. No real tickets, login, private text or AI calls
+are used. Live work reads remain separate.
+
+The PR job checks out its exact base commit and measures both trees with
+the same Go fixture, Python counter and tokenizer. It compares each skill
+entry and metadata block, response and focused workflow separately. It
+includes cold and repeated work for a single ticket, tenfold irrelevant
+growth and a mixed pair. Any increase fails. A reduction passes only if
+the facts, permissions, exceptions and replay checks still pass. Printed
+rows show base, candidate and signed delta. A change to an unrelated
+reference manual does not by itself increase a normal workflow budget.
+
+The target branch automatically becomes the next comparison point. No
+per-document budget or baseline refresh is needed. The checked-in snapshot
+is a historical diagnostic only. If a check fails, reproduce the affected
+row against a separate checkout of the base. Remove unnecessary output
+and restore missing requirements. If required information or a new format
+changes what is being measured, document the reason and review the test
+change on both versions. Do not mask a failure by weakening the fixture.
+
+After preparing dependencies as below in both trees, run
+`python scripts/token_baseline.py --guard-from ../base-checkout`.
+When changing work selection, delivery or source handling, also compare
+the affected authorized live scenarios below and record limitations.
+Keep real readings and project details out of public test data.
+
 ## Work reads
 
 Run this separately from day-to-day work. Use an authorized project directory
@@ -104,7 +134,7 @@ Scenario totals add the following independent reads once each.
 | interrupted | wumode, wumode-tasks | capabilities, conflict |
 | denied | wumode | denied |
 
-Schema 2 keeps those whole-guide scenarios as a control. The `focused`
+Schema 3 adds the work samples and keeps whole-guide scenarios as a control. The `focused`
 group measures individual topic reads. Locate is unchanged. Handoff and
 interrupted use the tasks entry plus the handoff or recovery topic and
 the same responses. Denied includes the access topic and the base entry.
