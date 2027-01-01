@@ -96,6 +96,10 @@ func renderView(mode, cmd string, raw []byte, runErr error, out io.Writer) error
 	}
 	switch cmd {
 	case "brief":
+		if obj["tickets"] != nil {
+			_, err := out.Write(raw)
+			return err
+		}
 		return compactBrief(raw, out)
 	case "overview":
 		// Keep current guidance, requirements and unknown fields. History is opt-in.

@@ -44,6 +44,16 @@ func briefCommand(args []string, dir, native string, out io.Writer) error {
 		name = a[2]
 		a = append([]string{"brief"}, a[3:]...)
 	}
+	if len(a) > 1 && !strings.HasPrefix(a[1], "-") {
+		if args[0] != "brief" {
+			return invalid
+		}
+		p, r, err := briefRoute(dir, native, name)
+		if err != nil {
+			return err
+		}
+		return batchBrief(p.Project, r, p.call, a[1:], out)
+	}
 	key, intent, err := briefOptions(a)
 	if err != nil {
 		return err
