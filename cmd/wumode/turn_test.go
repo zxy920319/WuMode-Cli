@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"io"
 	"os"
 	"strings"
@@ -19,6 +18,22 @@ func splitTurn(t *testing.T, receipt string) (string, string) {
 		t.Fatalf("bad receipt %q", receipt)
 	}
 	return strings.TrimPrefix(prefix, "--turn "), line
+}
+
+func TestTurnFooter(t *testing.T) {
+	for total, want := range map[int64]string{
+		0:       "",
+		999:     "WuMode · 本轮提供 999 个字符\n",
+		1000:    "WuMode · 本轮提供 1,000 个字符\n",
+		3428:    "WuMode · 本轮提供 3,428 个字符\n",
+		1000001: "WuMode · 本轮提供 1,000,001 个字符\n",
+	} {
+		var out strings.Builder
+		writeTotal(&out, total)
+		if out.String() != want {
+			t.Errorf("total %d: got %q, want %q", total, out.String(), want)
+		}
+	}
 }
 
 func TestTurnCLI(t *testing.T) {
@@ -37,7 +52,11 @@ func TestTurnCLI(t *testing.T) {
 	code, body, receipt := invoke("--turn", "new", "commands", "--json")
 	key, footer := splitTurn(t, receipt)
 	total := utf8.RuneCountInString(plain)
-	want := func() string { return fmt.Sprintf("WuMode · 本轮上下文 %d 字符\n", total) }
+	want := func() string {
+		var out strings.Builder
+		writeTotal(&out, int64(total))
+		return out.String()
+	}
 	if code != 0 || body != plain || footer != want() {
 		t.Fatal(receipt)
 	}
@@ -86,7 +105,7 @@ func TestTurnText(t *testing.T) {
 		_, _ = w.Write([]byte{text[i]})
 	}
 	first.report(&diag)
-	if buf.String() != text || !strings.HasSuffix(diag.String(), "\nWuMode · 本轮上下文 9 字符\n") {
+	if buf.String() != text || !strings.HasSuffix(diag.String(), "\nWuMode · 本轮提供 9 个字符\n") {
 		t.Fatal(diag.String())
 	}
 	if doctorStderr(&countedOutput{dst: os.Stdout, turn: first}) == nil || doctorStderr(w) != nil {
@@ -169,7 +188,7 @@ func TestTurnConcurrent(t *testing.T) {
 	wg.Wait()
 	joined := strings.Join(append(receipts, receipts[1]), "+")
 	var out bytes.Buffer
-	if code := cliExit([]string{"--turn", joined}, "", nil, &out, io.Discard); code != 0 || out.String() != "WuMode · 本轮上下文 41 字符\n" {
+	if code := cliExit([]string{"--turn", joined}, "", nil, &out, io.Discard); code != 0 || out.String() != "WuMode · 本轮提供 41 个字符\n" {
 		t.Fatal(code, out.String())
 	}
 	if tr := beginTurn(joined, nil); tr == nil || tr.base != 41 {

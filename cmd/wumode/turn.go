@@ -10,6 +10,7 @@ import (
 	"math"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -113,9 +114,14 @@ func (t *outputTurn) report(w io.Writer) {
 }
 
 func writeTotal(w io.Writer, total int64) {
-	if total > 0 {
-		fmt.Fprintf(w, "WuMode · 本轮上下文 %d 字符\n", total)
+	if total <= 0 {
+		return
 	}
+	digits := strconv.FormatInt(total, 10)
+	for i := len(digits) - 3; i > 0; i -= 3 {
+		digits = digits[:i] + "," + digits[i:]
+	}
+	fmt.Fprintf(w, "WuMode · 本轮提供 %s 个字符\n", digits)
 }
 
 type countedOutput struct {
