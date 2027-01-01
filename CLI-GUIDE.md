@@ -240,8 +240,7 @@ Open context for ownership, active blockers and complete requirements.
 The global `--format` goes first. Omit it or use `json` for the original
 contract. The other views support status, overview, next, capabilities,
 context and compile-context. Use `human` for indented successful responses
-or `debug` for command, output size and exit code only. Compact drops
-Recent and TicketKeys from overview, limits next to five candidates and
+or `debug` for command, output size and exit code only. Project overview returns project identity and rules. Read specific delivery records only when required. Compact limits next to five candidates and
 otherwise preserves standard read fields outside the handoff projection.
 Use capabilities filtering or brief for narrower reads.
 
@@ -249,6 +248,7 @@ Use capabilities filtering or brief for narrower reads.
 
 Keep plain `brief` for identification. For current objectives and exceptions
 use `brief --intent overview` or `brief --ticket KEY --intent implement`.
+Implementation briefs include the full sanitized description, scope, exclusions and acceptance criteria. Check scheduling restrictions before claiming. A ready backlog ticket cannot be started directly.
 Check `unconfirmed` before using a summary. Run `guide brief` for other intents.
 Verify published sources directly when structured guidance is unavailable.
 

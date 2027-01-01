@@ -33,11 +33,7 @@ func TestBriefBinding(t *testing.T) {
 	d.Device = uuid.New()
 	d.Explicit = true
 	for _, pin := range []uuid.UUID{uuid.Nil, d.Device} {
-		rows, e := briefDevices([]projectAccess{d, a}, c, pin)
-		if e != nil {
-			t.Fatal(e)
-		}
-		r, e := pickRoute(rows, id, pin)
+		r, e := pickRoute([]projectAccess{d, a}, id, pin)
 		if e != nil || pin == uuid.Nil && r.Device != a.Device || pin != uuid.Nil && r.Device != pin {
 			t.Fatal(r, e)
 		}

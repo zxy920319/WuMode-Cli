@@ -48,30 +48,34 @@ func briefCommand(args []string, dir, native string, out io.Writer) error {
 		if args[0] != "brief" {
 			return invalid
 		}
-		p, r, err := briefRoute(dir, native, name)
+		call, r, err := briefRoute(dir, native, name)
 		if err != nil {
 			return err
 		}
-		return batchBrief(p.Project, r, p.call, a[1:], out)
+		return batchBrief(r.Project, r, call, a[1:], out)
 	}
 	key, intent, err := briefOptions(a)
 	if err != nil {
 		return err
 	}
-	var p profile
+	var project uuid.UUID
+	var call packCall
 	var route projectAccess
 	if name != "" || args[0] == "brief" && key != "" {
-		p, route, err = briefRoute(dir, native, name)
+		call, route, err = briefRoute(dir, native, name)
+		project = route.Project
 	} else {
+		var p profile
 		p, route, err = packProfile(args, dir, native)
+		project, call = p.Project, p.call
 	}
 	if err != nil {
 		return err
 	}
 	if intent == "resume" {
-		return resumePreview(p.Project, route, key, p.call, out)
+		return resumePreview(project, route, key, call, out)
 	}
-	b, err := readBriefIntent(p.Project, route, key, intent, p.call)
+	b, err := readBriefIntent(project, route, key, intent, call)
 	if err != nil {
 		return err
 	}
@@ -138,10 +142,6 @@ func loadCheckedBrief(who readerIdentity, action, key, intent string, call packC
 			ID         uuid.UUID
 			Name, Goal string
 			Revision   string `json:"instruction_revision"`
-			Recent     []struct {
-				Repo, Number int64
-				Status, SHA  string
-			}
 			Principles []struct {
 				ID       uuid.UUID `json:"document_id"`
 				Revision int64     `json:"revision"`
@@ -155,10 +155,6 @@ func loadCheckedBrief(who readerIdentity, action, key, intent string, call packC
 		f["goal"] = b.text("goal", o.Goal)
 		f["instruction_revision"] = b.text("instruction_revision", o.Revision)
 		f["principles"] = o.Principles
-		f["recent_changes"] = o.Recent
-		if len(o.Recent) == 0 {
-			b.Gaps = append(b.Gaps, "No recent delivery records returned. Progress unknown.")
-		}
 		b.Gaps = append(b.Gaps, "Project overview does not establish ticket ownership, blockers or acceptance.")
 		b.Next = "Read overview for project rules. Use next to find candidates and brief --ticket KEY for current state. Confirm owner, dependencies and versions in context before any write."
 	} else {
@@ -168,7 +164,7 @@ func loadCheckedBrief(who readerIdentity, action, key, intent string, call packC
 			return zero, err
 		}
 		var v packView
-		if r.TicketKey != key || json.Unmarshal(r.Context, &v) != nil || v.Ticket.Project != project || v.Ticket.ID != *r.Ticket {
+		if r.Ticket == nil || r.TicketKey != key || json.Unmarshal(r.Context, &v) != nil || v.Ticket.Project != project || v.Ticket.ID != *r.Ticket {
 			return zero, errDenied
 		}
 		var flags struct {
@@ -179,7 +175,13 @@ func loadCheckedBrief(who readerIdentity, action, key, intent string, call packC
 		}
 		t := v.Ticket
 		f["ticket_key"], f["ticket_id"], f["snapshot_id"] = key, t.ID, r.Snapshot
-		f["title"], f["goal"] = b.text("title", t.Title), b.text("goal", t.Definition.Goal)
+		if intent == "implement" {
+			if projectBriefDefinition(f, t.Title, t.Definition) {
+				b.Gaps = append(b.Gaps, "Ticket text redacted. Resolve missing requirements before acting.")
+			}
+		} else {
+			f["title"], f["goal"] = b.text("title", t.Title), b.text("goal", t.Definition.Goal)
+		}
 		f["state"], f["row_version"], f["task_version"] = r.State, r.Version, t.Version
 		f["context_changed"], f["charter_changed"], f["ready"] = r.ContextChanged, v.CharterChanged, flags.Ready
 		f["execution_id"], f["busy"] = r.Execution, r.Busy
@@ -218,7 +220,10 @@ func loadCheckedBrief(who readerIdentity, action, key, intent string, call packC
 		f["requirements"] = refs
 		f["dependencies"] = v.Dependencies
 		b.Reported = b.text("latest_progress", r.LatestProgress)
-		b.Next = "Read context with ticket_key, then compile-context for evidence and conflicts. Recheck ownership and versions before acting."
+		b.Next = "Resolve any missing requirements and confirm ownership before acting."
+		if r.State == "backlog" {
+			b.Next = "Backlog. Check scheduling and ownership restrictions before any transition. Do not start from backlog."
+		}
 	}
 	if intent != "" {
 		if err := b.addFoundations(who, call, intent, description); err != nil {

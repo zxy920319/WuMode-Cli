@@ -14,7 +14,7 @@ func TestCompactBrief(t *testing.T) {
 		h.reply.LatestProgress = "Bearer sensitive-value"
 		var b briefResult
 		if key == "" {
-			b = briefResult{Source: "board.overview", Verified: summaryFields{"name": "Board", "recent_changes": []any{}}, Gaps: []string{"progress unknown"}}
+			b = briefResult{Source: "board.overview", Verified: summaryFields{"name": "Board", "principles": []any{}}, Gaps: []string{"progress unknown"}}
 		} else {
 			var err error
 			b, err = readBrief(h.project, projectAccess{}, key, h.call)
@@ -38,7 +38,7 @@ func TestCompactBrief(t *testing.T) {
 		if key != "" && (!strings.Contains(buf.String(), "Requirements changed") || strings.Contains(buf.String(), "sensitive-value") || strings.Contains(buf.String(), "snapshot_id")) {
 			t.Fatal(buf.String())
 		}
-		if key == "" && (!strings.Contains(buf.String(), "Board") || strings.Contains(buf.String(), "recent_changes")) {
+		if key == "" && (!strings.Contains(buf.String(), "Board") || strings.Contains(buf.String(), "principles")) {
 			t.Fatal(buf.String())
 		}
 	}

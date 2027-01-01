@@ -68,32 +68,13 @@ func briefItems(reader TicketReader, id uuid.UUID, keys []string) ([]summaryFiel
 			}
 			continue
 		}
-		clean := func(s string) string {
-			safe := safePackLinks(privateLine.ReplaceAllString(s, "[redacted]"))
-			if safe != s {
-				item["redacted"] = true
-				partial = true
-			}
-			return safe
-		}
 		t := v.Ticket
 		d := t.Definition
-		item["title"] = clean(t.Title)
 		item["state"] = r.State
 		item["version"] = t.Version
-		item["goal"] = clean(d.Goal)
-		item["description"] = clean(d.Description)
-		for _, list := range [][]string{d.Scope, d.Exclusions} {
-			for i, s := range list {
-				list[i] = clean(s)
-			}
+		if projectBriefDefinition(item, t.Title, d) {
+			partial = true
 		}
-		item["scope"] = d.Scope
-		item["out_of_scope"] = d.Exclusions
-		for i, a := range d.Acceptance {
-			d.Acceptance[i].Text = clean(a.Text)
-		}
-		item["acceptance"] = d.Acceptance
 		if t.Parent != uuid.Nil {
 			item["parent"] = t.Parent
 		}
@@ -105,4 +86,31 @@ func briefItems(reader TicketReader, id uuid.UUID, keys []string) ([]summaryFiel
 		}
 	}
 	return items, partial
+}
+
+// Batch and implementation reads share the same complete, sanitized ticket text.
+func projectBriefDefinition(item summaryFields, title string, d packDefinition) (redacted bool) {
+	clean := func(s string) string {
+		safe := safePackLinks(privateLine.ReplaceAllString(s, "[redacted]"))
+		if safe != s {
+			item["redacted"] = true
+			redacted = true
+		}
+		return safe
+	}
+	item["title"] = clean(title)
+	item["goal"] = clean(d.Goal)
+	item["description"] = clean(d.Description)
+	for _, list := range [][]string{d.Scope, d.Exclusions} {
+		for i, s := range list {
+			list[i] = clean(s)
+		}
+	}
+	item["scope"] = d.Scope
+	item["out_of_scope"] = d.Exclusions
+	for i, a := range d.Acceptance {
+		d.Acceptance[i].Text = clean(a.Text)
+	}
+	item["acceptance"] = d.Acceptance
+	return redacted
 }

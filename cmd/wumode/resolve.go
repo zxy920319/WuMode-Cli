@@ -28,6 +28,8 @@ type resolvedProject struct {
 	Checkout checkoutFile
 	Access   projectAccess
 	Source   string
+	// The same read can verify a binding and supply the current brief.
+	overview *remote.Response
 }
 
 func slugMapPath(dir string) string {
@@ -79,24 +81,33 @@ func lookupSlug(dir, origin, slug string) (slugBinding, bool) {
 }
 
 func pickRoute(rows []projectAccess, project, pinned uuid.UUID) (projectAccess, error) {
-	var matched []projectAccess
+	var candidates, defaults []projectAccess
 	for _, row := range rows {
-		if row.Project != project {
+		if row.Project != project || pinned != uuid.Nil && row.Device != pinned {
 			continue
 		}
-		if pinned != uuid.Nil && row.Device != pinned {
-			continue
-		}
-		// Do not choose between registrations by directory iteration order.
-		if len(matched) > 0 && (matched[0].Origin != row.Origin || matched[0].Workspace != row.Workspace || matched[0].Device != row.Device) {
+		if len(candidates) > 0 && (candidates[0].Origin != row.Origin || candidates[0].Workspace != row.Workspace) {
 			return projectAccess{}, errAmbiguous
 		}
-		matched = append(matched, row)
+		candidates = append(candidates, row)
+		if !row.Explicit {
+			defaults = append(defaults, row)
+		}
 	}
-	if len(matched) == 0 {
+	if len(candidates) == 0 {
 		return projectAccess{}, errDenied
 	}
-	return matched[0], nil
+	// Explicit registrations cannot displace the unique unified default.
+	// A pin always wins, and two different identities are never interchangeable.
+	if pinned == uuid.Nil && len(defaults) == 1 && defaults[0].Unified {
+		return defaults[0], nil
+	}
+	for _, row := range candidates[1:] {
+		if row.Device != candidates[0].Device {
+			return projectAccess{}, errAmbiguous
+		}
+	}
+	return candidates[0], nil
 }
 
 func profileFor(native string, route projectAccess) (profile, error) {
@@ -112,44 +123,28 @@ type resolveOptions struct {
 	ReadOnly bool
 }
 
-func overviewInfo(p profile) (repoName, instructionRevision string, err error) {
-	out, err := p.call("overview", remote.Request{})
-	if err != nil {
-		return "", "", err
-	}
+func repositoryName(out remote.Response) (string, error) {
 	var ctx struct {
 		Repository struct {
 			Name         string `json:"name"`
 			CanonicalURL string `json:"canonical_url"`
-		} `json:"Repository"`
-		InstructionRevision string `json:"instruction_revision"`
-		Instructions        struct {
-			Revision string `json:"revision"`
-			Version  string `json:"version"`
-		} `json:"instructions"`
+		}
 	}
 	if json.Unmarshal(out.Context, &ctx) != nil {
-		return "", "", invalid
+		return "", invalid
 	}
-	if ctx.Repository.Name != "" {
-		repoName = ctx.Repository.Name
-	} else if ctx.Repository.CanonicalURL != "" {
-		repoName = githubFullName(ctx.Repository.CanonicalURL)
+	if ctx.Repository.Name == "" && ctx.Repository.CanonicalURL != "" {
+		return githubFullName(ctx.Repository.CanonicalURL), nil
 	}
-	switch {
-	case ctx.InstructionRevision != "":
-		instructionRevision = ctx.InstructionRevision
-	case ctx.Instructions.Revision != "":
-		instructionRevision = ctx.Instructions.Revision
-	case ctx.Instructions.Version != "":
-		instructionRevision = ctx.Instructions.Version
-	}
-	return repoName, instructionRevision, nil
+	return ctx.Repository.Name, nil
 }
 
 func overviewRepository(p profile) (string, error) {
-	name, _, err := overviewInfo(p)
-	return name, err
+	out, err := p.call("overview", remote.Request{})
+	if err != nil {
+		return "", err
+	}
+	return repositoryName(out)
 }
 
 func resolveCheckout(dir, native, cwd string, pinned uuid.UUID) (resolvedProject, error) {
@@ -255,12 +250,20 @@ func resolveCheckoutFromRows(dir, native string, checkout checkoutFile, rows []p
 	if err != nil {
 		return resolvedProject{}, err
 	}
+	var checked *remote.Response
 	if checkout.Slug != "" {
 		p, err := profileFor(native, route)
 		if err != nil {
 			return resolvedProject{}, err
 		}
-		name, overviewErr := overviewRepository(p)
+		out, overviewErr := p.call("overview", remote.Request{})
+		var name string
+		if overviewErr == nil {
+			name, overviewErr = repositoryName(out)
+			if overviewErr == nil {
+				checked = &out
+			}
+		}
 		if overviewErr == coreHTTPError(401) || overviewErr == coreHTTPError(403) {
 			return resolvedProject{}, errDenied
 		}
@@ -271,7 +274,7 @@ func resolveCheckoutFromRows(dir, native string, checkout checkoutFile, rows []p
 			_ = rememberSlug(dir, slugBinding{Slug: checkout.Slug, Project: project, Origin: route.Origin, Repository: name, VerifiedAt: time.Now().UTC().Format(time.RFC3339)})
 		}
 	}
-	return resolvedProject{Checkout: checkout, Access: route, Source: source}, nil
+	return resolvedProject{Checkout: checkout, Access: route, Source: source, overview: checked}, nil
 }
 
 func skipCheckout(args []string) bool {
