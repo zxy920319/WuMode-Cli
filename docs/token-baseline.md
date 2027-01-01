@@ -1,5 +1,56 @@
 # Measure skill and response tokens
 
+## Work reads
+
+Run this separately from day-to-day work. Use an authorized project directory
+or pass `--project SLUG`. Use the pinned tokenizer and warm cache described
+below. Replace the sample numbers with an eligible leaf, two different kinds of
+work, or a held pair. Keep the same executable, route and current session.
+
+```sh
+uv run --offline --no-project --with tiktoken==0.14.0 python scripts/work_benchmark.py --client wumode 17 18
+uv run --offline --no-project --with tiktoken==0.14.0 python scripts/test_work_benchmark.py
+```
+
+The script counts complete UTF-8 stdout including JSON escapes and newlines
+with o200k_base. It reports `work --full`, default `work`, and an in-memory
+replay with `--present` separately. The signed delta compares default with
+full for this build only. A stale digest must restore the default result.
+Re-reading full rules brackets the sample. Changed ticket facts, lost sources,
+missing numbered principles, stale results and failed reads invalidate it.
+Held tickets keep the original decision and skip replay when none are eligible.
+Only counts leave the script. It does not claim, start, save source text,
+call a model, estimate costs or instrument ordinary commands.
+
+For release comparisons, build both revisions and measure the same work with
+stable ticket state and access. Record the revisions separately. Compare the
+old and new default reads, then the two replays. Do not count control reads
+or combine overlapping batches. A real workflow claim also requires the same
+verified outcome and the necessary inputs at each decision, including retries
+and expansion. Tool output alone cannot establish that claim.
+
+### Reviewing the scope catalogue
+
+Only verified work views use the catalogue in
+`internal/core/contextpack/work_topics.go`. It binds optional passages to
+source, kind, publication revision and SHA-256 of exact text. Memory uses
+the document digest and keeps the current commit in the reuse check. A new
+document body is shown in full until reviewed. Never copy a private publication
+into fixtures. To review a revision, check its authoritative text, mark only
+independent procedures by inclusive one-based line ranges and keep conditions,
+exceptions and corrections together. Unlisted lines stay. Update the digest
+and ranges together, run the Go tests and compare full, regular, specialist
+and mixed reads on the same sources. Change one requirement to verify the
+specialist rules return. Rerun after changing publications.
+
+The task type, labels, goal, scope, description and acceptance inform selection.
+Parent safeguards and late decisions can add procedures. Free text can be
+ambiguous. Use full review when in doubt. Selection changes the text presented
+to the agent. Source authorization, conflict checks, full compilation limits
+and network reads still apply.
+
+## Offline skill samples
+
 Use the same inputs on both revisions. The benchmark reads bundled Markdown
 and runs one Go test with synthetic data. It requires no user profile, Hub,
 Deck, or model. Production output and protocol limits stay unchanged.
