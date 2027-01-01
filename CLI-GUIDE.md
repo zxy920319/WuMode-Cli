@@ -262,6 +262,12 @@ is missing, read `wumode work --full 676 677` (or `work --project hub --full
 676 677`) before acting. This shows every verified rule for eligible tickets.
 It does not lift a hold, expand access or acknowledge a change.
 
+An acknowledged snapshot can still differ from the charter at execution
+start. On an owned run, `review/charter` shows this difference requires
+review and withholds the start command. Compare the current charter with
+the acceptance criteria and record its impact. Preserve explicit human
+checks. Pause conflicting actions. A pending snapshot still blocks work.
+
 If the entire previous focused response is still visible in the same
 conversation, pass `work --present RULES_ID 676 677` using `review.rules_id`.
 One handle covers the batch in order. Never combine it with `--full`. Omit

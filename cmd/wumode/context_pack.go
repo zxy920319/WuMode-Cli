@@ -18,6 +18,8 @@ import (
 )
 
 type packRequest struct {
+	reviewCharter bool // internal read-only work path, never accepted from JSON
+
 	Keys        []string `json:"ticket_keys"`
 	Key         string   `json:"ticket_key"`
 	ID          string   `json:"ticket_id"`
