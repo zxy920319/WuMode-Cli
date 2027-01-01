@@ -19,7 +19,8 @@ const workflowHint = `## WuMode project workflow
 - Read tickets directly with wumode brief 676 677 (replace numbers) or wumode brief --project hub 676 677. No file, skill or access preflight. Never claim on read.
 - Before changes verify current instructions, context, access and ownership. Use wumode guide clarify for unresolved decisions.
 - Start only authorized work through claim and start. Keep the same identity. Leave Deck-managed runs to Deck.
-- Preserve user edits and secrets. Verify tests and PR merge against the configured target before completion.`
+- Preserve user edits and secrets. Verify tests and PR merge against the configured target before completion.
+- Offline, consult README.md for local checks. Reconnect before restricted work.`
 const pullRequestHint = `## WuMode
 - Related ticket (when required by project policy)
 - What changed and why
