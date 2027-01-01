@@ -58,3 +58,14 @@ func TestExplicitOriginRefresh(t *testing.T) {
 		t.Fatal("changed project")
 	}
 }
+
+func TestFirstReadHint(t *testing.T) {
+	b, _, e := planEntry([]byte("custom\n"), workflowHint)
+	if e != nil || !strings.Contains(string(b), "wumode brief 676 677") || !strings.HasPrefix(string(b), "custom") || strings.Count(string(b), "\n") > 15 {
+		t.Fatal(string(b), e)
+	}
+	again, _, e := planEntry(b, workflowHint)
+	if e != nil || string(b) != string(again) {
+		t.Fatal(e)
+	}
+}
