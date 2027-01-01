@@ -28,6 +28,34 @@ func TestGuideIsolation(t *testing.T) {
 		t.Fatal("unknown topic")
 	}
 }
+func TestWuModeFooterRequiresHostMeasurement(t *testing.T) {
+	home := t.TempDir()
+	if err := skillCommand(home, []string{"sync"}, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(home, ".agents", "skills")
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Each WuMode skill can be loaded independently of the main entry.
+	const rule = "仅宿主实测时附末行「WuMode · 本轮送入模型 N 个字符」，否则省略。"
+	for _, entry := range entries {
+		if !strings.HasPrefix(entry.Name(), "wumode") {
+			continue
+		}
+		data, err := os.ReadFile(filepath.Join(dir, entry.Name(), skillFile))
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := string(data)
+		if !strings.Contains(text, rule) || strings.Count(text, "本轮送入模型") != 1 ||
+			strings.Contains(text, "字符数暂不可用") {
+			t.Errorf("%s must omit the footer without a measured count", entry.Name())
+		}
+	}
+}
+
 func TestInventoryReadOnly(t *testing.T) {
 	home := t.TempDir()
 	for _, s := range []string{"status", "diff", "sync --check", "verify"} {

@@ -3,6 +3,8 @@ name: wumode-calendar
 description: WuMode 日历、日程提醒与待处理。
 ---
 
-Use `wumode guide access` for unclear routes. Verify the selected identity and live capabilities. Run `calendar agenda YYYY-MM-DD [DAYS]` for the requested window or `inbox pending` for outstanding decisions. Confirm the user's date and timezone if ambiguous. Use `guide calendar` for JSON requests and edit constraints.
+Verify route, identity and capabilities (`wumode guide access`), date and timezone. `calendar agenda YYYY-MM-DD [DAYS]`, `inbox pending`. See `guide calendar` for JSON and edits.
 
-Listing decisions grants no permission to answer. Preserve occurrence, scope, placement and version on authorized edits. Recheck the affected day. Never imply delivery from scheduling alone. On uncertain writes use `guide recovery`.
+Listing never authorizes answers. Preserve occurrence, scope, placement and version. Recheck day after authorized edits. Scheduling proves no delivery. Uncertain writes need `guide recovery`.
+
+仅宿主实测时附末行「WuMode · 本轮送入模型 N 个字符」，否则省略。

@@ -3,6 +3,8 @@ name: wumode-automation
 description: WuMode 自动化、Waza 提示词与 Combo。
 ---
 
-Keep the authorized device and project. See `wumode guide access` if uncertain. Check live capabilities and use `wumode guide automation` for discovery, preview, publication and invocation. Use `guide prompts` for Waza and Combo, or the matching section in guide.md.
+Keep authorized device and project (`wumode guide access`). Verify capabilities. See `guide automation` for discovery, preview, publication and invocation, `guide prompts` for Waza and Combo.
 
-A saved definition, activation and successful run are separate facts. Preserve approval and background delegation boundaries. Read back prompt bodies and ordered steps. Reconcile failures with `guide recovery` before retrying.
+Distinguish saved, active and successful. Respect approval and background delegation. Verify prompt text and step order. Reconcile before retry (`guide recovery`).
+
+仅宿主实测时附末行「WuMode · 本轮送入模型 N 个字符」，否则省略。
