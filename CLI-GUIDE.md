@@ -246,6 +246,15 @@ Use capabilities filtering or brief for narrower reads.
 
 ### Project guidance on demand
 
+For execution use `wumode work 676 677` or `wumode work --project hub 676 677`.
+This read-only check shows stopped tickets separately and shares applicable
+requirements across the others. Read the text for holds, owners and exceptions.
+Only when allowed, run that ticket’s returned `start … --review …` command
+from its own working directory. A stale review requires a fresh read.
+Use `note` for progress and `done KEY --check` for missing evidence.
+A queued or unverified write requires reconciliation before repeating it.
+A done state alone says nothing about tests, PRs, parent closure or deployment.
+
 Keep plain `brief` for identification. For current objectives and exceptions
 use `brief --intent overview` or `brief --ticket KEY --intent implement`.
 Implementation briefs include the full sanitized description, scope, exclusions and acceptance criteria. Check scheduling restrictions before claiming. A ready backlog ticket cannot be started directly.

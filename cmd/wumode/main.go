@@ -515,6 +515,9 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 		}
 		return suggestNext(p.Project, route, p.call, stdout)
 	}
+	if len(args) > 0 && args[0] == "work" {
+		return workCommand(args[1:], dir, native, stdout)
+	}
 	if a := packArgs(args); len(a) > 0 && a[0] == "brief" {
 		return briefCommand(args, dir, native, stdout)
 	}
