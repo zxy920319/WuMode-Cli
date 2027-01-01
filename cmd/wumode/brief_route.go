@@ -59,20 +59,19 @@ func briefCheckout(c checkoutFile, name string, bindings []slugBinding) (checkou
 	}
 	return c, nil
 }
-func briefRoute(dir, native, name string) (profile, projectAccess, error) {
-	var p profile
+func briefRoute(dir, native, name string) (packCall, projectAccess, error) {
 	var route projectAccess
 	c, err := findCheckout("")
 	if err != nil && !(name != "" && errors.Is(err, errNoCheckout)) {
-		return p, route, fmt.Errorf("checkout: %w", err)
+		return nil, route, fmt.Errorf("checkout: %w", err)
 	}
 	if filepath.Base(c.Path) == "config.json" && (name == "" || matchesBriefSlug(c.Slug, name)) {
 		y, e := readProjectYAML(filepath.Join(c.Root, ".wumode", "project.yaml"))
 		if e != nil && !os.IsNotExist(e) {
-			return p, route, e
+			return nil, route, e
 		}
 		if y.ID != uuid.Nil && y.ID != c.ID || y.Slug != "" && c.Slug != "" && y.Slug != c.Slug || y.ProjectKey != "" && c.ProjectKey != "" && y.ProjectKey != c.ProjectKey {
-			return p, route, errAmbiguous
+			return nil, route, errAmbiguous
 		}
 		if c.ProjectKey == "" {
 			c.ProjectKey = y.ProjectKey
@@ -80,66 +79,63 @@ func briefRoute(dir, native, name string) (profile, projectAccess, error) {
 	}
 	c, err = briefCheckout(c, strings.ToLower(name), loadSlugMap(dir))
 	if err != nil {
-		return p, route, fmt.Errorf("binding: %w", err)
+		return nil, route, fmt.Errorf("binding: %w", err)
 	}
 	rows, fail, err := probeSelection(dir, native, uuid.Nil, &c)
 	if err != nil {
-		return p, route, fmt.Errorf("probe: %w", err)
+		return nil, route, fmt.Errorf("probe: %w", err)
 	}
 	if len(rows) == 0 && classifyNoAccess(fail) == "offline" {
-		return p, route, errOffline
+		return nil, route, errOffline
 	}
 	if len(rows) == 0 {
-		return p, route, fmt.Errorf("check .wumode/config.json origin and device access: %w", errDenied)
+		return nil, route, fmt.Errorf("check .wumode/config.json origin and device access: %w", errDenied)
 	}
 	opts := resolveOptions{ReadOnly: true}
 	if e, ok := checkoutExecution(dir, native); ok && e.Project == c.ID {
 		opts.Pinned = e.Device
 	}
-	rows, err = briefDevices(rows, c, opts.Pinned)
-	if err != nil {
-		return p, route, fmt.Errorf("resolve: %w", err)
-	}
 	resolved, err := resolveCheckoutFromRows(dir, native, c, rows, opts)
 	if err != nil {
-		return p, route, fmt.Errorf("profile: %w", err)
+		return nil, route, fmt.Errorf("profile: %w", err)
 	}
 	route = resolved.Access
-	p, err = profileFor(native, route)
+	p, err := profileFor(native, route)
 	if err != nil {
-		return p, route, fmt.Errorf("overview: %w", err)
+		return nil, route, fmt.Errorf("overview: %w", err)
 	}
-	info, err := briefOverview(p.Project, p.call)
-	if err != nil {
-		return p, route, err
-	}
-	if c.ProjectKey != "" && c.ProjectKey != info.ProjectKey {
-		return profile{}, projectAccess{}, errAmbiguous
-	}
-	return p, route, nil
+	call, err := checkedBriefCall(c, route, resolved.overview, p.call)
+	return call, route, err
 }
 
-func briefDevices(rows []projectAccess, c checkoutFile, pin uuid.UUID) ([]projectAccess, error) {
-	if c.ID == uuid.Nil {
-		return rows, nil
-	}
-	var defaults, all []projectAccess
-	var origin string
-	for _, r := range rows {
-		if r.Project != c.ID || c.HubURL != "" && c.HubURL != r.Origin {
-			continue
+// Keep one overview per invocation, never across sessions or commands.
+func checkedBriefCall(c checkoutFile, route projectAccess, checked *remote.Response, call packCall) (packCall, error) {
+	if checked == nil {
+		r, err := call("overview", remote.Request{})
+		if err != nil {
+			return nil, err
 		}
-		if origin != "" && origin != r.Origin {
-			return nil, errAmbiguous
-		}
-		origin = r.Origin
-		all = append(all, r)
-		if !r.Explicit && r.Unified {
-			defaults = append(defaults, r)
-		}
+		checked = &r
 	}
-	if pin == uuid.Nil && len(defaults) > 0 {
-		return defaults, nil
+	if checked.Device != route.Device || checked.Session == uuid.Nil {
+		return nil, errDenied
 	}
-	return all, nil
+	read := func(action string, request remote.Request) (remote.Response, error) {
+		if action == "overview" {
+			return *checked, nil
+		}
+		r, err := call(action, request)
+		if err == nil && (r.Session != checked.Session || r.Device != checked.Device) {
+			return remote.Response{}, errDenied
+		}
+		return r, err
+	}
+	info, err := briefOverview(route.Project, read)
+	if err != nil {
+		return nil, err
+	}
+	if c.ProjectKey != "" && c.ProjectKey != info.ProjectKey {
+		return nil, errAmbiguous
+	}
+	return read, nil
 }

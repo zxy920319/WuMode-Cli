@@ -41,7 +41,7 @@ func compactBrief(raw []byte, out io.Writer) error {
 		delete(v, "ticket_id")
 		delete(v, "snapshot_id")
 	}
-	for _, k := range []string{"dependencies", "requirements", "principles", "recent_changes"} {
+	for _, k := range []string{"dependencies", "requirements", "principles"} {
 		if a, ok := v[k].([]any); v[k] == nil || ok && len(a) == 0 {
 			delete(v, k)
 		}
@@ -91,11 +91,11 @@ func compactBrief(raw []byte, out io.Writer) error {
 			gaps[i] = "Check alignment; keep both goals."
 		}
 	}
-	// Keep recovery and decision instructions on explicit clarification reads.
-	if v["clarification"] != nil {
+	// Never replace a decision or a scheduling restriction with generic advice.
+	if v["clarification"] != nil || v["state"] == "backlog" || v["intent"] == "implement" {
 		return json.NewEncoder(out).Encode(doc)
 	}
-	doc["next"] = "Read context before action. Expand: --format json"
+	doc["next"] = "Resolve missing requirements before action. Expand: --format json"
 	if doc["source"] == "board.overview" {
 		doc["next"] = "Choose a ticket before action. Expand: --format json"
 	}

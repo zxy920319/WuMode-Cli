@@ -101,23 +101,6 @@ func renderView(mode, cmd string, raw []byte, runErr error, out io.Writer) error
 			return err
 		}
 		return compactBrief(raw, out)
-	case "overview":
-		// Keep current guidance, requirements and unknown fields. History is opt-in.
-		var ctx map[string]json.RawMessage
-		if json.Unmarshal(obj["context"], &ctx) != nil {
-			return invalid
-		}
-		omitted := []string{}
-		for _, field := range []string{"Recent", "TicketKeys"} {
-			if _, ok := ctx[field]; ok {
-				delete(ctx, field)
-				omitted = append(omitted, field)
-			}
-		}
-		if len(omitted) > 0 {
-			obj["context"], _ = json.Marshal(ctx)
-			obj["projection"], _ = json.Marshal(map[string]any{"omitted": omitted, "expand": "--format json overview"})
-		}
 	case "next":
 		if obj["candidates"] != nil {
 			return writeCompactSuggestion(raw, out)

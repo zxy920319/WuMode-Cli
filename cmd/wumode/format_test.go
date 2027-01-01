@@ -9,17 +9,17 @@ import (
 )
 
 func TestFormatViews(t *testing.T) {
-	raw := []byte(`{"row_version":9007199254740993,"context":{"Recent":["secret"],"TicketKeys":{},"reason":"denied","owner_required":true,"next":"read","missing":["evidence"],"conflict":true}}`)
+	raw := []byte(`{"row_version":9007199254740993,"context":{"ProjectKey":"TEST","reason":"denied","owner_required":true,"next":"read","missing":["evidence"],"conflict":true}}`)
 	var b bytes.Buffer
 	if err := renderView("compact", "overview", raw, nil, &b); err != nil {
 		t.Fatal(err)
 	}
-	for _, key := range []string{"9007199254740993", "denied", "owner_required", "next", "evidence", "conflict", "expand"} {
+	for _, key := range []string{"9007199254740993", "denied", "owner_required", "next", "evidence", "conflict", "ProjectKey"} {
 		if !strings.Contains(b.String(), key) {
 			t.Fatal(b.String())
 		}
 	}
-	if strings.Contains(b.String(), "secret") {
+	if strings.Contains(b.String(), "projection") {
 		t.Fatal(b.String())
 	}
 	b.Reset()
