@@ -14,7 +14,8 @@ import (
 )
 
 var dailyOps = map[string]string{
-	"project create": "projects.create_project", "ticket create": "board.task", "ticket edit": "board.task", "ticket move": "board.task",
+	"ticket schedule": "board.task",
+	"project create":  "projects.create_project", "ticket create": "board.task", "ticket edit": "board.task", "ticket move": "board.task",
 	"calendar agenda": "calendar.personal.agenda", "inbox pending": "pending.list", "pr link": "workspace.link_pull",
 	"assistant dispatch": "assistant.develop", "assistant history": "assistant.history",
 	"waza list": "waza.list", "waza get": "waza.get", "waza save": "waza.save",
@@ -22,6 +23,7 @@ var dailyOps = map[string]string{
 }
 
 type dailySession struct {
+	route        projectAccess
 	live         capabilityResult
 	call         packCall
 	sent         uuid.UUID
@@ -59,6 +61,8 @@ func dailyCommand(args []string, dir, native string, in io.Reader, out io.Writer
 		if json.Unmarshal(raw.Bytes(), &d.live) != nil || d.live.Session == uuid.Nil || d.live.Device == uuid.Nil {
 			return nil, errDenied
 		}
+		d.route = route
+		d.route.Project = d.live.Context.Project
 		d.call = func(action string, q remote.Request) (remote.Response, error) {
 			if q.Kind == "create_project" {
 				return p.createWithRecovery(q, d.live.Device)
@@ -184,6 +188,9 @@ func (d *dailySession) execute(op string, args []string, in io.Reader) (any, err
 	key := dailyOps[op]
 	if err := d.allow(key); err != nil {
 		return nil, err
+	}
+	if op == "ticket schedule" {
+		return d.schedule(args)
 	}
 	if op == "calendar agenda" {
 		if len(args) < 1 || len(args) > 2 {

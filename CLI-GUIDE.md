@@ -246,11 +246,24 @@ Use capabilities filtering or brief for narrower reads.
 
 ### Project guidance on demand
 
-For execution use `wumode work 676 677` or `wumode work --project hub 676 677`.
-This read-only check shows stopped tickets separately and shares applicable
+For execution use `wumode work [--project SLUG] NUMBER...`. Both work and
+brief accept an explicit prefix, e.g. `wumode --project UUID work NUMBER...`.
+Keep any explicit device before the project. Rerun a cancelled read. For
+uncertain writes reconcile the original request first (`guide recovery`).
+Only with authority to schedule and after reviewing holds, use a returned
+`ticket schedule KEY --if-current STAMP` to move a prepared backlog leaf
+to todo. This checks the current version and verifies the write. Follow
+the returned work command to review the new state before starting.
+
+The read-only work check shows stopped tickets separately and shares applicable
 requirements across the others. Read the text for holds, owners and exceptions.
 Only when allowed, run that ticket’s returned `start … --review …` command
-from its own working directory. A stale review requires a fresh read.
+from its own working directory. It verifies the checkout, claims when
+needed, starts and reads back. Resolve `checkout_before_start` first.
+Look up a specific branch with `git branch --list BRANCH --format='%(worktreepath)'`.
+Keep test logs local. Capture each command's exit before running the next,
+check diagnostics even on zero, and report counts, failures and log paths.
+A stale review requires a fresh read.
 The client uses ordinary Markdown headings and the current ticket to defer
 unrelated sections. No document registration or topic labels are needed.
 Identical standalone paragraphs in different rules can share a numbered
@@ -327,7 +340,8 @@ Run `wumode guide` offline to list topics. Use `wumode guide access`
 for a route problem or `wumode guide handoff` when resuming work. These
 topics ship in the executable even when only one skill is installed.
 
-`skill status` prints a JSON manifest with SHA-256 digests normalized to LF.
+`skill status` reports the number checked and lists exceptions by path and
+status. `skill status --full` includes all files and LF-normalized SHA-256 digests.
 `skill diff` and `skill sync --check` show only differences. All three are
 read-only. `skill verify` exits nonzero on any difference. Append a skill
 name to narrow the check. A full `skill sync` installs the ten entries,

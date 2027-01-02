@@ -135,6 +135,10 @@ func skillCommand(home string, args []string, w io.Writer) error {
 		return invalid
 	}
 	action, args := args[0], args[1:]
+	full := action == "status" && len(args) > 0 && args[0] == "--full"
+	if full {
+		args = args[1:]
+	}
 	if action == "sync" && len(args) > 0 && args[0] == "--check" {
 		action = "diff"
 		args = args[1:]
@@ -154,6 +158,15 @@ func skillCommand(home string, args []string, w io.Writer) error {
 		report, err := inspectSkills(home, name)
 		if err != nil {
 			return err
+		}
+		if action == "status" && !full {
+			issues := []skillRecord{}
+			for _, f := range report.Files {
+				if f.Status != "current" {
+					issues = append(issues, skillRecord{Path: f.Path, Status: f.Status})
+				}
+			}
+			return json.NewEncoder(w).Encode(summaryFields{"manifest_version": report.Version, "current": report.Current, "checked": len(report.Files), "files": issues, "details": "skill status --full"})
 		}
 		if action == "diff" {
 			report.Files = slices.DeleteFunc(report.Files, func(f skillRecord) bool { return f.Status == "current" })

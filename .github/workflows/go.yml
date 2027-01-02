@@ -33,7 +33,8 @@ jobs:
           go mod download
       - name: Check selection, safety and replay on synthetic data
         run: |
-          go test -count=1 ./internal/core/contextpack ./cmd/wumode -run 'Section|ScopeDoes|Work|PresentRules|TokenSamples'
+          go test -count=1 -v ./cmd/wumode -run 'WorkExecution|WorkInventory'
+          go test -count=1 ./internal/core/contextpack ./cmd/wumode -run 'Section|ScopeDoes|Work|PresentRules|TokenSamples' -skip 'WorkExecution|WorkInventory'
           python scripts/test_work_benchmark.py
           python scripts/test_token_baseline.py
       - name: Check out the exact pull request base

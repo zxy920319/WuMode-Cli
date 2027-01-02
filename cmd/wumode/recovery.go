@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"github.com/google/uuid"
+	pack "github.com/zxy920319/WuMode-Cli/internal/core/contextpack"
 )
 
 type recoveryInfo struct {
@@ -27,6 +28,24 @@ func (q quotaDelay) Unwrap() error { return coreHTTPError(429) }
 
 var errConfirmation = errors.New("owner confirmation required")
 var errReadback = errors.New("write receipt not verified")
+var errReviewExpired = errors.New("review expired; run work again before start")
+var errCheckout = errors.New("check the ticket repository and branch")
+
+const checkoutHint = "Use a clean independent worktree for new code. Check only the required branch with git branch --list BRANCH --format='%(worktreepath)'. Preserve local edits."
+
+func inputHint(op string) string {
+	switch op {
+	case "work", "brief":
+		return "Use wumode " + op + " [--project SLUG] NUMBER... or wumode --project UUID " + op + " NUMBER..."
+	case "claim", "start":
+		return "Use wumode work NUMBER and review the returned start command. It handles claim and readback."
+	case "ticket schedule":
+		return "Reread work NUMBER on the same route. Only use schedule_if_authorized with planning approval."
+	case "ticket edit", "ticket move":
+		return "JSON stdin: object_id, row_version, fresh request_id. Move sets parent only. Edit uses top-level fields. For scheduling see work NUMBER."
+	}
+	return "Check command arguments, required versions and profile."
+}
 
 type confirmationRequired struct{ message string }
 
@@ -39,11 +58,22 @@ func recoveryFor(op string, err error, write bool) recoveryInfo {
 	set := func(code, next string) { d.Code = code; d.Next = next }
 	var capErr capabilityError
 	var quota quotaDelay
+	var problem *pack.Problem
 	switch {
+	case errors.As(err, &problem) && !write:
+		set(problem.Code, problem.Action)
+		if problem.Code == "invalid_input" {
+			d.Next = inputHint(op)
+		}
+		d.Retryable = problem.Retryable
 	case errors.Is(err, errMissingSession):
 		set("missing_session", "Use the original session identity and existing project profile.")
 	case errors.Is(err, errCredentialInactive):
 		set("credential_inactive", "Stop. Check expiration or revocation on this identity.")
+	case errors.Is(err, errReviewExpired):
+		set("conflict", errReviewExpired.Error())
+	case errors.Is(err, errCheckout):
+		set("checkout_required", checkoutHint)
 	case errors.Is(err, errConfirmation):
 		set("confirmation_required", "Review affected ancestors with the owner. Never confirm automatically.")
 	case errors.Is(err, errDenied) || errors.Is(err, memoryDenied) || errors.Is(err, coreHTTPError(401)) || errors.Is(err, coreHTTPError(403)):
@@ -58,6 +88,9 @@ func recoveryFor(op string, err error, write bool) recoveryInfo {
 		}
 	case errors.Is(err, coreHTTPError(409)) || errors.Is(err, memoryChanged):
 		set("conflict", "Refresh current versions, ownership and requirements. Reconcile before editing.")
+		if op == "ticket schedule" && !write {
+			d.Next = inputHint(op)
+		}
 	case errors.Is(err, coreHTTPError(429)):
 		set("rate_limited", "Wait for the provider cooldown before retrying.")
 		if errors.As(err, &quota) {
@@ -70,7 +103,7 @@ func recoveryFor(op string, err error, write bool) recoveryInfo {
 	case errors.Is(err, errCoreVersion) || errors.Is(err, coreHTTPError(426)):
 		set("unsupported", "Check Hub and client versions.")
 	case errors.Is(err, invalid) || errors.Is(err, coreHTTPError(400)) || errors.Is(err, coreHTTPError(422)) || errors.Is(err, memoryInvalid):
-		set("invalid_input", "Check command arguments, required versions and profile.")
+		set("invalid_input", inputHint(op))
 	case errors.Is(err, coreHTTPError(404)) || errors.Is(err, memoryMissing):
 		set("not_found", "Verify the target and current access.")
 	case write:
@@ -89,11 +122,14 @@ func recoveryFor(op string, err error, write bool) recoveryInfo {
 func withRecovery(args []string, dir, native string, in io.Reader, out io.Writer) error {
 	_, rest, err := takeSessionFlag(args)
 	a := packArgs(rest)
-	if err != nil || len(a) == 0 || !slices.Contains([]string{"status", "overview", "next", "brief", "capabilities", "context", "history", "manage", "business", "memory", "claim", "start", "complete", "report", "ack", "resume", "block", "handoff", "retarget"}, a[0]) {
+	if err == nil && len(a) >= 2 && a[0] == "ticket" && dailyOps["ticket "+a[1]] != "" {
+		return run(args, dir, native, in, out)
+	}
+	if err != nil || len(a) == 0 || !slices.Contains([]string{"status", "overview", "next", "brief", "work", "capabilities", "context", "history", "manage", "business", "memory", "claim", "start", "complete", "report", "ack", "resume", "block", "handoff", "retarget"}, a[0]) {
 		return fmt.Errorf("usage: --errors json [route] COMMAND")
 	}
 	op := a[0]
-	write := !slices.Contains([]string{"status", "overview", "next", "brief", "capabilities", "context", "history"}, op)
+	write := !slices.Contains([]string{"status", "overview", "next", "brief", "work", "capabilities", "context", "history"}, op)
 	if op == "memory" && len(a) == 2 && a[1] == "work" && in != nil {
 		raw, e := io.ReadAll(io.LimitReader(in, 1<<20+1))
 		if e != nil {
@@ -108,8 +144,11 @@ func withRecovery(args []string, dir, native string, in io.Reader, out io.Writer
 	}
 	var b bytes.Buffer
 	err = run(args, dir, native, in, &b)
-	if err == nil {
-		_, err = b.WriteTo(out)
+	var partial packExit
+	if err == nil || (op == "work" || op == "brief") && errors.As(err, &partial) {
+		if _, e := b.WriteTo(out); e != nil {
+			return e
+		}
 		return err
 	}
 	d := recoveryFor(op, err, write)

@@ -57,7 +57,7 @@ func TestExplicitOriginRefresh(t *testing.T) {
 
 func TestFirstReadHint(t *testing.T) {
 	b, _, e := planEntry([]byte("custom\n"), workflowHint)
-	if e != nil || !strings.Contains(string(b), "wumode brief 676 677") || !strings.HasPrefix(string(b), "custom") || strings.Count(string(b), "\n") > 15 {
+	if e != nil || !strings.Contains(string(b), "wumode brief [--project SLUG] NUMBER...") || !strings.Contains(string(b), "wumode work [--project SLUG] NUMBER...") || !strings.HasPrefix(string(b), "custom") || strings.Count(string(b), "\n") > 15 {
 		t.Fatal(string(b), e)
 	}
 	again, _, e := planEntry(b, workflowHint)

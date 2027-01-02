@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"time"
@@ -27,6 +28,15 @@ func workBlocker(who readerIdentity, v ticketView) string {
 	case v.State == "done":
 		return "Already done."
 	case v.State == "backlog":
+		if v.Requirements.Leaf != nil && !*v.Requirements.Leaf {
+			return "Backlog group. Select an executable leaf."
+		}
+		if !v.Requirements.Ticket.Prepared {
+			return "Backlog. Review and prepare the plan before scheduling."
+		}
+		if !who.Plan {
+			return "Backlog. Leave scheduling to an authorized planner."
+		}
 		return "Backlog. Check scheduling and ownership before moving to todo."
 	case v.State == "blocked":
 		return "Blocked. Resolve the blocker before resuming."
@@ -49,11 +59,39 @@ func workBlocker(who readerIdentity, v ticketView) string {
 	return ""
 }
 
-func workCommand(args []string, dir, native string, out io.Writer) error {
+// A numeric lookup needs the project key. Pin the overview to the same
+// device/session as every subsequent read, including explicit UUID routes.
+func numberRoute(argv []string, dir, native, name string) (packCall, projectAccess, profile, error) {
+	if len(packArgs(argv)) == len(argv) {
+		call, route, err := briefRoute(dir, native, name)
+		if err != nil {
+			return nil, route, profile{}, err
+		}
+		p, err := profileFor(native, route)
+		return call, route, p, err
+	}
+	p, route, err := packProfile(argv, dir, native)
+	if err != nil {
+		return nil, route, p, err
+	}
+	r, err := p.call("overview", remote.Request{})
+	if err != nil {
+		return nil, route, p, err
+	}
+	if r.Device == uuid.Nil || route.Explicit && route.Device != r.Device {
+		return nil, route, p, errDenied
+	}
+	route.Device, route.Origin = r.Device, p.Origin
+	call, err := checkedBriefCall(checkoutFile{}, route, &r, p.call)
+	return call, route, p, err
+}
+
+func workCommand(argv []string, dir, native string, out io.Writer) error {
+	args := packArgs(argv)[1:]
 	name := ""
 	if len(args) >= 2 && args[0] == "--project" {
 		name, args = args[1], args[2:]
-		if !validSlug(name) {
+		if argv[0] != "work" || !validSlug(name) {
 			return invalid
 		}
 	}
@@ -71,7 +109,7 @@ func workCommand(args []string, dir, native string, out io.Writer) error {
 	if len(args) < 1 || len(args) > 16 {
 		return invalid
 	}
-	call, route, err := briefRoute(dir, native, name)
+	call, route, p, err := numberRoute(argv, dir, native, name)
 	if err != nil {
 		return err
 	}
@@ -80,10 +118,6 @@ func workCommand(args []string, dir, native string, out io.Writer) error {
 		return err
 	}
 	keys, err := ticketNumbers(info, args)
-	if err != nil {
-		return err
-	}
-	p, err := profileFor(native, route)
 	if err != nil {
 		return err
 	}
@@ -106,6 +140,7 @@ func reviewWork(keys []string, route projectAccess, reuse pack.WorkReuse, call p
 	var results []pack.Result
 	var blocked []summaryFields
 	next := map[string]string{}
+	checkouts := map[string]string{}
 	reuse.Scope = bindingDigest(route.Origin, who)
 	failed := false
 	for _, key := range keys {
@@ -127,6 +162,8 @@ func reviewWork(keys []string, route projectAccess, reuse pack.WorkReuse, call p
 			item["state"] = r.State
 			if projectBriefDefinition(item, v.Ticket.Title, v.Ticket.Definition) {
 				failed = true
+			} else if who.Plan && !v.CharterChanged && schedulable(view) {
+				item["schedule_if_authorized"] = routePrefix(route) + " ticket schedule " + key + " --if-current " + reviewStamp(r)
 			}
 			blocked = append(blocked, item)
 			continue
@@ -159,8 +196,10 @@ func reviewWork(keys []string, route projectAccess, reuse pack.WorkReuse, call p
 				return errDenied
 			}
 			item["error"] = "Required context incomplete."
+			item["next"] = "review_sources"
 			if e != nil {
-				item["error"] = packFailure(e).Code
+				problem := packFailure(e)
+				item["error"], item["next"] = problem.Code, problem.Action
 			}
 			failed = true
 			blocked = append(blocked, item)
@@ -181,6 +220,16 @@ func reviewWork(keys []string, route projectAccess, reuse pack.WorkReuse, call p
 			continue
 		}
 		if !r.ContextChanged {
+			// Preflight only actionable code tickets. Omit healthy diagnostics,
+			// paths and the working tree contents. Start always rechecks.
+			if view.Requirements.Ticket.Type == "code" && r.State == "todo" {
+				if _, err := inspectWorkspace(call, view, false); err != nil {
+					checkouts[key] = checkoutHint
+					if errors.Is(err, errCheckout) {
+						checkouts[key] = err.Error()
+					}
+				}
+			}
 			next[key] = reviewedStart(route, key, r)
 		} else {
 			next[key] = "Review changed requirements before acknowledging."
@@ -203,6 +252,9 @@ func reviewWork(keys []string, route projectAccess, reuse pack.WorkReuse, call p
 			return err
 		}
 		response["review"] = work
+		if len(checkouts) > 0 {
+			response["checkout_before_start"] = checkouts
+		}
 		if len(next) != 0 {
 			response["after_review_if_allowed"] = next
 		}
@@ -218,10 +270,20 @@ func reviewWork(keys []string, route projectAccess, reuse pack.WorkReuse, call p
 
 // The default device uses the project slot. --device selects a different
 // credential directory and is valid only for explicitly indexed routes.
-func reviewedStart(route projectAccess, key string, r remote.Response) string {
+func routePrefix(route projectAccess) string {
 	prefix := "wumode"
 	if route.Explicit {
 		prefix += " --device " + route.Device.String()
 	}
-	return fmt.Sprintf("%s --project %s start %s --review %s", prefix, route.Project, key, reviewStamp(r))
+	return prefix + " --project " + route.Project.String()
+}
+func reviewedStart(route projectAccess, key string, r remote.Response) string {
+	return routePrefix(route) + " start " + key + " --review " + reviewStamp(r)
+}
+
+func safeBranch(s string) string {
+	if len(s) > 160 || privateLine.MatchString(s) || safePackLinks(s) != s {
+		return "[redacted]"
+	}
+	return s
 }

@@ -104,7 +104,7 @@ func parseLifecycle(args []string) (lifecycleFlags, error) {
 		return flags, nil
 	}
 	if !ticketKeyPattern.MatchString(rest[0]) {
-		return flags, fmt.Errorf("ticket key must match exactly, for example WI-123")
+		return flags, fmt.Errorf("%w: ticket key must match exactly, for example WI-123", invalid)
 	}
 	flags.Key = strings.ToUpper(rest[0])
 	rest = rest[1:]
@@ -253,7 +253,7 @@ func startTicket(p profile, dir, native string, flags lifecycleFlags, stdout io.
 		return err
 	}
 	if flags.Review != "" && flags.Review != reviewStamp(view.Response) {
-		return fmt.Errorf("review expired; run work again before start")
+		return errReviewExpired
 	}
 	if view.State == "done" {
 		return fmt.Errorf("%s is already done", flags.Key)
@@ -674,6 +674,10 @@ func workspaceReport(p profile, view ticketView) (json.RawMessage, error) {
 }
 
 func checkedWorkspace(p profile, view ticketView, resuming bool) (json.RawMessage, error) {
+	return inspectWorkspace(p.call, view, resuming)
+}
+
+func inspectWorkspace(call packCall, view ticketView, resuming bool) (json.RawMessage, error) {
 	root, err := os.Getwd()
 	if err != nil {
 		return nil, err
@@ -685,7 +689,7 @@ func checkedWorkspace(p profile, view ticketView, resuming bool) (json.RawMessag
 	if view.Requirements.Ticket.Type != "code" {
 		return json.Marshal(report)
 	}
-	overview, err := p.call("overview", remote.Request{})
+	overview, err := call("overview", remote.Request{})
 	if err != nil {
 		return nil, err
 	}
@@ -696,27 +700,30 @@ func checkedWorkspace(p profile, view ticketView, resuming bool) (json.RawMessag
 		} `json:"Repository"`
 	}
 	if json.Unmarshal(overview.Context, &ctx) != nil || ctx.Repository.ID <= 0 {
-		return nil, fmt.Errorf("code ticket needs a Hub repository binding")
+		return nil, fmt.Errorf("%w: code ticket needs a Hub repository binding", errCheckout)
 	}
 	name, err := repositoryName(overview)
 	origin, gitErr := gitOutput(root, "remote", "get-url", "origin")
 	if err != nil || gitErr != nil || !remoteMatches(origin, name) || overview.Session != view.Session || overview.Device != view.Device {
-		return nil, fmt.Errorf("checkout origin or session does not match the Hub repository binding")
+		return nil, fmt.Errorf("%w: checkout origin or session does not match the Hub repository binding", errCheckout)
 	}
 	branch, err := gitOutput(root, "rev-parse", "--abbrev-ref", "HEAD")
 	if err != nil {
-		return nil, fmt.Errorf("code ticket needs a git checkout")
+		return nil, fmt.Errorf("%w: code ticket needs a git checkout", errCheckout)
 	}
 	base, err := gitOutput(root, "rev-parse", "HEAD")
 	if err != nil {
 		return nil, err
 	}
-	dirtyOut, err := gitOutput(root, "status", "--porcelain")
+	dirtyOut, err := gitOutput(root, "--no-optional-locks", "status", "--porcelain")
 	if err != nil {
 		return nil, fmt.Errorf("cannot verify checkout status: %w", err)
 	}
 	dirty := strings.TrimSpace(dirtyOut) != ""
 	target := view.Requirements.Ticket.Target
+	if target == "" {
+		target = view.Requirements.Inherited
+	}
 	if target == "" {
 		target = ctx.Repository.Branch
 	}
@@ -725,13 +732,13 @@ func checkedWorkspace(p profile, view ticketView, resuming bool) (json.RawMessag
 	}
 	want := view.Requirements.Ticket.WorkBranch
 	if want != "" && branch != want {
-		return nil, fmt.Errorf("checkout branch %s does not match ticket branch %s", branch, want)
+		return nil, fmt.Errorf("%w: checkout branch does not match ticket branch %q. %s", errCheckout, safeBranch(want), checkoutHint)
 	}
 	if branch == target || branch == "HEAD" || branch == "" || target == "" {
-		return nil, fmt.Errorf("code work requires an independent branch and known target")
+		return nil, fmt.Errorf("%w: code work requires an independent branch and known target %q. %s", errCheckout, safeBranch(target), checkoutHint)
 	}
 	if dirty && !resuming {
-		return nil, fmt.Errorf("code ticket start requires a clean checkout")
+		return nil, fmt.Errorf("%w: code ticket start requires a clean checkout. %s", errCheckout, checkoutHint)
 	}
 	return json.Marshal(map[string]any{
 		"checkout":      root,
