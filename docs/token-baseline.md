@@ -7,6 +7,16 @@ result on the current head before merging. Pushes run the safety and
 repeatability tests too. No real tickets, login, private text or AI calls
 are used. Live work reads remain separate.
 
+Run `go test -count=1 -v ./cmd/wumode -run 'WorkExecution|WorkInventory'`
+to inspect the cross-stage character counts. The replay discards a read,
+repeats it, exercises denied and stale scheduling, verifies a single write
+and checks a mixed review. Windows also uses a temporary encrypted profile
+and a local TLS fixture to run the returned commands through start and
+readback. Both paths fail on missing decisions or excess output. The
+inventory test compares default and full responses in a temporary home.
+Counts cover CLI output only. They cannot establish a reduction in a
+host's whole conversation or measure which text an agent needed.
+
 The PR job checks out its exact base commit and measures both trees with
 the same Go fixture, Python counter and tokenizer. It compares each skill
 entry and metadata block, response and focused workflow separately. It

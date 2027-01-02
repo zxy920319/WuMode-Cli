@@ -159,9 +159,9 @@ or session needs a new full read.
 <!-- topic execution -->
 ## Hub
 
-For authorized work run `wumode work NUMBER...` (or `work --project SLUG NUMBER...`). Review text for restrictions and exceptions. Use `--full` if unclear. Only with the entire prior review still visible may you pass `--present RULES_ID`. Follow the returned action from each isolated checkout. Verify active execution before changes. A hold, stale review or missing source needs resolution first. Do not start Deck-managed work.
+`wumode work [--project SLUG] NUMBER...`. Read exceptions. Use `--full` if unclear, `--present RULES_ID` only with prior review fully visible. Resolve holds and gaps first. After cancelled reads rerun work. Schedule only with authority. Returned start handles claim. Verify execution in isolated checkout. Leave Deck runs alone.
 
-Use `guide requirements` on change, `guide resume` for handoff, `guide recovery` for uncertain writes and `guide delivery` at delivery. Report material progress only. Respect direct work without inventing tickets.
+`guide requirements|resume|recovery|delivery` for changes, handoffs, uncertain writes or delivery. Report milestones. Respect direct work. Check each test exit and failures before summarizing.
 
 <!-- topic resume -->
 If an existing ticket has continuable_execution_id and the user asks to

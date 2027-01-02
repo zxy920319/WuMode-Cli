@@ -11,7 +11,7 @@ import (
 )
 
 func TestFullReviewCannotAssertPriorRules(t *testing.T) {
-	if err := workCommand([]string{"--full", "--present", strings.Repeat("a", 32), "7"}, "", "", &bytes.Buffer{}); err != invalid {
+	if err := workCommand([]string{"work", "--full", "--present", strings.Repeat("a", 32), "7"}, "", "", &bytes.Buffer{}); err != invalid {
 		t.Fatal(err)
 	}
 }

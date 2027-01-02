@@ -15,7 +15,7 @@ import (
 
 type packCall func(string, remote.Request) (remote.Response, error)
 type readerIdentity struct {
-	Claim, Start                                      bool
+	Claim, Start, Plan                                bool
 	Draft, Patch                                      string
 	Overview, Context                                 bool
 	Foundations                                       string
@@ -92,7 +92,8 @@ func checkReaderFor(project uuid.UUID, route projectAccess, call packCall, actio
 		}
 		return "denied"
 	}
-	return readerIdentity{Draft: draftAccess("foundation_draft"), Patch: draftAccess("foundation_patch"), Overview: board("overview"), Context: board("context"), Foundations: state, Project: project, Workspace: status.Workspace, Device: s.Device, Session: s.Session, Actor: c.Actor, Grant: status.Grant,
+	task := c.Operations["board.task"]
+	return readerIdentity{Plan: status.Scopes["plan:write"] && task.Entry == "manage task" && task.Target == "project" && (task.Status == "available" || task.Status == "conditional"), Draft: draftAccess("foundation_draft"), Patch: draftAccess("foundation_patch"), Overview: board("overview"), Context: board("context"), Foundations: state, Project: project, Workspace: status.Workspace, Device: s.Device, Session: s.Session, Actor: c.Actor, Grant: status.Grant,
 		Claim: status.Scopes["claim"], Start: status.Scopes["execution:start"], Facts: status.Facts && board("context-facts"), Ledger: board("evidence"),
 		GetIdea: allowed("idea_get"), VersionIdea: allowed("idea_version"), Evidence: allowed("idea_evidence"), Memory: status.Memory && status.Unified}, nil
 }

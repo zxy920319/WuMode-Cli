@@ -515,8 +515,8 @@ func boundCommand(args []string, dir, native string, stdin io.Reader, stdout io.
 		}
 		return suggestNext(p.Project, route, p.call, stdout)
 	}
-	if len(args) > 0 && args[0] == "work" {
-		return workCommand(args[1:], dir, native, stdout)
+	if a := packArgs(args); len(a) > 0 && a[0] == "work" {
+		return workCommand(args, dir, native, stdout)
 	}
 	if a := packArgs(args); len(a) > 0 && a[0] == "brief" {
 		return briefCommand(args, dir, native, stdout)
@@ -948,6 +948,12 @@ func cliExit(args []string, dir string, in io.Reader, out, errOut io.Writer) int
 			return int(result)
 		}
 		fmt.Fprintln(errOut, err)
+		if errors.Is(err, invalid) {
+			_, rest, _ := takeSessionFlag(args)
+			if a := packArgs(rest); len(a) > 0 && (a[0] == "claim" || a[0] == "start" || a[0] == "work" || a[0] == "brief") {
+				fmt.Fprintln(errOut, inputHint(a[0]))
+			}
+		}
 		return 1
 	}
 	return 0

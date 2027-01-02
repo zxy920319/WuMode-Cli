@@ -88,6 +88,10 @@ func (d *dailySession) ticket(op string, data []byte) (any, error) {
 			}
 		}
 	}
+	return d.commitTicket(op, q, task, expected)
+}
+
+func (d *dailySession) commitTicket(op string, q ticketChange, task map[string]any, expected dailyTicket) (map[string]any, error) {
 	if q.Parent != nil {
 		parent, _, err := d.readTicket(*q.Parent)
 		if err != nil {
@@ -153,4 +157,50 @@ func (d *dailySession) ticket(op string, data []byte) (any, error) {
 		return nil, errReadback
 	}
 	return map[string]any{"project_id": t.Project, "ticket_id": q.ID, "ticket_key": r.TicketKey, "parent": t.Parent, "row_version": r.Version, "state": r.State, "context_changed": r.ContextChanged, "request_id": q.Key, "verified": true}, nil
+}
+
+func schedulable(v ticketView) bool {
+	return v.State == "backlog" && v.Version > 0 && !v.ContextChanged && v.Continuable == nil && v.Execution == nil && !v.Assigned &&
+		v.Requirements.Leaf != nil && *v.Requirements.Leaf && v.Requirements.Ticket.Prepared
+}
+
+// Scheduling is an explicit planning write. The stamp is a precondition,
+// never a grant. Do not claim or start as part of this transition.
+func (d *dailySession) schedule(args []string) (any, error) {
+	if len(args) != 3 || !ticketKeyPattern.MatchString(args[0]) || args[1] != "--if-current" || len(args[2]) != 24 {
+		return nil, invalid
+	}
+	who, err := checkReader(d.live.Context.Project, d.route, d.send)
+	if err != nil {
+		return nil, err
+	}
+	if !who.Plan || who.Actor != d.live.Context.Actor || who.Workspace != d.live.Context.Workspace {
+		return nil, errDenied
+	}
+	r, err := (packReader{identity: who, call: d.send}).Ticket(args[0], uuid.Nil)
+	if err != nil {
+		return nil, err
+	}
+	var data struct {
+		Ticket  dailyTicket
+		Changed bool `json:"charter_changed_since_start"`
+	}
+	v := ticketView{Response: r}
+	if json.Unmarshal(r.Context, &data) != nil || json.Unmarshal(r.Context, &v.Requirements) != nil || data.Ticket.Project != who.Project || data.Ticket.ID != *r.Ticket || r.TicketKey != args[0] {
+		return nil, errDenied
+	}
+	if !schedulable(v) || data.Changed || args[2] != reviewStamp(r) {
+		return nil, coreHTTPError(409)
+	}
+	state := "todo"
+	q := ticketChange{ID: *r.Ticket, Version: r.Version, Key: uuid.NewSHA1(*r.Ticket, []byte("schedule:"+args[2])), State: &state}
+	reply, err := d.commitTicket("ticket edit", q, map[string]any{}, data.Ticket)
+	if err != nil {
+		return nil, err
+	}
+	if reply["ticket_key"] != r.TicketKey {
+		return nil, errReadback
+	}
+	reply["next"] = routePrefix(d.route) + " work " + r.TicketKey
+	return reply, nil
 }

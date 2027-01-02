@@ -16,9 +16,9 @@ import (
 const instructionStart = "<!-- wumode:workflow:start -->"
 const instructionEnd = "<!-- wumode:workflow:end -->"
 const workflowHint = `## WuMode project workflow
-- Read tickets directly with wumode brief 676 677 (replace numbers) or wumode brief --project hub 676 677. No file, skill or access preflight. Never claim on read.
+- Read only: wumode brief [--project SLUG] NUMBER... directly. No preflight or claim.
 - Before changes verify current instructions, context, access and ownership. Use wumode guide clarify for unresolved decisions.
-- Start only authorized work through claim and start. Keep the same identity. Leave Deck-managed runs to Deck.
+- Execute via wumode work [--project SLUG] NUMBER... Review holds. Follow only authorized actions with the same identity. Leave Deck runs to Deck.
 - Preserve user edits and secrets. Verify tests and PR merge against the configured target before completion.
 - Offline, consult README.md for local checks. Reconnect before restricted work.`
 const pullRequestHint = `## WuMode

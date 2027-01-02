@@ -3,12 +3,12 @@ name: wumode-tasks
 description: WuMode 工单、待办、接续与里程碑交付。
 ---
 
-`wumode brief 676 677` or `wumode brief --project hub 676 677`. No preflight or claim. Recap via `brief --ticket KEY --intent resume`. Compare only on request.
+`wumode brief [--project SLUG] NUMBER...` directly, read-only. Recap via `brief --ticket KEY --intent resume`. Compare on request.
 
-For requested work use `wumode work NUMBER`. Review holds and exceptions before action. Keep project, device and session (`guide access`). Deck owns its runs.
+`wumode work [--project SLUG] NUMBER...`. Review holds and exceptions. Follow authorized actions only. Keep route and session (`guide access`). Leave Deck runs alone. Limit Git refs. Keep logs local, report each exit and failures.
 
-Write only contribution, exclusions and observable checks. Cite inherited rules (`guide decisions`). For requested backlog use `ticket create` with {"title":"Review","state":"backlog","object_id":"NEW_UUID","request_id":"NEW_UUID"}. Verify key, parent and state. Never auto-claim. Keep payload and key on uncertain delivery.
+Write contribution, exclusions and checks. Cite rules (`guide decisions`). Requested backlog: `ticket create` with {"title":"Review","state":"backlog","object_id":"NEW_UUID","request_id":"NEW_UUID"}. Verify key, parent and state. Never auto-claim. Preserve uncertain payload and key.
 
-Use `wumode guide TOPIC` as needed. Distinguish merge, runtime and human acceptance. For `history --recent 6 --ticket KEY` repeat filters with `--cursor`.
+`wumode guide TOPIC` as needed. Separate merge, runtime and human acceptance. Repeat history filters with `--cursor`.
 
 Per prompt `wumode --turn new …` then latest `--turn ID` (+ joins parallel IDs). Append final total line if present.
